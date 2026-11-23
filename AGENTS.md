@@ -7,6 +7,7 @@ Process rules — how to work here — live in the template folder: [.template/A
 Rules that apply to this project only and add to the template's. Keep process in `.template/`; keep substance in `PROJECT.md` and its documents.
 
 - The main agent acts as foreman. It keeps design-heavy work itself (data model, package boundaries, interfaces, calibration math) and delegates well-scoped implementation and research to a cheaper model (Sonnet for Claude) as subagents. It writes each subagent's brief, reviews what comes back before committing or reporting it, and stays accountable for the result. The smallest model tier (Haiku) is not used.
+- The owner is the architect and wants to understand what gets built, how and why, not only what it does. [architecture.md](architecture.md) is their map of the code: where things live, how the parts fit, and the reasoning behind each structural choice. Update it in the same commit as any change to structure, dependencies, data model, interfaces or external services. When reporting work, explain the how and why of structural choices, not just the outcome.
 
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
@@ -80,6 +81,8 @@ Working name: simple-calorie-counter. A phone app for effortless calorie and nut
 The idea: snap a photo of what you are about to eat, correct the model's suggestion if needed, and the app estimates the nutrients. Absolute calorie accuracy is not the goal. The app calibrates the calorie target against the owner's weight trend, so a consistent estimator is enough, and it supports goals from maintaining to losing or gaining at a chosen rate.
 
 Settled direction: React Native with Expo and TypeScript, Android first, platform-independent core logic, local-first storage, no stored photos, swappable models with bring-your-own-key always available, and hard guardrails against unexpected hosted token spend. Full detail, including the user flow, calibration approach, cost guardrails and open questions, is in [spec.md](spec.md).
+
+How the code is organized, and why, is in [architecture.md](architecture.md).
 
 The agreed working mode is plan first and align before building: the owner approves the spec, then asks the agent to implement.
 

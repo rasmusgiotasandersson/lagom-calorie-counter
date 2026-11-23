@@ -8,4 +8,6 @@ The idea: snap a photo of what you are about to eat, correct the model's suggest
 
 Settled direction: React Native with Expo and TypeScript, Android first, platform-independent core logic, local-first storage, no stored photos, swappable models with bring-your-own-key always available, and hard guardrails against unexpected hosted token spend. Full detail, including the user flow, calibration approach, cost guardrails and open questions, is in [spec.md](spec.md).
 
+How the code is organized, and why, is in [architecture.md](architecture.md).
+
 The agreed working mode is plan first and align before building: the owner approves the spec, then asks the agent to implement.
