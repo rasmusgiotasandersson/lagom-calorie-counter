@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { nameMatchScore, suggestMeal, type Food, type FoodDatabase, type SuggestDeps } from '../src';
+
+const food = (id: string, sv: string): Food => ({ id, source: 'lmv', names: { sv }, per100g: { ENERC_KCAL: 100 } });
+const catalog = [food('lmv:1', 'Potatis kokt'), food('lmv:2', 'Köttbullar nöt stekta'), food('lmv:3', 'Gräddsås'), food('lmv:4', 'Lingonsylt'), food('lmv:5', 'Pasta kokt'), food('lmv:6', 'Köttfärssås')];
+
+/** A naive database: anything sharing a word; core re-ranks. */
+const foods: FoodDatabase = {
+  async search(q) {
+    return catalog.filter((f) => nameMatchScore(q, f.names.sv!) > 0).map((f) => ({ food: f, score: 0.1 }));
+  },
+  async get(id) {
+    return catalog.find((f) => f.id === id);
+  },
+  async getMany(ids) {
+    return new Map(catalog.filter((f) => ids.includes(f.id)).map((f) => [f.id, f]));
+  },
+};
+
+const usage = { inputTokens: 10, outputTokens: 5, costUsd: 0.0001 };
+
+function deps(overrides: Partial<SuggestDeps> = {}): SuggestDeps {
+  let n = 0;
+  return {
+    vision: {
+      modelId: 'v',
+      async recognize() {
+        return {
+          modelId: 'v',
+          usage,
+          items: [
+            { name: 'kokt potatis', grams: 100, confidence: 0.9, kind: 'primitive' },
+            { name: 'okänd grej', grams: 20, confidence: 0.3, kind: 'primitive' },
+            { name: 'spaghetti bolognese', grams: 300, confidence: 0.8, kind: 'composite' },
+          ],
+        };
+      },
+    },
+    decomposer: {
+      async decompose(r) {
+        expect(r.grams).toBe(336); // corrected grams are what gets decomposed
+        return { modelId: 'd', usage, ingredients: [{ name: 'pasta kokt', grams: 200 }, { name: 'köttfärssås', grams: 130 }, { name: 'parmesan', grams: 6 }] };
+      },
+    },
+    foods,
+    profile: { modelId: 'v', gramsFactor: 1.12 },
+    newId: () => `id${n++}`,
+    now: () => 1000,
+    ...overrides,
+  };
+}
+
+const request = { image: { base64: 'AA', mimeType: 'image/jpeg' as const }, locale: 'sv', hints: [] };
+
+describe('suggestMeal', () => {
+  it('links confident matches, leaves weak ones to the user, and decomposes composites into recipes', async () => {
+    const s = await suggestMeal(deps(), request);
+    const [potato, unknown, pasta] = s.items;
+    expect(potato!.item).toMatchObject({ label: 'kokt potatis', grams: 112, ref: { kind: 'food', foodId: 'lmv:1' } });
+    expect(unknown!.item.ref).toBeUndefined();
+    expect(pasta!.item.ref).toEqual({ kind: 'recipe', recipeId: s.recipes[0]!.id });
+    expect(s.recipes[0]!.ingredients).toEqual([{ foodId: 'lmv:5', grams: 200 }, { foodId: 'lmv:6', grams: 130 }]);
+    expect(s.unmatchedIngredients).toEqual(['parmesan']);
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'decompose']);
+  });
+
+  it('keeps the dish as an unresolved item when decomposition fails', async () => {
+    const s = await suggestMeal(
+      deps({
+        decomposer: {
+          async decompose() {
+            throw new Error('timeout');
+          },
+        },
+      }),
+      request,
+    );
+    expect(s.items[2]!.item.ref).toBeUndefined();
+    expect(s.recipes).toEqual([]);
+  });
+});
