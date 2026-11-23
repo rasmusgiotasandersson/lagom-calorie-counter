@@ -27,6 +27,12 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 - Absolute amounts are the noisiest input, so prefer weekly averages and percentage bands over exact single-day figures.
 - User corrections (recipes, portion habits) are saved as personal versions and reused.
 
+### Food database
+
+- Primary: Livsmedelsverket's Livsmedelsdatabasen. About 2,600 generic Swedish foods and dishes, each with 59 nutrient values including vitamins, minerals, fibre and individual fatty acids. Names come in Swedish and English. A public JSON API with no key is at `https://dataportal.livsmedelsverket.se/livsmedel/api/v1/livsmedel`. The licence is CC BY 4.0, so commercial use and an on-device copy are allowed if the app credits the Swedish Food Agency. The set is small enough to crawl once and bundle into the app's SQLite database for offline lookup.
+- Fallback for foods it lacks: USDA FoodData Central, Foundation and SR Legacy datasets. These are CC0 public domain, offered as small JSON bulk downloads and rich in nutrients, but their names are English only and their foods mostly American.
+- Not used for nutrients: Open Food Facts. Its data covers branded products and is mostly label-based, so micronutrients are sparse. Its ODbL share-alike licence is a risk for a bundled copy in a commercial app. It is relevant only if barcode scanning is ever added.
+
 ## Calibration loop
 
 - Input: logged intake (app-estimated kcal) and weight entries over time.
@@ -85,7 +91,6 @@ Barcode scanning, social features, cloud sync, photo storage or similarity searc
 
 ## Open questions
 
-- Livsmedelsverket (Swedish food database): confirm API availability, micronutrient coverage and license terms. Fallbacks: USDA FoodData Central, Open Food Facts.
 - Which vision model, based on a small real-world accuracy and cost test.
 - Exact goal grid and calorie floor values.
 - Weight entry UX: how and how often, and handling noisy day-to-day readings.
