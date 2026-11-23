@@ -67,6 +67,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
 
+  tools/model-bench:
+    dependencies:
+      '@scc/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@scc/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+
 packages:
 
   2g@1.0.1:
