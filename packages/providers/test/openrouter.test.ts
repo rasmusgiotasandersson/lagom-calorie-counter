@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { OpenRouterModel, ProviderError, parseJsonContent, parseRecognition, recognitionSystemPrompt } from '../src';
+
+function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
+  return (async (_url: string, init: RequestInit) => {
+    if (seen) {
+      seen.body = JSON.parse(String(init.body));
+      seen.headers = init.headers;
+    }
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+  }) as unknown as typeof fetch;
+}
+
+const image = { base64: 'AAAA', mimeType: 'image/jpeg' as const };
+
+describe('OpenRouterModel.recognize', () => {
+  it('sends image, prompt, schema and key, and parses items and cost', async () => {
+    const seen: { body?: any; headers?: any } = {};
+    const model = new OpenRouterModel({
+      apiKey: 'test-key',
+      modelId: 'vendor/model',
+      fetch: fakeFetch(200, {
+        model: 'vendor/model-2026',
+        choices: [{ message: { content: '{"items":[{"name":"kokt potatis","grams":150,"confidence":0.8,"kind":"primitive"}]}' } }],
+        usage: { prompt_tokens: 1200, completion_tokens: 40, cost: 0.0002 },
+      }, seen),
+    });
+    const r = await model.recognize({ image, locale: 'sv', hints: ['köttbullar'] });
+    expect(r.items).toEqual([{ name: 'kokt potatis', grams: 150, confidence: 0.8, kind: 'primitive' }]);
+    expect(r.modelId).toBe('vendor/model-2026');
+    expect(r.usage).toEqual({ inputTokens: 1200, outputTokens: 40, costUsd: 0.0002 });
+    expect(seen.headers.Authorization).toBe('Bearer test-key');
+    expect(seen.body.model).toBe('vendor/model');
+    expect(seen.body.response_format.type).toBe('json_schema');
+    expect(seen.body.messages[0].content).toContain('Swedish');
+    expect(seen.body.messages[1].content[0].text).toContain('köttbullar');
+    expect(seen.body.messages[1].content[1].image_url.url).toBe('data:image/jpeg;base64,AAAA');
+  });
+
+  it('raises ProviderError with status on HTTP errors', async () => {
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(402, { error: 'credits' }) });
+    await expect(model.recognize({ image, locale: 'en', hints: [] })).rejects.toMatchObject({ name: 'ProviderError', status: 402 });
+  });
+});
+
+describe('parsing model output', () => {
+  it('extracts JSON wrapped in a code fence', () => {
+    expect(parseJsonContent('```json\n{"items":[]}\n```')).toEqual({ items: [] });
+  });
+
+  it('throws on output with no JSON', () => {
+    expect(() => parseJsonContent('I cannot see any food.')).toThrow(ProviderError);
+  });
+
+  it('drops unusable items and clamps confidence', () => {
+    expect(
+      parseRecognition({
+        items: [
+          { name: 'rice', grams: 200, confidence: 1.4, kind: 'primitive' },
+          { name: '', grams: 50, confidence: 0.5, kind: 'primitive' },
+          { name: 'sauce', grams: -3, confidence: 0.5, kind: 'primitive' },
+          { name: 'stew', grams: 300, kind: 'composite' },
+        ],
+      }),
+    ).toEqual([
+      { name: 'rice', grams: 200, confidence: 1, kind: 'primitive' },
+      { name: 'stew', grams: 300, confidence: 0.5, kind: 'composite' },
+    ]);
+  });
+});
+
+describe('prompts', () => {
+  it('name the answer language', () => {
+    expect(recognitionSystemPrompt('sv')).toContain('in Swedish');
+    expect(recognitionSystemPrompt('en')).toContain('in English');
+  });
+});

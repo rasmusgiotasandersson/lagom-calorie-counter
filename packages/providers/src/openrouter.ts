@@ -1,0 +1,168 @@
+/**
+ * OpenRouter adapter for core's VisionModel and RecipeDecomposer. One key reaches many providers' models, and
+ * OpenRouter reports the cost of each call, which feeds the usage ledger.
+ *
+ * In the app this runs in BYOK mode with the user's key; the hosted proxy will later call the same code server-side.
+ */
+
+import type {
+  DecompositionRequest,
+  DecompositionResult,
+  RecipeDecomposer,
+  RecognitionRequest,
+  RecognitionResult,
+  RecognizedItem,
+  TokenUsage,
+  VisionModel,
+} from '@scc/core';
+import {
+  DECOMPOSITION_SCHEMA,
+  RECOGNITION_SCHEMA,
+  decompositionSystemPrompt,
+  recognitionSystemPrompt,
+  recognitionUserText,
+} from './prompts';
+
+export interface OpenRouterOptions {
+  readonly apiKey: string;
+  readonly modelId: string;
+  readonly baseUrl?: string;
+  /** Injected for tests. */
+  readonly fetch?: typeof fetch;
+  /** Sampling temperature; low by default, since consistency matters more than variety. */
+  readonly temperature?: number;
+  readonly timeoutMs?: number;
+}
+
+export class ProviderError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+    readonly body?: string,
+  ) {
+    super(message);
+    this.name = 'ProviderError';
+  }
+}
+
+interface ChatResponse {
+  model?: string;
+  choices?: { message?: { content?: string | null } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
+}
+
+export class OpenRouterModel implements VisionModel, RecipeDecomposer {
+  readonly modelId: string;
+  private readonly opts: OpenRouterOptions;
+
+  constructor(opts: OpenRouterOptions) {
+    this.opts = opts;
+    this.modelId = opts.modelId;
+  }
+
+  async recognize(request: RecognitionRequest): Promise<RecognitionResult> {
+    const { image, locale, hints } = request;
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: recognitionSystemPrompt(locale) },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: recognitionUserText(hints) },
+            { type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } },
+          ],
+        },
+      ],
+      RECOGNITION_SCHEMA,
+    );
+    return { items: parseRecognition(json), modelId, usage };
+  }
+
+  async decompose(request: DecompositionRequest): Promise<DecompositionResult> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: decompositionSystemPrompt(request.locale) },
+        { role: 'user', content: `Dish: ${request.dishName}\nTotal weight: ${request.grams} g` },
+      ],
+      DECOMPOSITION_SCHEMA,
+    );
+    return { ingredients: parseDecomposition(json), modelId, usage };
+  }
+
+  private async chat(messages: unknown[], schema: { name: string; strict: boolean; schema: object }) {
+    const doFetch = this.opts.fetch ?? fetch;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.opts.timeoutMs ?? 60_000);
+    let res: Response;
+    try {
+      res = await doFetch(`${this.opts.baseUrl ?? 'https://openrouter.ai/api/v1'}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.opts.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: this.opts.modelId,
+          messages,
+          temperature: this.opts.temperature ?? 0,
+          response_format: { type: 'json_schema', json_schema: schema },
+          usage: { include: true },
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    const text = await res.text();
+    if (!res.ok) throw new ProviderError(`OpenRouter ${res.status}`, res.status, text);
+    let body: ChatResponse;
+    try {
+      body = JSON.parse(text) as ChatResponse;
+    } catch {
+      throw new ProviderError('OpenRouter returned non-JSON', res.status, text);
+    }
+    const content = body.choices?.[0]?.message?.content;
+    if (!content) throw new ProviderError('OpenRouter returned no content', res.status, text);
+    const usage: TokenUsage = {
+      inputTokens: body.usage?.prompt_tokens ?? 0,
+      outputTokens: body.usage?.completion_tokens ?? 0,
+      ...(body.usage?.cost !== undefined ? { costUsd: body.usage.cost } : {}),
+    };
+    return { json: parseJsonContent(content), modelId: body.model ?? this.opts.modelId, usage };
+  }
+}
+
+/** Models without strict schema support sometimes wrap JSON in a code fence or add a sentence; take the object. */
+export function parseJsonContent(content: string): unknown {
+  const start = content.indexOf('{');
+  const end = content.lastIndexOf('}');
+  if (start < 0 || end < start) throw new ProviderError('Model output contained no JSON object', undefined, content);
+  try {
+    return JSON.parse(content.slice(start, end + 1));
+  } catch {
+    throw new ProviderError('Model output was not valid JSON', undefined, content);
+  }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Validate and clamp; drop items that cannot be used rather than failing the whole photo. */
+export function parseRecognition(json: unknown): RecognizedItem[] {
+  if (!isObj(json) || !Array.isArray(json.items)) throw new ProviderError('Recognition output has no items array');
+  const out: RecognizedItem[] = [];
+  for (const it of json.items) {
+    if (!isObj(it) || typeof it.name !== 'string' || it.name.trim() === '' || !finite(it.grams) || it.grams <= 0) continue;
+    out.push({
+      name: it.name.trim(),
+      grams: it.grams,
+      confidence: finite(it.confidence) ? Math.min(1, Math.max(0, it.confidence)) : 0.5,
+      kind: it.kind === 'composite' ? 'composite' : 'primitive',
+    });
+  }
+  return out;
+}
+
+export function parseDecomposition(json: unknown): { name: string; grams: number }[] {
+  if (!isObj(json) || !Array.isArray(json.ingredients)) throw new ProviderError('Decomposition output has no ingredients array');
+  return json.ingredients
+    .filter((i): i is { name: string; grams: number } => isObj(i) && typeof i.name === 'string' && i.name.trim() !== '' && finite(i.grams) && i.grams > 0)
+    .map((i) => ({ name: i.name.trim(), grams: i.grams }));
+}

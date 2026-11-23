@@ -1,0 +1,16 @@
+{
+  "name": "@scc/providers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Adapters that implement core's interfaces against external services (model providers). Uses only fetch, so it runs on the phone and in Node.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@scc/core": "workspace:*"
+  }
+}
