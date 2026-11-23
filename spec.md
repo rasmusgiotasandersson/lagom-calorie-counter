@@ -43,6 +43,11 @@ People log food in their native language, so localization is built in from the f
 - Food names: each food record holds a name per language. Sources provide what they have: Livsmedelsverket gives Swedish and English, USDA gives English. Missing names are machine-translated once, stored and corrected over time, never translated live on each lookup.
 - Model calls: the prompt tells the model the user's language, so item and recipe names come back in that language. They are matched against food names in that same language.
 - User-entered names (renamed items, personal recipes) are kept as typed, in whatever language the user wrote them.
+- Machine translation always gets context, because sloppy translations come from not knowing which sense of a word is meant:
+  - Every interface string has a context note beside it in the source file: where it appears, what it refers to, tone, length limit and what any placeholders stand for. The note is required, and a check fails on a string without one.
+  - Food names are translated with what the source knows about the food: its category, scientific name and description (Livsmedelsverket provides these).
+  - A shared glossary fixes the translation of recurring terms (e.g. portion, maintenance, goal) so they stay consistent across the app.
+  - The translation step sends the note, the glossary and the string together, never the bare string.
 
 ## Calibration loop
 
