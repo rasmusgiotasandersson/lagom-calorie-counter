@@ -20,7 +20,7 @@ export function recognitionSystemPrompt(locale: Locale): string {
     'You estimate the food in a photo for a nutrition-tracking app. The person is about to eat what is shown.',
     '',
     'List each distinct food item that will be eaten. For each item give:',
-    `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition (e.g. "boiled potatoes", "fried egg", "white rice, cooked").`,
+    `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition (e.g. "boiled potatoes", "fried egg", "white rice, boiled").`,
     '- grams: your best estimate of the edible weight of that item as served. Exclude plates, packaging and inedible parts such as bones or peel. Judge size from the plate, cutlery, hands and typical portions.',
     '- confidence: 0 to 1, how sure you are of both the identification and the weight.',
     '- kind: "primitive" for a single food that a food composition database lists directly (including simple prepared forms such as "boiled pasta"); "composite" for a mixed dish that should be broken into ingredients (e.g. lasagne, stew, a dressed salad, a sandwich).',

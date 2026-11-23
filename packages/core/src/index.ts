@@ -4,3 +4,4 @@ export * from './ports';
 export * from './resolve';
 export * from './storage/schema';
 export * from './suggest';
+export * from './match';
