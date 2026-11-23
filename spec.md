@@ -1,0 +1,92 @@
+# Product & architecture spec
+
+Status: draft v0.1, pending owner review. No implementation until approved.
+
+## Vision
+
+A phone app for effortless calorie and nutrition tracking. Snap a photo of whatever you are about to eat, get an editable suggestion, and the app does the rest. Over time it calibrates the calorie target against the user's weight trend, so absolute estimation errors matter less than consistency.
+
+Hobby project first, personal tool first, business possible later. Keep doors open but build nothing speculative.
+
+## Core user flow
+
+1. Open the app, snap a photo.
+2. One multimodal model call returns structured JSON: items, estimated grams per item, confidence.
+3. The user sees an editable suggestion: rename, amend, clear and type, adjust portion with quick controls (x0.5 / x1 / x1.5) or manual grams.
+4. Each item resolves to nutrients:
+   - Primitive food: look up in a standard food database.
+   - Composite dish: a model decomposes it into a recipe of primitive ingredients with grams, each mapped to the database. The recipe is viewable and editable (e.g. tzatziki with extra olive oil).
+5. The meal is logged locally. Edits recompute locally with no further model call.
+6. The photo is discarded after the call.
+
+## Nutrition model
+
+- Store the full nutrient vector per ingredient: energy, macros and detailed micronutrients (vitamins, minerals, fibre, fatty-acid classes where the source has them).
+- The v1 UI may show only kcal and macros. The data model must not prevent micronutrient views later.
+- Future feature: percent of reference intake per nutrient (e.g. Nordic Nutrition Recommendations) as an overall nutrition-quality breakdown.
+- Absolute amounts are the noisiest input, so prefer weekly averages and percentage bands over exact single-day figures.
+- User corrections (recipes, portion habits) are saved as personal versions and reused.
+
+## Calibration loop
+
+- Input: logged intake (app-estimated kcal) and weight entries over time.
+- Smooth weight into a trend line and compare it with intake over a rolling window (initially about 14 days) to infer the user's effective maintenance level in app-units.
+- The goal is a target rate of weight change applied as an offset to effective maintenance.
+- Goal selector: a slider that snaps to a grid in kg/week, including 0 (maintain). Initial grid: -1.0 to +0.5 in 0.25 steps (to be confirmed).
+- Guardrails: a cap on rate of loss, a minimum calorie floor, conservative defaults. This is not a medical app, and aggressive targets are not the easy path.
+- Cold start: a standard estimate (from sex, age, height, weight, activity) until enough data exists, then blend toward the calibrated value.
+
+## Context hints for the model
+
+- Pass the user's recent and frequently logged items as a text list instead of storing photos or embeddings.
+- Hints, not constraints: the prompt says the photo takes priority, to avoid biasing toward past meals.
+- Revisit embeddings or low-res thumbnails only if text hints prove insufficient.
+
+## Models
+
+- A vision-language model behind a provider-agnostic interface. The model ID is configuration, not code.
+- Start with a cheap model that is good enough at food recognition and portion estimation, chosen after a small evaluation on real photos.
+- The app tells the user which model is in use and may later offer a few options.
+- Bring-your-own-key is permanent: users can supply their own key (e.g. OpenRouter) and call the model directly from the device, so photos never touch our servers. The key lives in secure device storage.
+
+## Cost guardrails
+
+- No provider keys in the app, except a user's own BYOK key.
+- Hosted mode goes through a thin Supabase edge function that enforces a per-user daily quota, a global daily spend cap with kill-switch, and invite-only signups initially.
+- A provider-side hard limit as a backstop (e.g. a prepaid credit ceiling).
+- Build order: BYOK first, hosted proxy second.
+
+## Monetization readiness
+
+- Every model call writes to a usage ledger and checks an entitlement (free/BYOK now, paid quota later).
+- Supabase anonymous auth now, upgradable to real accounts without losing data.
+- Billing (Google Play Billing / RevenueCat) is deferred until there is demand.
+- Check the licenses of the food database and other data sources for commercial-use terms before relying on them.
+
+## Architecture
+
+- Client: React Native + TypeScript via Expo (Expo Go for testing, a dev build when native modules require it). Android first, code kept platform-independent.
+- Core logic (nutrient math, recipe resolution, calibration) in a pure TypeScript package with no platform dependencies, with unit tests.
+- Local-first storage: on-device SQLite, with stable IDs and timestamps on all records so sync can be added later without schema migration.
+- Backend, minimal: Supabase free tier for the proxy and auth only. Free-tier projects can pause when inactive.
+- Interfaces for the vision model provider, the nutrition database and recipe decomposition, all swappable.
+
+## Privacy
+
+- Photos are not stored: they go to the chosen model for one call and are then dropped.
+- BYOK lets sensitive users keep photos off our infrastructure.
+- Health data (weight, intake) is local-first and deletable.
+- GDPR applies from day one for any hosted data.
+
+## Out of scope for v1
+
+Barcode scanning, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
+
+## Open questions
+
+- Livsmedelsverket (Swedish food database): confirm API availability, micronutrient coverage and license terms. Fallbacks: USDA FoodData Central, Open Food Facts.
+- Which vision model, based on a small real-world accuracy and cost test.
+- Exact goal grid and calorie floor values.
+- Weight entry UX: how and how often, and handling noisy day-to-day readings.
+- Activity: ignore it and let calibration absorb it (simplest), or add steps later.
+- Recipe cache: shared across users (needs care) or per-user only.
