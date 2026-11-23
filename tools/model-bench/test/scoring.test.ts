@@ -75,7 +75,12 @@ describe('scoreModel', () => {
     expect(s.mass.mape).toBeCloseTo(20);
     expect(s.mass.bias).toBeCloseTo(-20);
     expect(s.mass.medianRatio).toBeCloseTo(0.8);
+    expect(s.mass.sumRatio).toBeCloseTo(0.8);
+    expect(s.mass.correctionFactor).toBeCloseTo(1.25);
     expect(s.mass.biasCorrectedMape).toBeCloseTo(0, 6);
+    expect(s.mass.sizeSlope).toBeCloseTo(1, 6);
+    expect(s.mass.weekly.corrected.mean).toBeCloseTo(0, 6);
+    expect(s.mass.weekly.raw.mean).toBeCloseTo(0.2, 6);
   });
 
   it('computes kcal through ingredient matching', () => {
@@ -112,11 +117,11 @@ describe('scoreModel', () => {
     expect(s.kcal.unmatchedGramShare).toBe(1);
   });
 
-  it('ranks by bias-corrected kcal MAPE and renders a report', () => {
+  it('ranks by raw kcal MAPE and renders a report', () => {
     const a = scoreModel('steady', steady, manifest, ingredients);
     const b = scoreModel('noisy', noisy, manifest, ingredients);
     const ranked = rankScores([b, a]);
-    expect(ranked[0]!.kcal.biasCorrectedMape).toBeLessThanOrEqual(ranked[1]!.kcal.biasCorrectedMape);
+    expect(ranked[0]!.kcal.mape).toBeLessThanOrEqual(ranked[1]!.kcal.mape);
     const md = renderReport(ranked, manifest);
     expect(md).toContain('# Model benchmark results');
     expect(md).toContain('Paper: trained RGB-only model');

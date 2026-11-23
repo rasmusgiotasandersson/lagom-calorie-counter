@@ -1,7 +1,7 @@
 /** Markdown rendering of the scores. Pure. */
 
 import type { Manifest } from './manifest';
-import type { ModelScore } from './scoring';
+import type { ModelScore, QuantityScore } from './scoring';
 
 export const PAPER = {
   kcalMae: 70.6,
@@ -16,6 +16,9 @@ const signed = (x: number, d = 1): string => (Number.isFinite(x) ? (x > 0 ? '+' 
 const usd = (x: number, d = 2): string => (Number.isFinite(x) ? '$' + x.toFixed(d) : '—');
 const share = (x: number): string => (Number.isFinite(x) ? (x * 100).toFixed(1) + '%' : '—');
 
+const weekly = (w: { mean: number; p90: number }): string => `${pct(w.mean * 100)} / ${pct(w.p90 * 100)}`;
+const range = (r: { lo: number; hi: number }): string => (Number.isFinite(r.lo) ? `${r.lo.toFixed(2)}–${r.hi.toFixed(2)}` : '—');
+
 const table = (head: string[], rows: string[][]): string =>
   [`| ${head.join(' | ')} |`, `|${head.map((h) => (h === '#' || h === 'Model' ? '---' : '---:')).join('|')}|`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
 
@@ -24,19 +27,19 @@ export function renderReport(ranked: readonly ModelScore[], manifest: Manifest):
   const out: string[] = [];
   out.push('# Model benchmark results', '');
   out.push(
-    `Nutrition5k official test split (depth_test_ids), seeded stratified sample: ${manifest.dishCount} dishes (seed ${manifest.seed}), of which ${manifest.viewsDishCount} also have four side-camera frames for the consistency check. Every model saw the app's real adapter and prompt (\`OpenRouterModel\` from \`@scc/providers\`), locale \`en\`, no hints. Models are ranked by bias-corrected kcal MAPE, because the app calibrates away a constant bias.`,
+    `Nutrition5k official test split (depth_test_ids), seeded stratified sample: ${manifest.dishCount} dishes (seed ${manifest.seed}), of which ${manifest.viewsDishCount} also have four side-camera frames for the consistency check. Every model saw the app's real adapter and prompt (\`OpenRouterModel\` from \`@scc/providers\`), locale \`en\`, no hints. Models are ranked by raw per-dish kcal MAPE, because that is the error a user sees on each meal and the bias correction barely changes per-meal scatter; the corrected weekly kcal error is shown alongside, since that is what the calorie target depends on.`,
     '',
   );
 
   out.push('## Ranking', '');
   out.push(
     table(
-      ['#', 'Model', 'kcal MAPE, bias-corrected', 'kcal MAPE', 'Mass CV (views)', 'Failures', 'Cost / 1,000 photos'],
+      ['#', 'Model', 'kcal MAPE', 'Weekly kcal error, corrected (mean / p90)', 'Mass CV (views)', 'Failures', 'Cost / 1,000 photos'],
       ranked.map((s, i) => [
         String(i + 1),
         `\`${s.modelId}\``,
-        pct(s.kcal.biasCorrectedMape),
         pct(s.kcal.mape),
+        weekly(s.kcal.weekly.corrected),
         pct(s.consistency.meanCvMass * 100),
         pct(s.reliability.failureRate * 100),
         usd(s.reliability.costPer1000Usd),
@@ -47,12 +50,12 @@ export function renderReport(ranked: readonly ModelScore[], manifest: Manifest):
 
   out.push('## Energy (kcal)', '');
   out.push(
-    'Predicted items are mapped to Nutrition5k ingredients by fuzzy name match and priced at that ingredient\'s kcal per gram (unmatched items use the median kcal/g over all ingredients). Bias = mean signed % error, negative = under-estimates. Ratio = median predicted / true, the factor calibration would absorb.',
+    'Predicted items are mapped to Nutrition5k ingredients by fuzzy name match and priced at that ingredient\'s kcal per gram (unmatched items use the median kcal/g over all ingredients). Bias = mean signed % error, negative = under-estimates. Correction factor = sum of true / sum of predicted over the overhead photos, the multiplier the app would apply (below 1 means the model over-estimates). The factor is a ratio of sums because intake and calibration are totals over many meals. The range is its 5th–95th percentile over random half-samples of the dishes, showing how precisely they pin it.',
     '',
   );
   out.push(
     table(
-      ['Model', 'n', 'MAE (kcal)', 'MAPE', 'Bias', 'Ratio', 'MAPE bias-corrected', 'Unmatched grams'],
+      ['Model', 'n', 'MAE (kcal)', 'MAPE', 'Bias', 'Correction factor', 'Factor range (half-samples)', 'MAPE bias-corrected', 'Unmatched grams'],
       [
         ...ranked.map((s) => [
           `\`${s.modelId}\``,
@@ -60,21 +63,22 @@ export function renderReport(ranked: readonly ModelScore[], manifest: Manifest):
           n(s.kcal.mae),
           pct(s.kcal.mape),
           signed(s.kcal.bias),
-          n(s.kcal.medianRatio, 2),
+          n(s.kcal.correctionFactor, 2),
+          range(s.kcal.factorRange),
           pct(s.kcal.biasCorrectedMape),
           share(s.kcal.unmatchedGramShare),
         ]),
-        ['Paper: trained RGB-only model (reference)', '—', String(PAPER.kcalMae), `${PAPER.kcalMape}%`, '—', '—', '—', '—'],
+        ['Paper: trained RGB-only model (reference)', '—', String(PAPER.kcalMae), `${PAPER.kcalMape}%`, '—', '—', '—', '—', '—'],
       ],
     ),
     '',
   );
 
   out.push('## Mass', '');
-  out.push('Sum of predicted item grams against the dish\'s weighed `total_mass`, overhead photo.', '');
+  out.push('Sum of predicted item grams against the dish\'s weighed `total_mass`, overhead photo. Correction factor as in the energy table.', '');
   out.push(
     table(
-      ['Model', 'n', 'MAE (g)', 'MAPE', 'Bias', 'Ratio', 'MAPE bias-corrected'],
+      ['Model', 'n', 'MAE (g)', 'MAPE', 'Bias', 'Correction factor', 'Factor range (half-samples)', 'MAPE bias-corrected'],
       [
         ...ranked.map((s) => [
           `\`${s.modelId}\``,
@@ -82,14 +86,35 @@ export function renderReport(ranked: readonly ModelScore[], manifest: Manifest):
           n(s.mass.mae),
           pct(s.mass.mape),
           signed(s.mass.bias),
-          n(s.mass.medianRatio, 2),
+          n(s.mass.correctionFactor, 2),
+          range(s.mass.factorRange),
           pct(s.mass.biasCorrectedMape),
         ]),
-        ['Paper: trained RGB-only model (reference)', '—', String(PAPER.massMae), `${PAPER.massMape}%`, '—', '—', '—'],
+        ['Paper: trained RGB-only model (reference)', '—', String(PAPER.massMae), `${PAPER.massMape}%`, '—', '—', '—', '—'],
       ],
     ),
     '',
   );
+
+  const sizeAndWeek = (title: string, q: (s: ModelScore) => QuantityScore): void => {
+    out.push(`### ${title}`, '');
+    out.push(
+      table(
+        ['Model', 'Size slope', 'Weekly error raw (mean / p90)', 'Weekly error corrected (mean / p90)'],
+        ranked.map((s) => [`\`${s.modelId}\``, n(q(s).sizeSlope, 2), weekly(q(s).weekly.raw), weekly(q(s).weekly.corrected)]),
+      ),
+      '',
+    );
+  };
+  out.push('## Size dependence and weekly totals', '');
+  out.push(
+    'Size slope: least-squares slope of log(predicted) on log(true). 1.00 means the bias is the same at every portion size, so one correction factor suffices; below 1, small portions are over-estimated relative to large ones.',
+    '',
+    'Weekly error: bootstrap of 21 meals (one week) drawn with replacement from the sampled dishes, 4,000 draws, seeded: |sum(predicted / factor) / sum(true) - 1|. This is what matters for the calorie target, which is set from intake totals over weeks. Raw uses factor 1; corrected divides by the sum ratio. The corrected figure is in-sample (the factor is fitted on the same dishes) and therefore somewhat optimistic.',
+    '',
+  );
+  sizeAndWeek('Mass', (s) => s.mass);
+  sizeAndWeek('Energy (kcal)', (s) => s.kcal);
 
   out.push('## Consistency across views', '');
   out.push(

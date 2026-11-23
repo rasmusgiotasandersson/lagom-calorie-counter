@@ -44,16 +44,121 @@ export function errorStats(pairs: readonly Pair[]): ErrorStats {
   };
 }
 
-/** Median of pred/truth: the constant factor the app's calibration would learn. */
+/** Median of pred/truth per dish. Informational only: corrections use `sumRatio`. */
 export function medianRatio(pairs: readonly Pair[]): number {
   return median(pairs.filter((p) => p.truth > 0 && p.pred > 0).map((p) => p.pred / p.truth));
 }
 
-/** MAPE after dividing every prediction by the model's own median ratio. */
+const usable = (pairs: readonly Pair[]): Pair[] => pairs.filter((p) => p.truth > 0 && Number.isFinite(p.pred));
+
+/**
+ * Ratio of sums, sum(pred) / sum(truth), over pairs with truth > 0. The app's correction and calibration act on
+ * totals over many meals, so this is the factor that matters: dividing predictions by it makes the totals agree.
+ */
+export function sumRatio(pairs: readonly Pair[]): number {
+  const ok = usable(pairs);
+  const t = ok.reduce((a, p) => a + p.truth, 0);
+  return ok.length === 0 || !(t > 0) ? NaN : ok.reduce((a, p) => a + p.pred, 0) / t;
+}
+
+/** MAPE after dividing every prediction by the sum ratio. */
 export function biasCorrectedMape(pairs: readonly Pair[]): number {
-  const r = medianRatio(pairs);
+  const r = sumRatio(pairs);
   if (!(r > 0)) return NaN;
   return errorStats(pairs.map((p) => ({ pred: p.pred / r, truth: p.truth }))).mape;
+}
+
+/**
+ * Least-squares slope b of log(pred) on log(truth), over pairs with both positive. b = 1: the bias is the same at
+ * every portion size, so one factor suffices. b < 1: small portions are over-estimated relative to large ones.
+ */
+export function sizeSlope(pairs: readonly Pair[]): number {
+  const ok = pairs.filter((p) => p.truth > 0 && p.pred > 0);
+  if (ok.length < 2) return NaN;
+  const xs = ok.map((p) => Math.log(p.truth));
+  const ys = ok.map((p) => Math.log(p.pred));
+  const mx = mean(xs);
+  const my = mean(ys);
+  const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+  if (!(sxx > 0)) return NaN;
+  return xs.reduce((a, x, i) => a + (x - mx) * (ys[i]! - my), 0) / sxx;
+}
+
+/** Small seeded PRNG (mulberry32): uniform in [0, 1). */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Linear-interpolated quantile, q in [0, 1]. */
+export function quantile(xs: readonly number[], q: number): number {
+  if (xs.length === 0) return NaN;
+  const s = [...xs].sort((a, b) => a - b);
+  const pos = q * (s.length - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return s[lo]! + (s[hi]! - s[lo]!) * (pos - lo);
+}
+
+export interface WeeklyError {
+  /** Mean of |sum(pred / factor) / sum(truth) - 1| over the bootstrap weeks, as a fraction. */
+  readonly mean: number;
+  /** 90th percentile of the same. */
+  readonly p90: number;
+}
+
+/**
+ * Bootstrap of the error of a week's total intake: draw `mealsPerWeek` pairs with replacement and compare the
+ * corrected predicted total with the true total. Deterministic for a given seed.
+ */
+export function weeklyError(pairs: readonly Pair[], factor: number, mealsPerWeek = 21, samples = 4000, seed = 1): WeeklyError {
+  const ok = usable(pairs);
+  if (ok.length === 0 || !(factor > 0)) return { mean: NaN, p90: NaN };
+  const rand = mulberry32(seed);
+  const errs: number[] = [];
+  for (let s = 0; s < samples; s++) {
+    let p = 0;
+    let t = 0;
+    for (let i = 0; i < mealsPerWeek; i++) {
+      const d = ok[Math.floor(rand() * ok.length)]!;
+      p += d.pred / factor;
+      t += d.truth;
+    }
+    errs.push(Math.abs(p / t - 1));
+  }
+  return { mean: mean(errs), p90: quantile(errs, 0.9) };
+}
+
+export interface FactorRange {
+  readonly lo: number;
+  readonly hi: number;
+}
+
+/**
+ * How precisely the dishes pin the correction factor 1 / sumRatio: the 5th-95th percentile over seeded random
+ * half-samples (drawn without replacement). Half-samples are noisier than the full sample, so this is conservative.
+ */
+export function factorStability(pairs: readonly Pair[], samples = 2000, seed = 1): FactorRange {
+  const ok = usable(pairs);
+  if (ok.length < 2) return { lo: NaN, hi: NaN };
+  const rand = mulberry32(seed);
+  const half = Math.floor(ok.length / 2);
+  const factors: number[] = [];
+  for (let s = 0; s < samples; s++) {
+    const pool = [...ok];
+    for (let i = 0; i < half; i++) {
+      const j = i + Math.floor(rand() * (pool.length - i));
+      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    }
+    factors.push(1 / sumRatio(pool.slice(0, half)));
+  }
+  return { lo: quantile(factors, 0.05), hi: quantile(factors, 0.95) };
 }
 
 export interface PredItem {

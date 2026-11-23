@@ -4,11 +4,17 @@ Benchmarks vision models through OpenRouter on the public [Nutrition5k](https://
 
 ## What it measures, and why
 
-The app calibrates its calorie target against the owner's weight trend, so a model that is consistently 20% low is nearly as useful as an accurate one. The score therefore reports both raw error and the error that remains after dividing out the model's own median predicted/true ratio ("bias-corrected"), and how steady the estimate is across different photos of the same dish. Models are ranked by bias-corrected kcal MAPE.
+The app calibrates its calorie target against the owner's weight trend, so a model that is consistently 20% low is nearly as useful as an accurate one. Calibration and the app's correction act on totals over many meals, so the correction factor is a ratio of sums, k = sum(true) / sum(predicted) over the overhead photos (the multiplier applied to grams); "bias-corrected" metrics divide predictions by the sum ratio sum(pred) / sum(true). The per-dish median ratio is no longer used. Models are ranked by raw per-dish kcal MAPE (what the user sees on each meal; correction barely changes per-meal scatter), with the corrected weekly kcal error shown alongside.
+
+Beyond per-dish error the report gives, for mass and kcal:
+
+- **Size slope**: least-squares slope of log(pred) on log(truth). 1 means one factor fits every portion size; below 1, small portions are over-estimated relative to large ones.
+- **Weekly error**: seeded bootstrap of 21 meals drawn with replacement, |sum(pred / factor) / sum(true) - 1|, mean and 90th percentile, raw (factor 1) and corrected (factor = sum ratio). The corrected figure is in-sample and somewhat optimistic.
+- **Factor range**: 5th-95th percentile of the correction factor over seeded random half-samples of the dishes, i.e. how precisely the sample pins it.
 
 Per model:
 
-- **Mass**: sum of predicted item grams against the weighed `total_mass` (overhead photo). MAE, MAPE, signed bias.
+- **Mass**: sum of predicted item grams against the weighed `total_mass` (overhead photo). MAE, MAPE, signed bias, bias-corrected MAPE.
 - **kcal**: each predicted item is matched to a Nutrition5k ingredient by fuzzy name and priced at that ingredient's kcal/g; unmatched items use the median kcal/g over all ingredients, and the share of unmatched grams is reported. Compared with `total_calories`: MAE, MAPE, bias, bias-corrected MAPE. The matching method is documented at the top of `src/match.ts`.
 - **Consistency**: on the multi-view subset, the coefficient of variation of the predicted total across the overhead photo and four side-camera frames.
 - **Ingredients**: precision and recall of item names against truth ingredients (truth ingredients under 5 g or 3% of the dish are ignored for recall).

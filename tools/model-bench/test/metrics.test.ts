@@ -5,10 +5,16 @@ import {
   cv,
   errorStats,
   estimateKcal,
+  factorStability,
   median,
   medianRatio,
+  mulberry32,
   precisionRecall,
+  quantile,
+  sizeSlope,
+  sumRatio,
   totalGrams,
+  weeklyError,
 } from '../src/metrics';
 import type { TruthDish } from '../src/csv';
 
@@ -73,8 +79,69 @@ describe('metrics', () => {
       { pred: 200, truth: 200 },
       { pred: 100, truth: 100 },
     ];
-    // median ratio 1 -> corrected equals raw
-    expect(biasCorrectedMape(pairs)).toBeCloseTo(errorStats(pairs).mape);
+    // sum ratio 380/400 = 0.95
+    expect(sumRatio(pairs)).toBeCloseTo(0.95);
+    expect(biasCorrectedMape(pairs)).toBeCloseTo(errorStats(pairs.map((p) => ({ pred: p.pred / 0.95, truth: p.truth }))).mape);
+  });
+
+  it('sumRatio is the ratio of sums and skips zero truth', () => {
+    expect(sumRatio([{ pred: 110, truth: 100 }, { pred: 90, truth: 100 }])).toBeCloseTo(1);
+    expect(sumRatio([{ pred: 300, truth: 100 }, { pred: 100, truth: 300 }])).toBeCloseTo(1);
+    expect(sumRatio([{ pred: 50, truth: 0 }, { pred: 20, truth: 10 }])).toBeCloseTo(2);
+    expect(sumRatio([])).toBeNaN();
+    // differs from the median ratio when big dishes carry the error
+    const p = [{ pred: 100, truth: 100 }, { pred: 100, truth: 100 }, { pred: 600, truth: 300 }];
+    expect(medianRatio(p)).toBeCloseTo(1);
+    expect(sumRatio(p)).toBeCloseTo(800 / 500);
+  });
+
+  it('sizeSlope recovers the exponent of an exact power law', () => {
+    const truths = [50, 100, 200, 400, 800];
+    expect(sizeSlope(truths.map((t) => ({ pred: 3 * t, truth: t })))).toBeCloseTo(1, 9);
+    expect(sizeSlope(truths.map((t) => ({ pred: 2 * t ** 0.6, truth: t })))).toBeCloseTo(0.6, 9);
+    expect(sizeSlope([{ pred: 1, truth: 1 }])).toBeNaN();
+    expect(sizeSlope([{ pred: 1, truth: 5 }, { pred: 2, truth: 5 }])).toBeNaN();
+  });
+
+  it('mulberry32 is deterministic and in [0, 1); quantile interpolates', () => {
+    const a = mulberry32(7);
+    const b = mulberry32(7);
+    const xs = Array.from({ length: 20 }, () => a());
+    expect(xs).toEqual(Array.from({ length: 20 }, () => b()));
+    expect(xs.every((x) => x >= 0 && x < 1)).toBe(true);
+    expect(quantile([1, 2, 3, 4, 5], 0.5)).toBe(3);
+    expect(quantile([0, 10], 0.9)).toBeCloseTo(9);
+    expect(quantile([], 0.5)).toBeNaN();
+  });
+
+  const noisyPairs = [90, 110, 150, 60, 210, 330, 95, 120].map((p, i) => ({ pred: p, truth: [100, 100, 140, 80, 200, 300, 100, 100][i]! }));
+
+  it('weeklyError is zero for proportional predictions after correction, positive raw', () => {
+    const pairs = [100, 200, 350, 500].map((truth) => ({ pred: truth * 1.25, truth }));
+    const fixed = weeklyError(pairs, sumRatio(pairs));
+    expect(fixed.mean).toBeCloseTo(0, 9);
+    expect(fixed.p90).toBeCloseTo(0, 9);
+    expect(weeklyError(pairs, 1).mean).toBeCloseTo(0.25, 9);
+  });
+
+  it('weeklyError is deterministic per seed and differs across seeds', () => {
+    const f = sumRatio(noisyPairs);
+    const a = weeklyError(noisyPairs, f, 21, 500, 3);
+    expect(weeklyError(noisyPairs, f, 21, 500, 3)).toEqual(a);
+    expect(weeklyError(noisyPairs, f, 21, 500, 4).mean).not.toBe(a.mean);
+    expect(a.p90).toBeGreaterThanOrEqual(a.mean * 0.5);
+    expect(weeklyError([], 1).mean).toBeNaN();
+  });
+
+  it('factorStability is deterministic, brackets the full-sample factor and is a point for proportional data', () => {
+    const r = factorStability(noisyPairs, 500, 2);
+    expect(factorStability(noisyPairs, 500, 2)).toEqual(r);
+    expect(r.lo).toBeLessThanOrEqual(r.hi);
+    expect(r.lo).toBeLessThan(1 / sumRatio(noisyPairs) * 1.2);
+    expect(r.hi).toBeGreaterThan(1 / sumRatio(noisyPairs) / 1.2);
+    const exact = factorStability([100, 200, 300, 400].map((truth) => ({ pred: truth * 2, truth })), 100);
+    expect(exact.lo).toBeCloseTo(0.5, 9);
+    expect(exact.hi).toBeCloseTo(0.5, 9);
   });
 
   it('median and cv', () => {

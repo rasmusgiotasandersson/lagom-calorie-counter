@@ -10,19 +10,35 @@ import {
   estimateKcal,
   mean,
   median,
+  factorStability,
   medianRatio,
   precisionRecall,
+  sizeSlope,
+  sumRatio,
   totalGrams,
+  weeklyError,
   type ErrorStats,
+  type FactorRange,
   type Pair,
+  type WeeklyError,
 } from './metrics';
 import type { StoredResult } from './runner';
 
 export interface QuantityScore extends ErrorStats {
-  /** Median pred/truth, the constant factor calibration would absorb. */
+  /** Median per-dish pred/truth. Informational; not used for correction. */
   readonly medianRatio: number;
-  /** MAPE after dividing predictions by medianRatio. */
+  /** sum(pred) / sum(truth) over the overhead photos. */
+  readonly sumRatio: number;
+  /** 1 / sumRatio: the multiplier the app would apply to predictions. */
+  readonly correctionFactor: number;
+  /** 5th-95th percentile of the correction factor over half-samples. */
+  readonly factorRange: FactorRange;
+  /** MAPE after dividing predictions by sumRatio. */
   readonly biasCorrectedMape: number;
+  /** Slope of log(pred) on log(truth); 1 means one factor fits every portion size. */
+  readonly sizeSlope: number;
+  /** Bootstrapped error of a 21-meal weekly total, raw and after dividing by sumRatio (fractions). */
+  readonly weekly: { readonly raw: WeeklyError; readonly corrected: WeeklyError };
 }
 
 export interface ModelScore {
@@ -49,11 +65,24 @@ export interface ModelScore {
   readonly ingredients: { readonly dishes: number; readonly precision: number; readonly recall: number };
 }
 
-const quantity = (pairs: readonly Pair[]): QuantityScore => ({
-  ...errorStats(pairs),
-  medianRatio: medianRatio(pairs),
-  biasCorrectedMape: biasCorrectedMape(pairs),
-});
+const BOOTSTRAP_SEED = 1;
+
+const quantity = (pairs: readonly Pair[]): QuantityScore => {
+  const r = sumRatio(pairs);
+  return {
+    ...errorStats(pairs),
+    medianRatio: medianRatio(pairs),
+    sumRatio: r,
+    correctionFactor: 1 / r,
+    factorRange: factorStability(pairs, 2000, BOOTSTRAP_SEED),
+    biasCorrectedMape: biasCorrectedMape(pairs),
+    sizeSlope: sizeSlope(pairs),
+    weekly: {
+      raw: weeklyError(pairs, 1, 21, 4000, BOOTSTRAP_SEED),
+      corrected: weeklyError(pairs, r, 21, 4000, BOOTSTRAP_SEED),
+    },
+  };
+};
 
 const finiteMean = (xs: readonly number[]) => mean(xs.filter(Number.isFinite));
 
@@ -135,8 +164,8 @@ export function scoreModel(
   };
 }
 
-/** Rank by bias-corrected kcal MAPE, lowest first; models with no score go last. */
+/** Rank by raw per-dish kcal MAPE, lowest first; models with no score go last. */
 export function rankScores(scores: readonly ModelScore[]): ModelScore[] {
-  const key = (s: ModelScore) => (Number.isFinite(s.kcal.biasCorrectedMape) ? s.kcal.biasCorrectedMape : Infinity);
+  const key = (s: ModelScore) => (Number.isFinite(s.kcal.mape) ? s.kcal.mape : Infinity);
   return [...scores].sort((a, b) => key(a) - key(b) || a.modelId.localeCompare(b.modelId));
 }
