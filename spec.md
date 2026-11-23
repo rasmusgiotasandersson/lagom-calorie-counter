@@ -33,6 +33,17 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 - Fallback for foods it lacks: USDA FoodData Central, Foundation and SR Legacy datasets. These are CC0 public domain, offered as small JSON bulk downloads and rich in nutrients, but their names are English only and their foods mostly American.
 - Not used for nutrients: Open Food Facts. Its data covers branded products and is mostly label-based, so micronutrients are sparse. Its ODbL share-alike licence is a risk for a bundled copy in a commercial app. It is relevant only if barcode scanning is ever added.
 
+## Localization
+
+People log food in their native language, so localization is built in from the first version.
+
+- v1 languages: Swedish and English, switchable in the app. The default follows the device language.
+- Adding a language must be trivial. It should mean adding one translation file for the interface plus translated food names, with no code changes. Machine translation is good enough to produce both.
+- Interface text: every user-visible string lives in per-language resource files from the start, never hard-coded. Numbers, dates and units are formatted by locale.
+- Food names: each food record holds a name per language. Sources provide what they have: Livsmedelsverket gives Swedish and English, USDA gives English. Missing names are machine-translated once, stored and corrected over time, never translated live on each lookup.
+- Model calls: the prompt tells the model the user's language, so item and recipe names come back in that language. They are matched against food names in that same language.
+- User-entered names (renamed items, personal recipes) are kept as typed, in whatever language the user wrote them.
+
 ## Calibration loop
 
 - Input: logged intake (app-estimated kcal) and weight entries over time.
@@ -77,6 +88,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 - Local-first storage: on-device SQLite, with stable IDs and timestamps on all records so sync can be added later without schema migration.
 - Backend, minimal: Supabase free tier for the proxy and auth only. Free-tier projects can pause when inactive.
 - Interfaces for the vision model provider, the nutrition database and recipe decomposition, all swappable.
+- Localization through a standard i18n library, with per-language resource files and the language as a setting. No language is assumed in core logic or storage.
 
 ## Privacy
 
@@ -87,7 +99,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 
 ## Out of scope for v1
 
-Barcode scanning, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
+Languages beyond Swedish and English, barcode scanning, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
 
 ## Open questions
 
