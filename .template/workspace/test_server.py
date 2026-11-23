@@ -49,6 +49,46 @@ class TestServer(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode()
 
+    def raw(self, path, headers=None):
+        req = urllib.request.Request(self.base + path, headers=headers or {})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status, r.read(), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(), e.headers
+
+    def test_images_are_served_for_img_tags(self):
+        types = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "svg": "image/svg+xml", "avif": "image/avif"}
+        (self.root / "docs").mkdir()
+        for ext in types:
+            (self.root / "docs" / f"pic.{ext}").write_bytes(b"<svg/>" if ext == "svg" else b"\x00bytes-" + ext.encode())
+        for ext, ctype in types.items():
+            status, body, h = self.raw(f"/img?path=docs/pic.{ext}&token={TOKEN}")
+            self.assertEqual(status, 200); self.assertEqual(h["Content-Type"], ctype)
+            self.assertEqual(body, (self.root / "docs" / f"pic.{ext}").read_bytes())
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff"); self.assertEqual(h["Cache-Control"], "no-cache")
+            self.assertEqual(h["Content-Security-Policy"] if ext == "svg" else None, "default-src 'none'; style-src 'unsafe-inline'" if ext == "svg" else None)
+        status, _, h = self.raw(f"/img?path=docs/pic.png&token={TOKEN}")
+        self.assertIsNotNone(h["Last-Modified"])
+        self.assertEqual(self.raw(f"/img?path=docs/pic.png&token={TOKEN}", {"If-None-Match": h["ETag"]})[0], 304)   # revalidates cheaply
+        (self.root / "docs" / "pic.png").write_bytes(b"changed")
+        self.assertEqual(self.raw(f"/img?path=docs/pic.png&token={TOKEN}", {"If-None-Match": h["ETag"]})[0], 200)   # a regenerated chart refreshes
+
+    def test_the_image_route_is_confined(self):
+        (self.root / "a.png").write_bytes(b"x"); (self.root / "notes.md").write_text("hi")
+        outside = Path(self.tmp.name) / "secret.png"; outside.write_bytes(b"secret")
+        (self.root / "link.png").symlink_to(outside)
+        self.assertEqual(self.raw("/img?path=a.png")[0], 403)                          # no token
+        self.assertEqual(self.raw("/img?path=a.png&token=wrong")[0], 403)
+        self.assertEqual(self.raw(f"/img?path=a.png&token={TOKEN}", {"Host": "evil.example"})[0], 403)
+        self.assertEqual(self.raw(f"/img?path=notes.md&token={TOKEN}")[0], 415)         # not an image
+        self.assertEqual(self.raw(f"/img?path=../secret.png&token={TOKEN}")[0], 403)    # escapes the root
+        self.assertEqual(self.raw(f"/img?path=link.png&token={TOKEN}")[0], 403)         # symlink out of the root
+        status, body, _ = self.raw(f"/img?path=missing.png&token={TOKEN}")
+        self.assertEqual(status, 404); self.assertNotIn(str(self.root).encode(), body)
+        self.assertEqual(self.raw(f"/img?path=&token={TOKEN}")[0], 415)
+        self.assertEqual(self.raw("/api/file?path=a.png&token=" + TOKEN)[0], 403)       # the query token works for /img only
+
     def exited(self, within):
         end = time.time() + within
         while time.time() < end:

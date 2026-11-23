@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import webbrowser
+from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -32,6 +33,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import eval_tables
 
 HERE = Path(__file__).parent
+# Image files the viewer may load through /img, for pictures and charts in documents.
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+               ".svg": "image/svg+xml", ".avif": "image/avif"}
 # Listed like everything else, but their contents load only when expanded: they hold thousands of files.
 HEAVY = {".git", ".venv", "node_modules", "__pycache__"}
 NOTES = "notes"
@@ -139,6 +143,38 @@ def make_handler(root: Path, ctx):
             self.end_headers()
             self.wfile.write(data)
 
+        def image(self, q):
+            """Raw bytes of an image file, for <img> tags, which cannot send the token header: the token comes in the query,
+            for this route only. Images only; the path is confined to the root exactly like the API's."""
+            if not hmac.compare_digest(q.get("token", ""), ctx.token):
+                return self.reply(403, {"error": "missing or wrong token"})
+            p = safe(q.get("path", ""))
+            ctype = IMAGE_TYPES.get(p.suffix.lower())
+            if not ctype:
+                return self.reply(415, {"error": "not an image"})
+            if not p.is_file():
+                return self.reply(404, {"error": "not found"})
+            st = p.stat()
+            etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+            headers = {"ETag": etag, "Last-Modified": formatdate(st.st_mtime, usegmt=True), "Cache-Control": "no-cache",
+                       "X-Content-Type-Options": "nosniff"}
+            if ctype == "image/svg+xml":     # an SVG opened directly must not be able to run script
+                headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+            if etag in (self.headers.get("If-None-Match") or "").split(", "):
+                self.send_response(304)
+                for k, v in headers.items():
+                    self.send_header(k, v)
+                self.end_headers()
+                return
+            data = p.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
         def route(self, method):
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -152,6 +188,8 @@ def make_handler(root: Path, ctx):
                 if method == "GET" and u.path == "/":
                     page = (HERE / "index.html").read_text(encoding="utf-8").replace("__WORKSPACE_TOKEN__", ctx.token)
                     return self.reply(200, page, "text/html; charset=utf-8")
+                if method == "GET" and u.path == "/img":
+                    return self.image(q)
                 if method == "GET" and u.path == "/api/alive":                          # the launcher asks this before starting a second server
                     return self.reply(200, {"root": str(root)})
                 if method == "POST" and u.path in ("/api/ping", "/api/bye"):

@@ -140,6 +140,10 @@
   .ProseMirror hr { border:none; border-top:1px solid var(--line); margin:2.2em 0; }
   .ProseMirror table { border-collapse:collapse; margin:1.2em 0; width:100%; font-size:.94em; }
   .ProseMirror th, .ProseMirror td { border:1px solid var(--line); padding:7px 12px; text-align:left; vertical-align:top; }
+  .ProseMirror img.md-img { max-width:100%; height:auto; border-radius:8px; vertical-align:middle; }   /* no filter: charts keep their own colours in dark mode */
+  .ProseMirror .md-img-node { display:inline-block; max-width:100%; }
+  .ProseMirror .md-img-node.ProseMirror-selectednode img { outline:2px solid var(--accent); outline-offset:2px; }
+  .md-img-broken { display:inline-block; padding:6px 10px; border:1px dashed var(--line); border-radius:8px; color:var(--muted); background:var(--code); font-size:.9em; line-height:1.4; }
   .ProseMirror th { background:var(--accent-soft); font-weight:650; }
   .ProseMirror p.is-editor-empty:first-child::before { content:attr(data-placeholder); color:var(--muted); opacity:.7; float:left; height:0; pointer-events:none; }
   #front { margin:0; padding:10px 20px; border-bottom:1px solid var(--line); color:var(--muted); font-size:12.5px; }
@@ -409,10 +413,30 @@ function rawBlocksRule(state) {
   state.tokens = out;
 }
 // Inline markdown for table cells: `code`, **bold**, *italic* / _italic_ and [links](url), built as DOM nodes (never as HTML).
+const IMG_RE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/;
 const INLINE = [
-  [/`([^`]+)`/, 'code'], [/\[([^\]]+)\]\(([^)\s]+)\)/, 'a'], [/\*\*([^*]+)\*\*/, 'strong'], [/__([^_]+)__/, 'strong'],
+  [/`([^`]+)`/, 'code'], [IMG_RE, 'img'], [/\[((?:!\[[^\]]*\]\([^)]*\)|[^\]])+)\]\(([^)\s]+)\)/, 'a'], [/\*\*([^*]+)\*\*/, 'strong'], [/__([^_]+)__/, 'strong'],
   [/(?<![*\w])\*([^*\s][^*]*)\*(?![*\w])/, 'em'], [/(?<![_\w])_([^_\s][^_]*)_(?![_\w])/, 'em'],
 ];
+// Images: `![alt](path "title")`. A relative path is resolved against the open file's folder (as on GitHub) and served by /img.
+// An absolute http(s) or data:image URL is used as it is; anything else is not loaded.
+function imageUrl(src) {
+  if (/^(https?:|data:image\/)/i.test(src)) return src;
+  if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(src) || !current) return null;
+  let path = src.replace(/[?#].*$/, ''); try { path = decodeURIComponent(path); } catch (e) {}
+  const out = [];
+  for (const part of (path.startsWith('/') ? path : current.split('/').slice(0, -1).join('/') + '/' + path).split('/')) {
+    if (part === '..') { if (!out.length) return null; out.pop(); } else if (part && part !== '.') out.push(part);
+  }
+  return '/img?path=' + encodeURIComponent(out.join('/')) + '&token=' + encodeURIComponent(TOKEN);
+}
+function makeImage(src, alt, title) {
+  const img = document.createElement('img'), url = imageUrl(src);
+  img.className = 'md-img'; img.alt = alt; img.loading = 'lazy'; if (title) img.title = title;
+  const broken = () => { const b = document.createElement('span'); b.textContent = alt || src; b.className = 'md-img-broken'; b.title = title || src; img.replaceWith(b); };
+  if (url) { img.onerror = broken; img.src = url; } else queueMicrotask(broken);
+  return img;
+}
 function inlineMd(text) {
   const frag = document.createDocumentFragment();
   while (text) {
@@ -421,6 +445,7 @@ function inlineMd(text) {
     if (!best) { frag.append(text); break; }
     const { m, tag } = best;
     if (m.index) frag.append(text.slice(0, m.index));
+    if (tag === 'img') { frag.append(makeImage(m[2], m[1], m[3])); text = text.slice(m.index + m[0].length); continue; }
     const el = document.createElement(tag);
     if (tag === 'code') el.textContent = m[1];
     else { el.append(inlineMd(m[1])); if (tag === 'a') el.setAttribute('href', m[2]); }
@@ -573,6 +598,41 @@ const RawBlock = Node.create({
     } };
   },
 });
+// An image is one atom holding its exact source text, which is what gets saved, so it can neither be edited nor altered by a round trip.
+const MdImage = Node.create({
+  name: 'mdImage', group: 'inline', inline: true, atom: true, selectable: true, draggable: false,
+  addAttributes() {
+    const a = n => ({ default: '', parseHTML: e => e.getAttribute(n), renderHTML: () => ({}) });
+    return { raw: a('data-md'), src: a('src'), alt: a('alt'), title: a('title') };
+  },
+  parseHTML() { return [{ tag: 'img[data-md]' }]; },
+  renderHTML({ node }) { return ['img', { 'data-md': node.attrs.raw, src: node.attrs.src, alt: node.attrs.alt }]; },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('span'); dom.className = 'md-img-node'; dom.contentEditable = 'false';
+      dom.append(makeImage(node.attrs.src, node.attrs.alt, node.attrs.title));
+      return { dom };
+    };
+  },
+  addStorage() {
+    return { markdown: {
+      serialize(state, node) { state.write(node.attrs.raw); },
+      parse: { setup(md) {
+        if (md.__images) return; md.__images = true;
+        const orig = md.inline.ruler.__rules__.find(r => r.name === 'image').fn;
+        md.inline.ruler.at('image', (state, silent) => {   // remember the source text of each image
+          const start = state.pos, ok = orig(state, silent);
+          if (ok && !silent) state.tokens[state.tokens.length - 1].meta = { raw: state.src.slice(start, state.pos) };
+          return ok;
+        });
+        md.renderer.rules.image = (tokens, i, o, env, self) => {
+          const t = tokens[i], a = (n, v) => v ? ` ${n}="${esc(v)}"` : '';
+          return `<img data-md="${esc(t.meta && t.meta.raw || '')}"${a('src', t.attrGet('src'))} alt="${esc(self.renderInlineAsText(t.children, o, env))}"${a('title', t.attrGet('title'))}>`;
+        };
+      } },
+    } };
+  },
+});
 // Emphasis keeps the delimiter the file used (*x* or _x_, **x** or __x__).
 const keepDelimiter = (Base, tokenOpen, fallback) => Base.extend({
   addAttributes() { return { ...this.parent?.(), md: { default: null, parseHTML: e => e.getAttribute('data-md'), renderHTML: () => ({}) } }; },
@@ -594,7 +654,7 @@ const CodeKeepSpaces = Code.extend({
   },
 });
 const extensions = () => [
-  StarterKit.configure({ hardBreak: false, bold: false, italic: false, code: false }), CodeKeepSpaces, keepDelimiter(Bold, 'strong_open', '**'), keepDelimiter(Italic, 'em_open', '*'), PlainBreak, Ergonomics, RawBlock,
+  StarterKit.configure({ hardBreak: false, bold: false, italic: false, code: false }), CodeKeepSpaces, keepDelimiter(Bold, 'strong_open', '**'), keepDelimiter(Italic, 'em_open', '*'), PlainBreak, Ergonomics, RawBlock, MdImage,
   Link.configure({ openOnClick: false, autolink: false }),
   Placeholder.configure({ placeholder: 'Start writing…' }),
   TaskList, TaskItem.configure({ nested: true }),
@@ -865,8 +925,8 @@ async function openFile(p) {
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
   editing = false; forceText = false; conflicted = false; $('#conflict').hidden = true; diskText = text;
-  load(p, text);
-  current = p; history.replaceState(null, '', '#' + p); applyEditable();
+  current = p; load(p, text);   // current first: image paths resolve against it
+  history.replaceState(null, '', '#' + p); applyEditable();
   $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false; $('#delete').hidden = false;
   loadTree(true); placeHandles();
 }
