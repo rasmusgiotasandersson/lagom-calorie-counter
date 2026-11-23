@@ -1,0 +1,919 @@
+{
+  "seed": 1,
+  "dishCount": 80,
+  "viewsDishCount": 20,
+  "models": [
+    {
+      "modelId": "google/gemini-3.1-flash-lite",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 1664.6875,
+        "totalCostUsd": 0.08771099999999998,
+        "costPerImageUsd": 0.0005481937499999999,
+        "costPer1000Usd": 0.5481937499999999,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 39.4,
+        "mape": 23.495483346049085,
+        "bias": -8.461936276874646,
+        "medianRatio": 0.8883696780893042,
+        "sumRatio": 0.893048128342246,
+        "correctionFactor": 1.1197604790419162,
+        "factorRange": {
+          "lo": 1.055175370226033,
+          "hi": 1.1884033847544782
+        },
+        "biasCorrectedMape": 24.08349795396245,
+        "sizeSlope": 1.0184720069878497,
+        "weekly": {
+          "raw": {
+            "mean": 0.10802429798545747,
+            "p90": 0.18386751771525686
+          },
+          "corrected": {
+            "mean": 0.055448984842627114,
+            "p90": 0.11495225745946726
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 80.11078732500002,
+        "mape": 29.608308531666957,
+        "bias": -6.310377385782064,
+        "medianRatio": 0.8805579614664679,
+        "sumRatio": 0.8853523282774507,
+        "correctionFactor": 1.1294938388490023,
+        "factorRange": {
+          "lo": 1.0471179216544193,
+          "hi": 1.2195033440522092
+        },
+        "biasCorrectedMape": 31.936138751278303,
+        "sizeSlope": 0.9629470986214343,
+        "weekly": {
+          "raw": {
+            "mean": 0.11936696781606088,
+            "p90": 0.21094292229795902
+          },
+          "corrected": {
+            "mean": 0.07085961102181777,
+            "p90": 0.14532039608594305
+          }
+        },
+        "unmatchedGramShare": 0
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.15519288734222347,
+        "meanCvKcal": 0.26629610439188023
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.7554166666666666,
+        "recall": 0.6933630952380951
+      }
+    },
+    {
+      "modelId": "google/gemini-3.8-flash",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 5335.0125,
+        "totalCostUsd": 0.4813237499999998,
+        "costPerImageUsd": 0.0030082734374999986,
+        "costPer1000Usd": 3.0082734374999984,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 37.975,
+        "mape": 23.15493507971204,
+        "bias": -11.571115969340749,
+        "medianRatio": 0.875,
+        "sumRatio": 0.8627005347593583,
+        "correctionFactor": 1.1591507825817449,
+        "factorRange": {
+          "lo": 1.0970146494339306,
+          "hi": 1.2232686051348787
+        },
+        "biasCorrectedMape": 23.22211361955239,
+        "sizeSlope": 1.0214226435707845,
+        "weekly": {
+          "raw": {
+            "mean": 0.13485670255147725,
+            "p90": 0.2045770127508491
+          },
+          "corrected": {
+            "mean": 0.05103653549315581,
+            "p90": 0.10464975177307315
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 89.55521869999997,
+        "mape": 33.27867614307992,
+        "bias": -6.106697065085674,
+        "medianRatio": 0.8181350761967635,
+        "sumRatio": 0.8397686359381558,
+        "correctionFactor": 1.1908041777278813,
+        "factorRange": {
+          "lo": 1.0919814735184978,
+          "hi": 1.300105576565166
+        },
+        "biasCorrectedMape": 36.718932117090276,
+        "sizeSlope": 0.9406872293467823,
+        "weekly": {
+          "raw": {
+            "mean": 0.16285695689313137,
+            "p90": 0.25911316539409135
+          },
+          "corrected": {
+            "mean": 0.08184522830049794,
+            "p90": 0.16404657064180148
+          }
+        },
+        "unmatchedGramShare": 0.009298000929800094
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.15686928840394018,
+        "meanCvKcal": 0.30452365257328157
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.7658333333333334,
+        "recall": 0.6882738095238097
+      }
+    },
+    {
+      "modelId": "google/gemini-3.5-flash-lite",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 1633.79375,
+        "totalCostUsd": 0.11835249999999996,
+        "costPerImageUsd": 0.0007397031249999997,
+        "costPer1000Usd": 0.7397031249999997,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 45.1,
+        "mape": 27.1802970374234,
+        "bias": -15.301086531619523,
+        "medianRatio": 0.848666450707267,
+        "sumRatio": 0.8429144385026738,
+        "correctionFactor": 1.1863600317208565,
+        "factorRange": {
+          "lo": 1.112142905331421,
+          "hi": 1.2688669098801801
+        },
+        "biasCorrectedMape": 27.85869758273868,
+        "sizeSlope": 1.0652828484207677,
+        "weekly": {
+          "raw": {
+            "mean": 0.15607875315054662,
+            "p90": 0.23800955777711402
+          },
+          "corrected": {
+            "mean": 0.06212003920192066,
+            "p90": 0.12898254910130205
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 92.909366325,
+        "mape": 34.01672699807311,
+        "bias": -13.014848082593492,
+        "medianRatio": 0.7925489737761711,
+        "sumRatio": 0.8427416097869888,
+        "correctionFactor": 1.1866033294033742,
+        "factorRange": {
+          "lo": 1.0919919889379788,
+          "hi": 1.2931091904129528
+        },
+        "biasCorrectedMape": 36.72537038334097,
+        "sizeSlope": 1.0100426277400525,
+        "weekly": {
+          "raw": {
+            "mean": 0.15971410958279217,
+            "p90": 0.26386384510165595
+          },
+          "corrected": {
+            "mean": 0.08117430420215309,
+            "p90": 0.16928586613091495
+          }
+        },
+        "unmatchedGramShare": 0
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.17563446405237634,
+        "meanCvKcal": 0.2187231838711356
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.7206250000000001,
+        "recall": 0.6641964285714287
+      }
+    },
+    {
+      "modelId": "openai/gpt-6-luna",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 5655.59375,
+        "totalCostUsd": 0.060134499999999994,
+        "costPerImageUsd": 0.00037584062499999995,
+        "costPer1000Usd": 0.37584062499999993,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 46.6625,
+        "mape": 26.30737046741161,
+        "bias": 5.533122485900399,
+        "medianRatio": 1.045642493638677,
+        "sumRatio": 1.025601604278075,
+        "correctionFactor": 0.9750374763735905,
+        "factorRange": {
+          "lo": 0.9098328956147733,
+          "hi": 1.0446514724153253
+        },
+        "biasCorrectedMape": 25.42553818154378,
+        "sizeSlope": 1.005682255591006,
+        "weekly": {
+          "raw": {
+            "mean": 0.07079752717779667,
+            "p90": 0.14712378018904093
+          },
+          "corrected": {
+            "mean": 0.06570063416672256,
+            "p90": 0.13494802206294285
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 90.47868009999999,
+        "mape": 38.82195274940766,
+        "bias": 1.3082415465396529,
+        "medianRatio": 0.9064590565080919,
+        "sumRatio": 0.8714232294821899,
+        "correctionFactor": 1.1475480181934237,
+        "factorRange": {
+          "lo": 1.0555778959813173,
+          "hi": 1.2503486487956441
+        },
+        "biasCorrectedMape": 43.43074839201574,
+        "sizeSlope": 0.8899497291940615,
+        "weekly": {
+          "raw": {
+            "mean": 0.13298793272098025,
+            "p90": 0.23572516584116948
+          },
+          "corrected": {
+            "mean": 0.0809283094600606,
+            "p90": 0.16644621937648585
+          }
+        },
+        "unmatchedGramShare": 0
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.268471075307123,
+        "meanCvKcal": 0.4274388195146731
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.6367261904761905,
+        "recall": 0.571577380952381
+      }
+    },
+    {
+      "modelId": "openai/gpt-6.1-terra",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 5260.125,
+        "totalCostUsd": 0.4739449999999998,
+        "costPerImageUsd": 0.0029621562499999986,
+        "costPer1000Usd": 2.9621562499999987,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 40.8125,
+        "mape": 25.90601309956324,
+        "bias": 14.837210310276927,
+        "medianRatio": 1.0975729682951774,
+        "sumRatio": 1.0996657754010695,
+        "correctionFactor": 0.9093672117196523,
+        "factorRange": {
+          "lo": 0.8627158213861991,
+          "hi": 0.9591957967515364
+        },
+        "biasCorrectedMape": 22.37788227415114,
+        "sizeSlope": 0.9496100241033769,
+        "weekly": {
+          "raw": {
+            "mean": 0.10671673636671648,
+            "p90": 0.19356291775646617
+          },
+          "corrected": {
+            "mean": 0.05024733998686307,
+            "p90": 0.10338122061369681
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 87.84349902499999,
+        "mape": 41.286414184523245,
+        "bias": 13.95471854628913,
+        "medianRatio": 0.9310525317064022,
+        "sumRatio": 1.0048139863000571,
+        "correctionFactor": 0.9952090771369702,
+        "factorRange": {
+          "lo": 0.9115860558575265,
+          "hi": 1.0906523021933079
+        },
+        "biasCorrectedMape": 41.148500694661955,
+        "sizeSlope": 0.9546760312765888,
+        "weekly": {
+          "raw": {
+            "mean": 0.0833569896276421,
+            "p90": 0.16971262529483153
+          },
+          "corrected": {
+            "mean": 0.08315711906309632,
+            "p90": 0.16857734773820518
+          }
+        },
+        "unmatchedGramShare": 0.0015196644580876542
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.14767474087662652,
+        "meanCvKcal": 0.3390330641207513
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.7813541666666666,
+        "recall": 0.7201488095238096
+      }
+    },
+    {
+      "modelId": "google/gemma-4-26b-a4b-it",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 5,
+        "emptyRate": 0.03125,
+        "meanLatencyMs": 1245.81875,
+        "totalCostUsd": 0.009970097999999997,
+        "costPerImageUsd": 0.00006231311249999998,
+        "costPer1000Usd": 0.06231311249999998,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 79,
+        "mae": 45.936708860759495,
+        "mape": 25.064385384428345,
+        "bias": -4.809470971347165,
+        "medianRatio": 0.9163346613545816,
+        "sumRatio": 0.9031088430806419,
+        "correctionFactor": 1.10728624535316,
+        "factorRange": {
+          "lo": 1.0320125883189681,
+          "hi": 1.1894548149364952
+        },
+        "biasCorrectedMape": 26.88493019424071,
+        "sizeSlope": 0.9223010809656067,
+        "weekly": {
+          "raw": {
+            "mean": 0.1016081352750975,
+            "p90": 0.18698185876490792
+          },
+          "corrected": {
+            "mean": 0.0656551708493449,
+            "p90": 0.13471648266400768
+          }
+        }
+      },
+      "kcal": {
+        "n": 79,
+        "mae": 106.47528669620249,
+        "mape": 43.39752449051604,
+        "bias": 7.505171627193143,
+        "medianRatio": 0.9075143852952032,
+        "sumRatio": 0.8809175462626428,
+        "correctionFactor": 1.135180022514676,
+        "factorRange": {
+          "lo": 1.0268714997290354,
+          "hi": 1.2506500643581748
+        },
+        "biasCorrectedMape": 48.0491392796044,
+        "sizeSlope": 0.8520111196827046,
+        "weekly": {
+          "raw": {
+            "mean": 0.13526052447735099,
+            "p90": 0.24445545410398098
+          },
+          "corrected": {
+            "mean": 0.0971144189900091,
+            "p90": 0.19605799792419332
+          }
+        },
+        "unmatchedGramShare": 0.017100371747211896
+      },
+      "consistency": {
+        "dishes": 16,
+        "meanCvMass": 0.17360720598591703,
+        "meanCvKcal": 0.28329343266390267
+      },
+      "ingredients": {
+        "dishes": 79,
+        "precision": 0.6993972272453286,
+        "recall": 0.6345087402049427
+      }
+    },
+    {
+      "modelId": "qwen/qwen3.8-flash",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 17832.91875,
+        "totalCostUsd": 0.11402786000000001,
+        "costPerImageUsd": 0.0007126741250000001,
+        "costPer1000Usd": 0.712674125,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 51.2125,
+        "mape": 29.07818096983031,
+        "bias": 10.33334690307814,
+        "medianRatio": 1.0857971556886228,
+        "sumRatio": 1.0844251336898396,
+        "correctionFactor": 0.9221475682672748,
+        "factorRange": {
+          "lo": 0.8596866056335809,
+          "hi": 0.9856000268810873
+        },
+        "biasCorrectedMape": 25.7800173619718,
+        "sizeSlope": 1.0049519501910034,
+        "weekly": {
+          "raw": {
+            "mean": 0.09981115828427238,
+            "p90": 0.20244293712803507
+          },
+          "corrected": {
+            "mean": 0.06467502092322745,
+            "p90": 0.13381667820105855
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 127.167316075,
+        "mape": 46.94617241158919,
+        "bias": 16.783971252257217,
+        "medianRatio": 1.0183385691959557,
+        "sumRatio": 0.9692930901957891,
+        "correctionFactor": 1.03167969535201,
+        "factorRange": {
+          "lo": 0.8941403704042276,
+          "hi": 1.1941510898850118
+        },
+        "biasCorrectedMape": 48.677403825382,
+        "sizeSlope": 0.7897319473175373,
+        "weekly": {
+          "raw": {
+            "mean": 0.13506723717958424,
+            "p90": 0.2746213336391274
+          },
+          "corrected": {
+            "mean": 0.13624010978494394,
+            "p90": 0.27912527944633403
+          }
+        },
+        "unmatchedGramShare": 0.0030820440115884853
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.23077504865064918,
+        "meanCvKcal": 0.3909719633361057
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.7466666666666667,
+        "recall": 0.679077380952381
+      }
+    },
+    {
+      "modelId": "z-ai/glm-5.3-flash",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 4260.56875,
+        "totalCostUsd": 0.06521005950000001,
+        "costPerImageUsd": 0.0004075628718750001,
+        "costPer1000Usd": 0.40756287187500007,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 46.075,
+        "mape": 31.608062798161694,
+        "bias": 14.411057503486697,
+        "medianRatio": 1.068471260471648,
+        "sumRatio": 1.0939839572192513,
+        "correctionFactor": 0.9140901869729928,
+        "factorRange": {
+          "lo": 0.8637735627912674,
+          "hi": 0.9630610569687995
+        },
+        "biasCorrectedMape": 28.239197341432167,
+        "sizeSlope": 0.9604325875348676,
+        "weekly": {
+          "raw": {
+            "mean": 0.10141342740703438,
+            "p90": 0.19168935643564355
+          },
+          "corrected": {
+            "mean": 0.053035823485436215,
+            "p90": 0.11029578404381106
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 108.004250275,
+        "mape": 48.726975797194434,
+        "bias": 19.444054469062454,
+        "medianRatio": 1.0139734890827865,
+        "sumRatio": 0.9830242148780677,
+        "correctionFactor": 1.017268938918293,
+        "factorRange": {
+          "lo": 0.9075724397283365,
+          "hi": 1.143372650031739
+        },
+        "biasCorrectedMape": 49.6547836605008,
+        "sizeSlope": 0.8566343908474524,
+        "weekly": {
+          "raw": {
+            "mean": 0.10449758147776127,
+            "p90": 0.2156995613010248
+          },
+          "corrected": {
+            "mean": 0.10531351718540338,
+            "p90": 0.21677889940552764
+          }
+        },
+        "unmatchedGramShare": 0.0015275571306366858
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.23141115767823428,
+        "meanCvKcal": 0.3133534383039306
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.7183630952380954,
+        "recall": 0.674404761904762
+      }
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-5.5",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 2083.53125,
+        "totalCostUsd": 0.9195000000000001,
+        "costPerImageUsd": 0.005746875,
+        "costPer1000Usd": 5.746875,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 49.1,
+        "mape": 30.836306190016444,
+        "bias": 8.818186370520694,
+        "medianRatio": 1.024222773221438,
+        "sumRatio": 1.0136363636363637,
+        "correctionFactor": 0.9865470852017937,
+        "factorRange": {
+          "lo": 0.9198484705293264,
+          "hi": 1.0565309288387992
+        },
+        "biasCorrectedMape": 30.295012914521664,
+        "sizeSlope": 0.9088589162049913,
+        "weekly": {
+          "raw": {
+            "mean": 0.06767599712436517,
+            "p90": 0.1413026774753256
+          },
+          "corrected": {
+            "mean": 0.06592509977140809,
+            "p90": 0.13491170382408682
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 117.055137675,
+        "mape": 50.4744783494754,
+        "bias": 17.19797173285648,
+        "medianRatio": 0.9528082477215776,
+        "sumRatio": 0.9599517598338996,
+        "correctionFactor": 1.0417190132273209,
+        "factorRange": {
+          "lo": 0.927747378652117,
+          "hi": 1.1651744829157475
+        },
+        "biasCorrectedMape": 52.37162871324271,
+        "sizeSlope": 0.8516383420816186,
+        "weekly": {
+          "raw": {
+            "mean": 0.1066500239207839,
+            "p90": 0.2143470975443309
+          },
+          "corrected": {
+            "mean": 0.10510373412047808,
+            "p90": 0.21426344569418612
+          }
+        },
+        "unmatchedGramShare": 0
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.18039547273918002,
+        "meanCvKcal": 0.38906939854530737
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.7542559523809523,
+        "recall": 0.7353571428571428
+      }
+    },
+    {
+      "modelId": "meta/muse-ember",
+      "reliability": {
+        "calls": 160,
+        "failures": 1,
+        "failureRate": 0.00625,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 7295.238993710692,
+        "totalCostUsd": 0.16574112400000007,
+        "costPerImageUsd": 0.0010423970062893087,
+        "costPer1000Usd": 1.0423970062893086,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 79,
+        "mae": 62.848101265822784,
+        "mape": 41.31292498732648,
+        "bias": 29.149883979157803,
+        "medianRatio": 1.2607449856733524,
+        "sumRatio": 1.2187731465894553,
+        "correctionFactor": 0.8204972375690607,
+        "factorRange": {
+          "lo": 0.7689665236353656,
+          "hi": 0.871054112960672
+        },
+        "biasCorrectedMape": 28.884044454553152,
+        "sizeSlope": 0.9172231306591729,
+        "weekly": {
+          "raw": {
+            "mean": 0.2219921457696617,
+            "p90": 0.33534922711119414
+          },
+          "corrected": {
+            "mean": 0.057801502188699234,
+            "p90": 0.11831960662558824
+          }
+        }
+      },
+      "kcal": {
+        "n": 79,
+        "mae": 109.20354894936709,
+        "mape": 54.904802041096296,
+        "bias": 32.49692845436801,
+        "medianRatio": 1.1200725350450074,
+        "sumRatio": 1.0544354893031163,
+        "correctionFactor": 0.9483747561085097,
+        "factorRange": {
+          "lo": 0.8536387694054061,
+          "hi": 1.047478820256445
+        },
+        "biasCorrectedMape": 51.263163186341,
+        "sizeSlope": 0.8300230384652796,
+        "weekly": {
+          "raw": {
+            "mean": 0.114083610772627,
+            "p90": 0.2454047913359217
+          },
+          "corrected": {
+            "mean": 0.09944557096722204,
+            "p90": 0.20394421267559373
+          }
+        },
+        "unmatchedGramShare": 0
+      },
+      "consistency": {
+        "dishes": 19,
+        "meanCvMass": 0.16255015512063087,
+        "meanCvKcal": 0.24393784926440812
+      },
+      "ingredients": {
+        "dishes": 79,
+        "precision": 0.7451476793248946,
+        "recall": 0.6877034358047016
+      }
+    },
+    {
+      "modelId": "anthropic/claude-haiku-5.5",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 0,
+        "emptyRate": 0,
+        "meanLatencyMs": 2269.36875,
+        "totalCostUsd": 0.05079599999999996,
+        "costPerImageUsd": 0.00031747499999999973,
+        "costPer1000Usd": 0.31747499999999973,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 72.7625,
+        "mape": 53.44187363220668,
+        "bias": 43.728667087968475,
+        "medianRatio": 1.3095813204508857,
+        "sumRatio": 1.289505347593583,
+        "correctionFactor": 0.7754911616816131,
+        "factorRange": {
+          "lo": 0.720797989929384,
+          "hi": 0.8283784099922064
+        },
+        "biasCorrectedMape": 34.9482047683269,
+        "sizeSlope": 0.8060652507116418,
+        "weekly": {
+          "raw": {
+            "mean": 0.29555063419122773,
+            "p90": 0.4336540989269796
+          },
+          "corrected": {
+            "mean": 0.06515706854403353,
+            "p90": 0.1332844328726809
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 121.18808855000006,
+        "mape": 70.9042575061696,
+        "bias": 47.97243008044205,
+        "medianRatio": 1.1654644173542041,
+        "sumRatio": 1.06611247424196,
+        "correctionFactor": 0.9379873363840263,
+        "factorRange": {
+          "lo": 0.8442441139364872,
+          "hi": 1.0413883545563116
+        },
+        "biasCorrectedMape": 64.97459166638407,
+        "sizeSlope": 0.7064754307893891,
+        "weekly": {
+          "raw": {
+            "mean": 0.12190860927505186,
+            "p90": 0.25908513124828525
+          },
+          "corrected": {
+            "mean": 0.10257288366491989,
+            "p90": 0.20816707673087334
+          }
+        },
+        "unmatchedGramShare": 0.0004147011559794723
+      },
+      "consistency": {
+        "dishes": 20,
+        "meanCvMass": 0.17277943703599832,
+        "meanCvKcal": 0.31696516023420096
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.6470833333333332,
+        "recall": 0.6657440476190477
+      }
+    },
+    {
+      "modelId": "mistralai/mistral-small-2603",
+      "reliability": {
+        "calls": 160,
+        "failures": 0,
+        "failureRate": 0,
+        "emptyResults": 2,
+        "emptyRate": 0.0125,
+        "meanLatencyMs": 1561.825,
+        "totalCostUsd": 0.04087838100000002,
+        "costPerImageUsd": 0.00025548988125000013,
+        "costPer1000Usd": 0.2554898812500001,
+        "callsWithoutCost": 0
+      },
+      "mass": {
+        "n": 80,
+        "mae": 88.325,
+        "mape": 61.76374150061728,
+        "bias": 36.48531035416052,
+        "medianRatio": 1.189042303172738,
+        "sumRatio": 1.1036096256684491,
+        "correctionFactor": 0.9061175045427015,
+        "factorRange": {
+          "lo": 0.8024090539804191,
+          "hi": 1.0134892577119687
+        },
+        "biasCorrectedMape": 53.88892714362642,
+        "sizeSlope": 0.5769617381133287,
+        "weekly": {
+          "raw": {
+            "mean": 0.15235634684842264,
+            "p90": 0.32073194796520893
+          },
+          "corrected": {
+            "mean": 0.11214080993982944,
+            "p90": 0.22687608717036617
+          }
+        }
+      },
+      "kcal": {
+        "n": 80,
+        "mae": 161.46973452499992,
+        "mape": 127.63865633682637,
+        "bias": 84.70898673530918,
+        "medianRatio": 1.005625286352318,
+        "sumRatio": 0.9230853034593064,
+        "correctionFactor": 1.0833234981127444,
+        "factorRange": {
+          "lo": 0.9254450269777031,
+          "hi": 1.2471783513878145
+        },
+        "biasCorrectedMape": 138.95074370081426,
+        "sizeSlope": 0.5004423527098013,
+        "weekly": {
+          "raw": {
+            "mean": 0.1496787951312999,
+            "p90": 0.29927643195605796
+          },
+          "corrected": {
+            "mean": 0.14781935344363878,
+            "p90": 0.3103471230125785
+          }
+        },
+        "unmatchedGramShare": 0
+      },
+      "consistency": {
+        "dishes": 18,
+        "meanCvMass": 0.40661613758024673,
+        "meanCvKcal": 0.5354696223967403
+      },
+      "ingredients": {
+        "dishes": 80,
+        "precision": 0.19979166666666665,
+        "recall": 0.15791666666666665
+      }
+    }
+  ]
+}
