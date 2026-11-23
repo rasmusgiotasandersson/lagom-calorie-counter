@@ -34,6 +34,11 @@ simple-calorie-counter/
 │       ├── src/map.ts       Pure mapping from API JSON to food rows (the part with tests)
 │       ├── src/db.ts        Writes foods.db atomically using core's schema
 │       └── src/main.ts      The command
+│   └── model-bench/         Benchmarks vision models through OpenRouter on Nutrition5k
+│       ├── bench/models.json   The candidate models
+│       ├── bench/manifest.json The sampled dishes and their weighed truth (seeded, reproducible)
+│       ├── bench/results.md    The scored report, once a run has happened
+│       └── src/             Pure logic (sampling, name matching, metrics, budget) apart from downloads and the CLI
 ├── spec.md, PROJECT.md      What and why (product)
 ├── architecture.md          How (this file)
 └── .template/, scratch/     Repo process tooling and working notes, not app code
@@ -109,12 +114,25 @@ Adding a language: write `locales/<code>.json` (machine-translated with the note
 
 Food names don't go through these files: they come from the food database in the user's language. The model is told the user's language, so its suggestions match those names directly.
 
+## Choosing the model: the benchmark
+
+`tools/model-bench` runs the app's own adapter and prompt against Nutrition5k, a public set of cafeteria plates with every ingredient weighed. It works in three steps:
+
+- `bench:prepare` draws a seeded sample of 80 test dishes, balanced across calorie levels and ingredient counts, and extracts one frame from each of four side cameras for 20 of them.
+- `bench:run` calls each model, caching every answer so an interrupted run resumes without paying twice.
+- `bench:score` writes `bench/results.md`.
+
+Models are ranked on **bias-corrected** calorie error: each model's predictions are divided by its own typical over- or underestimate before scoring. Calibration in the app cancels a constant bias in the same way, so a model that is reliably 20% low is nearly as useful as an accurate one. The report also shows raw error, consistency across the five views of the same plate, ingredient recall, failure rate, latency and cost per 1,000 photos.
+
+Calories in the benchmark come from Nutrition5k's own ingredient table, matched to each model's item names, so differences between models aren't blurred by our Swedish database's coverage of American dishes. Spending is capped by `--budget`: before each call the expected cost is reserved, so parallel calls can't overshoot the cap together. Images and model answers stay in a git-ignored `.cache/`. The sample, the models and the report are committed.
+
 ## External services
 
 | Service | Used for | When | Credentials |
 |---|---|---|---|
 | Livsmedelsverket open API | Source of `foods.db` | Build time only, never from the phone | None |
-| Vision model provider (OpenRouter first) | Recognizing photos, decomposing dishes | At runtime, per photo | The user's own key (BYOK), in secure device storage. Not built yet |
+| Nutrition5k (Google Cloud Storage) | Benchmark photos and weighed truth | Benchmark preparation only | None |
+| OpenRouter | Recognizing photos, decomposing dishes; the benchmark | At runtime, per photo; benchmark runs | The user's own key (BYOK), in secure device storage on the phone; `OPENROUTER_API_KEY` in the git-ignored root `.env` for the benchmark |
 | Supabase | Hosted proxy and anonymous auth | Later, after BYOK works | Not built yet |
 
 ## Tooling
@@ -152,7 +170,6 @@ pnpm --filter @scc/mobile start
 
 - Screens: capture, edit items, log, history, weight entry, settings. Navigation will use Expo Router, with routes in `apps/mobile/src/app/`.
 - The app's SQLite layer: opening both databases, running migrations, the `FoodDatabase` implementation.
-- The OpenRouter `VisionModel` and `RecipeDecomposer` adapters, and the prompts.
 - Calibration math in core.
 - The USDA fallback import and machine translation of missing food names.
 - The machine-translation script for interface strings: so far the Swedish strings were written by an agent working from the notes and glossary.
