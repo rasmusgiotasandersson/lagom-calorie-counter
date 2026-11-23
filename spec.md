@@ -57,6 +57,7 @@ People log food in their native language, so localization is built in from the f
 - Goal selector: a slider that snaps to a grid in kg/week, including 0 (maintain). Initial grid: -1.0 to +0.5 in 0.25 steps (to be confirmed).
 - Guardrails: a cap on rate of loss, a minimum calorie floor, conservative defaults. This is not a medical app, and aggressive targets are not the easy path.
 - Cold start: a standard estimate (from sex, age, height, weight, activity) until enough data exists, then blend toward the calibrated value.
+- Calibration starts from bias-corrected intake (see Models), so it only has to absorb what the benchmark could not measure: the user's own food, portions and habits.
 
 ## Context hints for the model
 
@@ -69,6 +70,7 @@ People log food in their native language, so localization is built in from the f
 - A vision-language model behind a provider-agnostic interface. The model ID is configuration, not code.
 - Start with a cheap model that is good enough at food recognition and portion estimation, chosen by benchmarking candidate models through OpenRouter on a public dataset of food photos with weighed ground truth. Public data gives reliable weights and a repeatable test; the owner's own plates would not, since weighing every meal is exactly the effort the app exists to avoid.
 - Because calibration absorbs a consistent bias, the benchmark scores consistency (the same dish estimated alike across photos) alongside accuracy and cost.
+- Per-model correction: the benchmark measures each model's systematic over- or underestimate of portion weight, and the app multiplies that model's gram estimates by the inverse before showing them. Without it, the first weeks before calibration has data would carry an error we already know about. The correction applies to grams, because weight is what the model estimates; calories then follow from the food database. It is stored with the model's configuration, so switching models switches the factor. If the benchmark shows the bias depends on portion size (small portions overestimated, large ones underestimated, or the reverse), the correction becomes a simple curve over size instead of one factor. Both the model's raw estimate and the corrected value are logged, so the correction can be re-derived later.
 - Dataset: Nutrition5k (Google Research, CC BY 4.0). It has about 5,000 real cafeteria plates with every ingredient weighed, an overhead photo, and four side-camera videos of each plate, which give several views of the same dish for the consistency score. It is US cafeteria food, so it says little about Nordic dishes specifically. No public dataset of weighed Nordic plates was found.
 - The app tells the user which model is in use and may later offer a few options.
 - Bring-your-own-key (BYOK) is permanent: users can supply their own key (e.g. OpenRouter) and call the model directly from the device, so photos never touch our servers. The key lives in secure device storage.
