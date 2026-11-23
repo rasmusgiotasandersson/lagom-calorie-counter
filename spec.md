@@ -30,7 +30,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 ## Calibration loop
 
 - Input: logged intake (app-estimated kcal) and weight entries over time.
-- Smooth weight into a trend line and compare it with intake over a rolling window (initially about 14 days) to infer the user's effective maintenance level in app-units.
+- Smooth weight into a trend line and compare it with intake over a rolling window (initially about 14 days) to infer the user's effective maintenance level in app-units: kcal as the app estimates them, which may be consistently off from true kcal. Calibrating in app-units cancels that consistent error out.
 - The goal is a target rate of weight change applied as an offset to effective maintenance.
 - Goal selector: a slider that snaps to a grid in kg/week, including 0 (maintain). Initial grid: -1.0 to +0.5 in 0.25 steps (to be confirmed).
 - Guardrails: a cap on rate of loss, a minimum calorie floor, conservative defaults. This is not a medical app, and aggressive targets are not the easy path.
@@ -47,19 +47,20 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 - A vision-language model behind a provider-agnostic interface. The model ID is configuration, not code.
 - Start with a cheap model that is good enough at food recognition and portion estimation, chosen after a small evaluation on real photos.
 - The app tells the user which model is in use and may later offer a few options.
-- Bring-your-own-key is permanent: users can supply their own key (e.g. OpenRouter) and call the model directly from the device, so photos never touch our servers. The key lives in secure device storage.
+- Bring-your-own-key (BYOK) is permanent: users can supply their own key (e.g. OpenRouter) and call the model directly from the device, so photos never touch our servers. The key lives in secure device storage.
 
 ## Cost guardrails
 
-- No provider keys in the app, except a user's own BYOK key.
-- Hosted mode goes through a thin Supabase edge function that enforces a per-user daily quota, a global daily spend cap with kill-switch, and invite-only signups initially.
+- Two modes of reaching the model. In BYOK mode the app calls the provider directly with the user's key. In hosted mode the app calls our hosted proxy, which holds our provider key and forwards the request.
+- Our provider keys never ship in the app. The only key on the device is a user's own BYOK key.
+- The hosted proxy is a thin Supabase edge function that enforces a per-user daily quota, a global daily spend cap with kill-switch, and invite-only signups initially.
 - A provider-side hard limit as a backstop (e.g. a prepaid credit ceiling).
 - Build order: BYOK first, hosted proxy second.
 
 ## Monetization readiness
 
-- Every model call writes to a usage ledger and checks an entitlement (free/BYOK now, paid quota later).
-- Supabase anonymous auth now, upgradable to real accounts without losing data.
+- Every model call writes to a usage ledger and checks an entitlement, i.e. what the user is allowed to use (free/BYOK now, paid quota later).
+- Supabase anonymous auth now (a user gets an account without signing up), upgradable to real accounts without losing data.
 - Billing (Google Play Billing / RevenueCat) is deferred until there is demand.
 - Check the licenses of the food database and other data sources for commercial-use terms before relying on them.
 
@@ -89,4 +90,4 @@ Barcode scanning, social features, cloud sync, photo storage or similarity searc
 - Exact goal grid and calorie floor values.
 - Weight entry UX: how and how often, and handling noisy day-to-day readings.
 - Activity: ignore it and let calibration absorb it (simplest), or add steps later.
-- Recipe cache: shared across users (needs care) or per-user only.
+- Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
