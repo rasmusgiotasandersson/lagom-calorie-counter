@@ -1,0 +1,136 @@
+/**
+ * SQLite schemas, as plain SQL so they stay platform-independent: the app runs them through expo-sqlite, and
+ * tools and tests can run them through any SQLite.
+ *
+ * Two databases:
+ * - foods.db is built offline by the food-import tool and bundled with the app. It is read-only on the device and
+ *   replaced wholesale when the food data is updated, so updates never touch user data.
+ * - user.db holds everything the user creates. It refers to bundled foods by their stable ids ("lmv:123"), which
+ *   is why food ids carry their source rather than a row number.
+ *
+ * Each schema is a list of migrations; a migration's index + 1 is the version stored in PRAGMA user_version.
+ * Never edit a released migration: append a new one.
+ */
+
+/** Nutrient values are stored as one JSON object per food, keyed by NutrientId; a missing key means unknown. */
+export const FOODS_MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE foods (
+    id TEXT PRIMARY KEY,              -- "lmv:123", "usda:456"
+    source TEXT NOT NULL,             -- FoodSource
+    scientific_name TEXT,
+    per100g TEXT NOT NULL,            -- JSON NutrientVector, per 100 g edible portion
+    waste_percent REAL                -- inedible share as bought (peel, bone), when the source gives it
+  );
+
+  -- One row per food and language. Context fields travel with the name so translation and matching can use them.
+  CREATE TABLE food_names (
+    food_id TEXT NOT NULL REFERENCES foods(id),
+    locale TEXT NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT,
+    origin TEXT NOT NULL,             -- NameOrigin: source | machine
+    PRIMARY KEY (food_id, locale)
+  );
+  CREATE INDEX food_names_lookup ON food_names (locale, name COLLATE NOCASE);
+
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- data version, source attributions
+  `,
+];
+
+export const USER_MIGRATIONS: readonly string[] = [
+  `
+  -- Foods the user adds; same shape as bundled foods, id has source "user".
+  CREATE TABLE user_foods (
+    id TEXT PRIMARY KEY,
+    per100g TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE TABLE user_food_names (
+    food_id TEXT NOT NULL REFERENCES user_foods(id),
+    locale TEXT NOT NULL,
+    name TEXT NOT NULL,
+    origin TEXT NOT NULL,             -- user | machine
+    PRIMARY KEY (food_id, locale)
+  );
+
+  -- Corrections to bundled food names (spec: machine translations are corrected over time).
+  CREATE TABLE food_name_overrides (
+    food_id TEXT NOT NULL,
+    locale TEXT NOT NULL,
+    name TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (food_id, locale)
+  );
+
+  CREATE TABLE recipes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    based_on_recipe_id TEXT REFERENCES recipes(id),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE TABLE recipe_ingredients (
+    recipe_id TEXT NOT NULL REFERENCES recipes(id),
+    position INTEGER NOT NULL,
+    food_id TEXT NOT NULL,            -- bundled or user food id; no FK across databases
+    grams REAL NOT NULL,
+    PRIMARY KEY (recipe_id, position)
+  );
+
+  CREATE TABLE meals (
+    id TEXT PRIMARY KEY,
+    eaten_at INTEGER NOT NULL,
+    model_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX meals_eaten_at ON meals (eaten_at);
+  CREATE TABLE meal_items (
+    id TEXT PRIMARY KEY,
+    meal_id TEXT NOT NULL REFERENCES meals(id),
+    position INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    grams REAL NOT NULL,
+    food_id TEXT,                     -- at most one of food_id and recipe_id is set
+    recipe_id TEXT REFERENCES recipes(id),
+    suggested_label TEXT,
+    suggested_grams REAL,
+    suggested_confidence REAL,
+    CHECK (food_id IS NULL OR recipe_id IS NULL)
+  );
+
+  CREATE TABLE weight_entries (
+    id TEXT PRIMARY KEY,
+    measured_at INTEGER NOT NULL,
+    kg REAL NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX weight_entries_measured_at ON weight_entries (measured_at);
+
+  -- Every model call (spec: Monetization readiness).
+  CREATE TABLE usage_ledger (
+    id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL,
+    mode TEXT NOT NULL,               -- byok | hosted
+    purpose TEXT NOT NULL,            -- recognize | decompose | translate
+    model_id TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cost_usd REAL
+  );
+
+  CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- JSON values, e.g. locale
+  `,
+];
+
+/** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */
+export function pendingMigrations(migrations: readonly string[], currentVersion: number): { version: number; sql: string }[] {
+  return migrations.slice(currentVersion).map((sql, i) => ({ version: currentVersion + i + 1, sql }));
+}
