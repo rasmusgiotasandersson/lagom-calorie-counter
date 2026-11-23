@@ -1,0 +1,15 @@
+{
+  "name": "@scc/food-import",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Builds the bundled foods.db from Livsmedelsverket's open API.",
+  "type": "module",
+  "scripts": {
+    "build-db": "tsx src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@scc/core": "workspace:*"
+  }
+}

@@ -1,0 +1,59 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createFetcher, mapLimit } from './api';
+import { writeFoodsDb } from './db';
+import { mapFood, newStats, type ApiClassification, type ApiFoodSummary, type ApiNutrientValue } from './map';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const toolDir = path.resolve(here, '..');
+const OUT = path.resolve(toolDir, '../../apps/mobile/assets/data/foods.db');
+const CONCURRENCY = 4;
+
+interface FoodList {
+  _meta: { totalRecords: number };
+  livsmedel: ApiFoodSummary[];
+}
+
+async function main() {
+  const refresh = process.argv.includes('--refresh');
+  const fetcher = createFetcher({ cacheDir: path.join(toolDir, '.cache'), refresh });
+  const stats = newStats();
+
+  const svList = await fetcher.json<FoodList>('/livsmedel?offset=0&limit=5000&sprak=1');
+  const enList = await fetcher.json<FoodList>('/livsmedel?offset=0&limit=5000&sprak=2');
+  const total = svList._meta.totalRecords;
+  if (svList.livsmedel.length !== total || enList.livsmedel.length !== total) {
+    throw new Error(`Expected ${total} foods, got sv=${svList.livsmedel.length} en=${enList.livsmedel.length}`);
+  }
+  const enNames = new Map(enList.livsmedel.map((f) => [f.nummer, f.namn]));
+
+  let done = 0;
+  const foods = await mapLimit(svList.livsmedel, CONCURRENCY, async (summary) => {
+    const n = summary.nummer;
+    const [nutrients, classSv, classEn] = await Promise.all([
+      fetcher.json<ApiNutrientValue[]>(`/livsmedel/${n}/naringsvarden?sprak=2`),
+      fetcher.json<ApiClassification[]>(`/livsmedel/${n}/klassificeringar?sprak=1`),
+      fetcher.json<ApiClassification[]>(`/livsmedel/${n}/klassificeringar?sprak=2`),
+    ]);
+    const nameEn = enNames.get(n);
+    if (!nameEn) throw new Error(`No English name for food ${n}`);
+    if (++done % 200 === 0) console.log(`  ${done}/${total}`);
+    return { summary, nameEn, nutrients, classSv, classEn };
+  });
+
+  const mapped = foods.map((f) => mapFood(f, stats));
+  const dataVersion = new Date().toISOString().slice(0, 10);
+  writeFoodsDb(OUT, mapped, dataVersion);
+
+  const fmt = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(', ') || '(none)';
+  console.log(`Wrote ${OUT}: ${mapped.length} foods, data_version ${dataVersion}`);
+  console.log(`Skipped codes (no NutrientId): ${fmt(stats.skippedCodes)}`);
+  console.log(`Unknown values omitted: ${fmt(stats.unknownValues)}`);
+  console.log(`Value types seen: ${fmt(stats.valueTypes)}`);
+  console.log(`Foods without sv category: ${mapped.filter((f) => !f.category.sv).length}, en: ${mapped.filter((f) => !f.category.en).length}`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

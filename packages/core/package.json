@@ -2,6 +2,7 @@
   "name": "@scc/core",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Platform-independent core logic: nutrient math, recipe resolution, calibration, storage schema and the swappable interfaces.",
   "main": "src/index.ts",
   "types": "src/index.ts",
