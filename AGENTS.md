@@ -71,22 +71,14 @@ How to work in any repo built from this template. Project-specific rules live in
 ### PROJECT.md
 # PROJECT.md
 
-## First task: interview the owner
-
-Before anything else. Not a form to fill in — a conversation, a few back-and-forths, until you both hold the same picture of what you are doing together and what would make you useful here.
-
-**Assume nothing about the shape of it.** It may be a project with a deadline, a company being started, a body of research, something ongoing that never finishes. Asking is cheap; guessing wrong shapes everything that follows.
-
-Ask open questions and let the answers lead rather than working through a list. What this is about, what the owner wants out of it, what is already settled and what is still open, what a good outcome would look like — and then whatever those answers open up. Stop when you could explain this to someone else and act sensibly in it without asking again.
-
-Then write it up under "What this repo is" below, at whatever length it takes. Agree a working name while you are there — one is needed immediately, for `pyproject.toml` and the folder itself, and it stays renamable.
-
-The real work starts after that. Delete this section once it is done.
-
 ## What this repo is
 
-<!-- Written from that interview. A fresh agent reads this before
-anything else and has no other context, so it has to stand alone. Link
-the documents carrying the substance as they appear. -->
+Working name: simple-calorie-counter. A phone app for effortless calorie and nutrition tracking, built by the owner (product manager and architect, who sets the vision and makes the architecture calls) together with an agent (who implements it). The owner is the first user; the project is a hobby with a business path kept open but not built toward.
+
+The idea: snap a photo of what you are about to eat, correct the model's suggestion if needed, and the app estimates the nutrients. Absolute calorie accuracy is not the goal. The app calibrates the calorie target against the owner's weight trend, so a consistent estimator is enough, and it supports goals from maintaining to losing or gaining at a chosen rate.
+
+Settled direction: React Native with Expo and TypeScript, Android first, platform-independent core logic, local-first storage, no stored photos, swappable models with bring-your-own-key always available, and hard guardrails against unexpected hosted token spend. Full detail, including the user flow, calibration approach, cost guardrails and open questions, is in [spec.md](spec.md).
+
+The agreed working mode is plan first and align before building: the owner approves the spec, then asks the agent to implement.
 
 <!-- END GENERATED AGENT CONTEXT -->
