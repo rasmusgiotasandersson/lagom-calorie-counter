@@ -9,7 +9,13 @@ simple-calorie-counter/
 ├── apps/
 │   └── mobile/              The phone app (Expo, React Native, TypeScript)
 │       ├── App.tsx          Root screen; Expo Router replaces it when real screens arrive
-│       ├── src/i18n/        Translations, glossary, translator notes and their checker
+│       ├── src/i18n/        Interface text in every language
+│       │   ├── source.ts    English strings, each with its required translator note
+│       │   ├── locales/     One JSON file per translation (sv.json)
+│       │   ├── locales.ts   The registry of supported languages
+│       │   ├── glossary.json Fixed translations of recurring terms
+│       │   ├── checks.ts    The rules (notes present, keys and placeholders match)
+│       │   └── index.ts     Setup, language switching, locale-aware number and date formatting
 │       └── assets/data/     foods.db, the bundled food database (built by tools/food-import)
 ├── packages/
 │   └── core/                Platform-independent logic, no React Native, no network, no disk
@@ -21,6 +27,10 @@ simple-calorie-counter/
 │       └── test/            Unit tests (vitest)
 ├── tools/
 │   └── food-import/         Build-time CLI: Livsmedelsverket's API → foods.db
+│       ├── src/api.ts       Polite fetching: cache in .cache/, 4 requests at a time, retries
+│       ├── src/map.ts       Pure mapping from API JSON to food rows (the part with tests)
+│       ├── src/db.ts        Writes foods.db atomically using core's schema
+│       └── src/main.ts      The command
 ├── spec.md, PROJECT.md      What and why (product)
 ├── architecture.md          How (this file)
 └── .template/, scratch/     Repo process tooling and working notes, not app code
@@ -66,6 +76,8 @@ Every model call reports token usage, which feeds the usage ledger that cost gua
 
 **Nutrient ids are a standard.** They are EuroFIR component codes (`PROT`, `FAT`, `VITC`...), the coding Livsmedelsverket publishes and USDA data maps to. Each nutrient has one canonical unit, and importers convert into it. Names for display live in the translation files, not in core.
 
+**How Livsmedelsverket's data is mapped.** The import splits EuroFIR's `ENERC` into kcal and kJ by unit, renames `THIACLHCL` to `THIA`, and stores `WASTE` (inedible share) as a food attribute rather than a nutrient. Codes with no place in the catalog (`WHOLE_x`, `VITD_x`) are skipped and counted. A zero whose value type is "unknown" is dropped as unknown rather than kept as a measured zero, since it may be a placeholder for a gap; that affects 26 values across the whole database. Each food's category is Livsmedelsverket's main food group (e.g. "Grönsaker" / "Vegetables"), which serves as context for translating and matching names.
+
 **Food ids carry their source.** Bundled foods are `lmv:123`; user-created foods get generated ids. Because an id never depends on a database row number, the food database can be rebuilt from a fresh import without breaking any recipe or logged meal that points at it.
 
 ## Data: two databases
@@ -83,7 +95,11 @@ Food names are one row per food and language, with `origin` saying whether the n
 
 ## Localization
 
-All interface text lives in `apps/mobile/src/i18n/`. English is the source language. Each English string sits next to a required translator note (where it appears, what it means, length limit, placeholders). A glossary fixes recurring terms like "portion" and "maintenance". A check script fails if a note is missing, a translation is missing or extra, or placeholders don't match. Adding a language is one JSON file plus one line in the locale registry.
+All interface text lives in `apps/mobile/src/i18n/`. English is the source language, and its strings live in `source.ts`, each next to a required translator note: where it appears, what it means, length limit, what placeholders stand for. There is no `en.json`; English is read straight from the source, so it cannot drift. Translations are flat JSON files, one per language. A glossary fixes recurring terms like "portion" and "maintenance" (Swedish "underhållsbehov", the energy-balance sense). The app's test command runs a check that fails if a note is missing, a translation is missing or extra, placeholders don't match, or a glossary term lacks a translation. Keys are type-checked, so code cannot refer to a string that doesn't exist.
+
+Numbers inside strings are formatted by code with the active locale, never typed into translations: the portion buttons are one string, `×{{factor}}`, and Swedish gets its decimal comma from the formatter. The chosen language is not saved yet; that arrives with the settings table.
+
+Adding a language: write `locales/<code>.json` (machine-translated with the notes and glossary) and add one line to `locales.ts`. The check then holds it to the same rules.
 
 Food names don't go through these files: they come from the food database in the user's language. The model is told the user's language, so its suggestions match those names directly.
 
@@ -98,7 +114,7 @@ Food names don't go through these files: they come from the food database in the
 ## Tooling
 
 - **pnpm workspace** (`pnpm-workspace.yaml`): the three folders are packages that depend on each other by name (`@scc/core`, `@scc/mobile`, `@scc/food-import`). `node-linker=hoisted` in `.npmrc` gives a flat `node_modules`, which Expo's bundler handles most reliably.
-- **TypeScript everywhere, strict.** Core is consumed as source (no build step), and Expo's bundler and vitest both compile TypeScript directly.
+- **TypeScript everywhere, strict.** Core is consumed as source (no build step), and Expo's bundler, vitest and tsx all compile TypeScript directly. Core is an ES module (`"type": "module"`), which Node-based tools need to load it.
 - **Expo SDK 58.** Add app libraries with `npx expo install`, which picks versions compatible with the SDK. `apps/mobile/AGENTS.md` (from Expo's template) reminds agents to check current Expo docs rather than memory.
 - **vitest** for tests, **tsx** to run TypeScript tools from the command line.
 
@@ -112,12 +128,14 @@ pnpm install
 pnpm test
 ```
 
+That runs every package's tests, including the translation check.
+
 ```bash
 pnpm typecheck
 ```
 
 ```bash
-pnpm --filter @scc/food-import import
+pnpm --filter @scc/food-import build-db
 ```
 
 ```bash
@@ -131,3 +149,4 @@ pnpm --filter @scc/mobile start
 - The OpenRouter `VisionModel` and `RecipeDecomposer` adapters, and the prompts.
 - Calibration math in core.
 - The USDA fallback import and machine translation of missing food names.
+- The machine-translation script for interface strings: so far the Swedish strings were written by an agent working from the notes and glossary.
