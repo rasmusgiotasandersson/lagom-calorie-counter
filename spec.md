@@ -1,6 +1,6 @@
 # Product & architecture spec
 
-Status: draft v0.1, pending owner review. No implementation until approved.
+Status: v0.1, approved by the owner on 2026-11-23.
 
 ## Vision
 
