@@ -1,0 +1,207 @@
+/** AppData over user.db (plus the bundled foods). Platform-free: takes a Db, an id generator and a clock. */
+
+import type { FoodDatabase, ItemRef, Meal, MealItem, Recipe } from '@scc/core';
+import type { AppData, UsageEntry } from './contract';
+import type { Db, SqlValue } from './db';
+
+interface MealRow {
+  id: string;
+  eaten_at: number;
+  model_id: string | null;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+interface ItemRow {
+  id: string;
+  meal_id: string;
+  label: string;
+  grams: number;
+  food_id: string | null;
+  recipe_id: string | null;
+  suggested_label: string | null;
+  suggested_grams: number | null;
+  suggested_confidence: number | null;
+}
+
+interface RecipeRow {
+  id: string;
+  name: string;
+  based_on_recipe_id: string | null;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+const CHUNK = 500;
+const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
+
+function* chunks<T>(xs: readonly T[]): Generator<T[]> {
+  for (let i = 0; i < xs.length; i += CHUNK) yield xs.slice(i, i + CHUNK);
+}
+
+function toItem(r: ItemRow): MealItem {
+  const ref: ItemRef | undefined = r.food_id ? { kind: 'food', foodId: r.food_id } : r.recipe_id ? { kind: 'recipe', recipeId: r.recipe_id } : undefined;
+  const suggested =
+    r.suggested_label !== null && r.suggested_grams !== null && r.suggested_confidence !== null
+      ? { label: r.suggested_label, grams: r.suggested_grams, confidence: r.suggested_confidence }
+      : undefined;
+  return { id: r.id, label: r.label, grams: r.grams, ...(ref ? { ref } : {}), ...(suggested ? { suggested } : {}) };
+}
+
+function toMeal(r: MealRow, items: readonly MealItem[]): Meal {
+  return {
+    id: r.id,
+    eatenAt: r.eaten_at,
+    items,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    ...(r.model_id !== null ? { modelId: r.model_id } : {}),
+    ...(r.deleted_at !== null ? { deletedAt: r.deleted_at } : {}),
+  };
+}
+
+export class SqlAppData implements AppData {
+  constructor(
+    private readonly db: Db,
+    readonly foods: FoodDatabase,
+    private readonly newId: () => string,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  async saveMeal(meal: Meal, newRecipes: readonly Recipe[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      // Recipes may point at each other (basedOnRecipeId) in any order within the batch.
+      await tx.exec('PRAGMA defer_foreign_keys = ON');
+      for (const r of newRecipes) {
+        await tx.run(
+          `INSERT INTO recipes (id, name, based_on_recipe_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET name = excluded.name, based_on_recipe_id = excluded.based_on_recipe_id,
+             updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+          [r.id, r.name, r.basedOnRecipeId ?? null, r.createdAt, r.updatedAt, r.deletedAt ?? null],
+        );
+        await tx.run('DELETE FROM recipe_ingredients WHERE recipe_id = ?', [r.id]);
+        let position = 0;
+        for (const ing of r.ingredients) {
+          await tx.run('INSERT INTO recipe_ingredients (recipe_id, position, food_id, grams) VALUES (?, ?, ?, ?)', [r.id, position++, ing.foodId, ing.grams]);
+        }
+      }
+
+      await tx.run(
+        `INSERT INTO meals (id, eaten_at, model_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET eaten_at = excluded.eaten_at, model_id = excluded.model_id,
+           updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+        [meal.id, meal.eatenAt, meal.modelId ?? null, meal.createdAt, meal.updatedAt, meal.deletedAt ?? null],
+      );
+      await tx.run('DELETE FROM meal_items WHERE meal_id = ?', [meal.id]);
+      let position = 0;
+      for (const it of meal.items) {
+        await tx.run(
+          `INSERT INTO meal_items (id, meal_id, position, label, grams, food_id, recipe_id, suggested_label, suggested_grams, suggested_confidence)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            it.id,
+            meal.id,
+            position++,
+            it.label,
+            it.grams,
+            it.ref?.kind === 'food' ? it.ref.foodId : null,
+            it.ref?.kind === 'recipe' ? it.ref.recipeId : null,
+            it.suggested?.label ?? null,
+            it.suggested?.grams ?? null,
+            it.suggested?.confidence ?? null,
+          ],
+        );
+      }
+    });
+  }
+
+  async mealsBetween(from: number, to: number): Promise<Meal[]> {
+    const rows = await this.db.all<MealRow>(
+      'SELECT * FROM meals WHERE eaten_at >= ? AND eaten_at < ? AND deleted_at IS NULL ORDER BY eaten_at DESC, created_at DESC, id',
+      [from, to],
+    );
+    return this.withItems(rows);
+  }
+
+  async getMeal(id: string): Promise<Meal | undefined> {
+    const row = await this.db.get<MealRow>('SELECT * FROM meals WHERE id = ? AND deleted_at IS NULL', [id]);
+    return row ? (await this.withItems([row]))[0] : undefined;
+  }
+
+  async deleteMeal(id: string): Promise<void> {
+    const t = this.now();
+    await this.db.run('UPDATE meals SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL', [t, t, id]);
+  }
+
+  async getRecipes(ids: readonly string[]): Promise<ReadonlyMap<string, Recipe>> {
+    const out = new Map<string, Recipe>();
+    for (const chunk of chunks([...new Set(ids)])) {
+      const rows = await this.db.all<RecipeRow>(`SELECT * FROM recipes WHERE id IN (${marks(chunk.length)})`, chunk);
+      const ings = await this.db.all<{ recipe_id: string; food_id: string; grams: number }>(
+        `SELECT recipe_id, food_id, grams FROM recipe_ingredients WHERE recipe_id IN (${marks(chunk.length)}) ORDER BY recipe_id, position`,
+        chunk,
+      );
+      for (const r of rows) {
+        out.set(r.id, {
+          id: r.id,
+          name: r.name,
+          ingredients: ings.filter((i) => i.recipe_id === r.id).map((i) => ({ foodId: i.food_id, grams: i.grams })),
+          createdAt: r.created_at,
+          updatedAt: r.updated_at,
+          ...(r.based_on_recipe_id !== null ? { basedOnRecipeId: r.based_on_recipe_id } : {}),
+          ...(r.deleted_at !== null ? { deletedAt: r.deleted_at } : {}),
+        });
+      }
+    }
+    return out;
+  }
+
+  async recentItemNames(limit: number): Promise<string[]> {
+    const rows = await this.db.all<{ label: string }>(
+      `SELECT i.label AS label FROM meal_items i JOIN meals m ON m.id = i.meal_id
+       WHERE m.deleted_at IS NULL AND trim(i.label) <> ''
+       GROUP BY i.label ORDER BY MAX(m.eaten_at) DESC, i.label LIMIT ?`,
+      [limit],
+    );
+    return rows.map((r) => r.label);
+  }
+
+  async logUsage(entries: readonly UsageEntry[]): Promise<void> {
+    if (entries.length === 0) return;
+    await this.db.transaction(async (tx) => {
+      for (const e of entries) {
+        await tx.run(
+          'INSERT INTO usage_ledger (id, at, mode, purpose, model_id, input_tokens, output_tokens, cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [this.newId(), e.at, e.mode, e.purpose, e.modelId, e.usage.inputTokens, e.usage.outputTokens, e.usage.costUsd ?? null],
+        );
+      }
+    });
+  }
+
+  async getSetting<T>(key: string): Promise<T | undefined> {
+    const row = await this.db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key]);
+    return row ? (JSON.parse(row.value) as T) : undefined;
+  }
+
+  async setSetting<T>(key: string, value: T): Promise<void> {
+    await this.db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [
+      key,
+      JSON.stringify(value) as SqlValue,
+    ]);
+  }
+
+  private async withItems(rows: readonly MealRow[]): Promise<Meal[]> {
+    const byMeal = new Map<string, MealItem[]>();
+    for (const chunk of chunks(rows.map((r) => r.id))) {
+      const items = await this.db.all<ItemRow>(`SELECT * FROM meal_items WHERE meal_id IN (${marks(chunk.length)}) ORDER BY meal_id, position`, chunk);
+      for (const it of items) {
+        const list = byMeal.get(it.meal_id) ?? [];
+        list.push(toItem(it));
+        byMeal.set(it.meal_id, list);
+      }
+    }
+    return rows.map((r) => toMeal(r, byMeal.get(r.id) ?? []));
+  }
+}

@@ -1,0 +1,211 @@
+import { fileURLToPath } from 'node:url';
+import { findFoods, type Food, type Meal, type Recipe } from '@scc/core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Db } from './db';
+import { readDataVersion, shouldReplaceFoods } from './foods-version';
+import { SqlFoodDatabase } from './foods';
+import { SqlAppData } from './sqlite';
+import { openNodeDb } from './testing/node-db';
+import { prepareUserDb } from './user-db';
+
+const FOODS_PATH = fileURLToPath(new URL('../../assets/data/foods.db', import.meta.url));
+
+let n = 0;
+const newId = () => `gen${n++}`;
+
+async function fresh(): Promise<{ db: Db; data: SqlAppData; clock: { t: number } }> {
+  const db = openNodeDb();
+  await prepareUserDb(db);
+  const clock = { t: 1000 };
+  const foods = { search: async () => [], get: async () => undefined, getMany: async () => new Map<string, Food>() };
+  return { db, data: new SqlAppData(db, foods, newId, () => clock.t), clock };
+}
+
+const recipe: Recipe = {
+  id: 'r1',
+  name: 'Köttbullar med sås',
+  ingredients: [
+    { foodId: 'lmv:10', grams: 80 },
+    { foodId: 'lmv:11', grams: 20 },
+  ],
+  createdAt: 5,
+  updatedAt: 6,
+};
+
+const meal = (over: Partial<Meal> = {}): Meal => ({
+  id: 'm1',
+  eatenAt: 10_000,
+  createdAt: 10_000,
+  updatedAt: 10_000,
+  modelId: 'google/gemini',
+  items: [
+    { id: 'i1', label: 'Potatis', grams: 200, ref: { kind: 'food', foodId: 'lmv:5' }, suggested: { label: 'Potatoes', grams: 180, confidence: 0.8 } },
+    { id: 'i2', label: 'Köttbullar', grams: 100, ref: { kind: 'recipe', recipeId: 'r1' } },
+    { id: 'i3', label: 'Okänt', grams: 30 },
+  ],
+  ...over,
+});
+
+describe('user.db', () => {
+  it('migrates a fresh database and is idempotent', async () => {
+    const { db } = await fresh();
+    const v = await db.get<{ user_version: number }>('PRAGMA user_version');
+    expect(v?.user_version).toBeGreaterThanOrEqual(1);
+    await prepareUserDb(db); // second run applies nothing
+    expect(await db.get('SELECT count(*) AS c FROM meals')).toEqual({ c: 0 });
+    expect(await db.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 });
+  });
+});
+
+describe('meals', () => {
+  let ctx: Awaited<ReturnType<typeof fresh>>;
+  beforeEach(async () => {
+    ctx = await fresh();
+  });
+
+  it('round-trips a meal with food and recipe refs, suggestions and an unresolved item', async () => {
+    await ctx.data.saveMeal(meal(), [recipe]);
+    expect(await ctx.data.getMeal('m1')).toEqual(meal());
+    expect(await ctx.data.getRecipes(['r1', 'nope'])).toEqual(new Map([['r1', recipe]]));
+  });
+
+  it('replaces the items when an existing meal is saved again, keeping createdAt', async () => {
+    await ctx.data.saveMeal(meal(), [recipe]);
+    const edited = meal({ updatedAt: 20_000, eatenAt: 11_000, items: [{ id: 'i9', label: 'Ris', grams: 150, ref: { kind: 'food', foodId: 'lmv:7' } }] });
+    await ctx.data.saveMeal(edited, []);
+    const got = await ctx.data.getMeal('m1');
+    expect(got?.items).toEqual(edited.items);
+    expect(got?.eatenAt).toBe(11_000);
+    expect(got?.createdAt).toBe(10_000);
+    expect(await ctx.db.get('SELECT count(*) AS c FROM meal_items')).toEqual({ c: 1 });
+  });
+
+  it('rolls back everything when a save fails', async () => {
+    const bad = meal({ items: [{ id: 'x', label: 'Ghost', grams: 1, ref: { kind: 'recipe', recipeId: 'missing' } }] });
+    await expect(ctx.data.saveMeal(bad, [recipe])).rejects.toThrow();
+    expect(await ctx.data.getMeal('m1')).toBeUndefined();
+    expect((await ctx.data.getRecipes(['r1'])).size).toBe(0);
+  });
+
+  it('accepts recipes that refer to each other in any order', async () => {
+    const child: Recipe = { ...recipe, id: 'r2', basedOnRecipeId: 'r3' };
+    const parent: Recipe = { ...recipe, id: 'r3' };
+    await ctx.data.saveMeal(meal({ items: [] }), [child, parent]);
+    expect((await ctx.data.getRecipes(['r2'])).get('r2')?.basedOnRecipeId).toBe('r3');
+  });
+
+  it('lists meals in [from, to) newest first and hides soft-deleted ones', async () => {
+    for (const [id, t] of [['a', 100], ['b', 200], ['c', 300], ['d', 400]] as const) {
+      await ctx.data.saveMeal(meal({ id, eatenAt: t, items: [{ id: `${id}-i`, label: id, grams: 1 }] }), []);
+    }
+    expect((await ctx.data.mealsBetween(200, 400)).map((m) => m.id)).toEqual(['c', 'b']);
+    ctx.clock.t = 5000;
+    await ctx.data.deleteMeal('c');
+    expect((await ctx.data.mealsBetween(0, 1000)).map((m) => m.id)).toEqual(['d', 'b', 'a']);
+    expect(await ctx.data.getMeal('c')).toBeUndefined();
+    expect(await ctx.db.get('SELECT deleted_at, updated_at FROM meals WHERE id = ?', ['c'])).toEqual({ deleted_at: 5000, updated_at: 5000 });
+    expect((await ctx.data.mealsBetween(0, 1000))[0]?.items).toHaveLength(1);
+  });
+
+  it('lists recent distinct item names, newest first, skipping deleted meals', async () => {
+    const m = (id: string, t: number, ...labels: string[]) => meal({ id, eatenAt: t, items: labels.map((l, i) => ({ id: `${id}${i}`, label: l, grams: 1 })) });
+    await ctx.data.saveMeal(m('a', 100, 'Ägg', 'Bröd'), []);
+    await ctx.data.saveMeal(m('b', 200, 'Bröd', 'Ost'), []);
+    await ctx.data.saveMeal(m('c', 300, 'Gurka'), []);
+    await ctx.data.deleteMeal('c');
+    expect(await ctx.data.recentItemNames(10)).toEqual(['Bröd', 'Ost', 'Ägg']);
+    expect(await ctx.data.recentItemNames(2)).toEqual(['Bröd', 'Ost']);
+  });
+});
+
+describe('settings and usage', () => {
+  it('stores JSON settings and overwrites them', async () => {
+    const { data } = await fresh();
+    expect(await data.getSetting('locale')).toBeUndefined();
+    await data.setSetting('locale', 'sv');
+    await data.setSetting('goal', { kind: 'lose', kgPerWeek: 0.5 });
+    expect(await data.getSetting('locale')).toBe('sv');
+    await data.setSetting('locale', 'en');
+    expect(await data.getSetting('locale')).toBe('en');
+    expect(await data.getSetting('goal')).toEqual({ kind: 'lose', kgPerWeek: 0.5 });
+  });
+
+  it('logs usage entries', async () => {
+    const { data, db } = await fresh();
+    await data.logUsage([
+      { at: 1, mode: 'byok', purpose: 'recognize', modelId: 'm', usage: { inputTokens: 10, outputTokens: 5, costUsd: 0.001 } },
+      { at: 2, mode: 'byok', purpose: 'decompose', modelId: 'm', usage: { inputTokens: 3, outputTokens: 2 } },
+    ]);
+    const rows = await db.all('SELECT at, purpose, input_tokens, output_tokens, cost_usd FROM usage_ledger ORDER BY at');
+    expect(rows).toEqual([
+      { at: 1, purpose: 'recognize', input_tokens: 10, output_tokens: 5, cost_usd: 0.001 },
+      { at: 2, purpose: 'decompose', input_tokens: 3, output_tokens: 2, cost_usd: null },
+    ]);
+  });
+});
+
+describe('foods.db installation', () => {
+  it('replaces the installed copy exactly when the data versions differ', () => {
+    expect(shouldReplaceFoods(undefined, '2026-11-23')).toBe(true);
+    expect(shouldReplaceFoods('2026-11-01', '2026-11-23')).toBe(true);
+    expect(shouldReplaceFoods('2026-12-01', '2026-11-23')).toBe(true);
+    expect(shouldReplaceFoods('2026-11-23', '2026-11-23')).toBe(false);
+  });
+
+  it('reads the bundled data version, and undefined for a non-foods database', async () => {
+    const real = openNodeDb(FOODS_PATH, { readOnly: true });
+    expect(await readDataVersion(real)).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    expect(await readDataVersion(openNodeDb())).toBeUndefined();
+  });
+});
+
+describe('FoodDatabase over the bundled foods.db', () => {
+  let foods: SqlFoodDatabase;
+  beforeEach(async () => {
+    foods = await SqlFoodDatabase.open(openNodeDb(FOODS_PATH, { readOnly: true }));
+  });
+  const names = async (q: string, locale: string, limit?: number) => (await foods.search(q, locale, limit ?? 50)).map((m) => m.food.names[locale]);
+
+  it('finds boiled potatoes in Swedish and English', async () => {
+    expect((await names('kokt potatis', 'sv')).some((x) => /^Potatis kokt/.test(x))).toBe(true);
+    expect(await names('boiled potatoes', 'en')).toEqual(expect.arrayContaining([expect.stringMatching(/potato/i)]));
+  });
+
+  it('matches non-ASCII names regardless of case', async () => {
+    const lower = await names('köttbullar', 'sv');
+    expect(lower.length).toBeGreaterThan(0);
+    expect(lower.some((x) => /^Köttbullar/.test(x))).toBe(true);
+    expect(await names('KÖTTBULLAR', 'sv')).toEqual(lower);
+    expect((await names('äpple', 'sv')).some((x) => /^Äpple/.test(x))).toBe(true);
+  });
+
+  it('respects the limit, returns score 0 and nothing for junk or short words', async () => {
+    const r = await foods.search('potatis', 'sv', 7);
+    expect(r).toHaveLength(7);
+    expect(r.every((m) => m.score === 0)).toBe(true);
+    expect(await foods.search('zzzzqx', 'sv', 10)).toEqual([]);
+    expect(await foods.search('a', 'sv', 10)).toEqual([]);
+    expect(await foods.search('potatis', 'xx', 10)).toEqual([]);
+  });
+
+  it("lets core's matcher rank a boiled potato first for 'kokt potatis'", async () => {
+    const [best] = await findFoods(foods, 'kokt potatis', 'sv');
+    expect(best?.food.names.sv).toMatch(/^Potatis kokt/);
+  });
+
+  it('builds complete Food objects', async () => {
+    const [match] = await foods.search('kokt potatis', 'sv', 50);
+    const food = (await foods.get(match!.food.id))!;
+    expect(food.id).toMatch(/^lmv:\d+$/);
+    expect(food.source).toBe('lmv');
+    expect(Object.keys(food.names).sort()).toEqual(['en', 'sv']);
+    expect(food.category?.sv).toBeTruthy();
+    expect(food.category?.en).toBeTruthy();
+    expect(food.per100g.ENERC_KCAL).toBeGreaterThan(0);
+
+    const many = await foods.getMany(['lmv:1', 'lmv:2', 'lmv:1', 'missing']);
+    expect([...many.keys()].sort()).toEqual(['lmv:1', 'lmv:2']);
+    expect(many.get('lmv:1')).toMatchObject({ source: 'lmv', scientificName: 'Bos taurus', names: { sv: 'Nöt talg', en: 'Beef tallow' } });
+    expect(await foods.get('missing')).toBeUndefined();
+  });
+});

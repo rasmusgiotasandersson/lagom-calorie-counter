@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@scc/core": "workspace:*",
+    "@scc/providers": "workspace:*",
     "expo": "~58.0.26",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
@@ -34,7 +36,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "i18n:check": "tsx src/i18n/check.ts",
-    "test": "tsx src/i18n/check.ts && vitest run src/i18n"
+    "test": "tsx src/i18n/check.ts && vitest run"
   },
   "private": true
 }
