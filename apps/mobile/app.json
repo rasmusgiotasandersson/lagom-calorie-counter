@@ -23,7 +23,12 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-localization"
-    ]
+      "expo-localization",
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-asset"
+    ],
+    "scheme": "simplecaloriecounter"
   }
 }
