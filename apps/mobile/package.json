@@ -20,7 +20,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "i18n:check": "tsx src/i18n/check.ts",
+    "test": "tsx src/i18n/check.ts && vitest run src/i18n"
   },
   "private": true
 }

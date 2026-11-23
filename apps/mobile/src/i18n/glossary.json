@@ -1,0 +1,93 @@
+{
+  "calorie": {
+    "note": "Unit of food energy. The app shows it as the abbreviation kcal next to numbers, and as the plural noun in running text. Always kilocalories, never small calories.",
+    "translations": {
+      "en": "calories (kcal)",
+      "sv": "kalorier (kcal)"
+    }
+  },
+  "portion": {
+    "note": "The amount of one food item the user eats, which the user can scale (x0.5, x1, x1.5) or set in grams. Not a unit of a recipe.",
+    "translations": {
+      "en": "portion",
+      "sv": "portion"
+    }
+  },
+  "serving": {
+    "note": "The reference amount a nutrition value is given for, for example per 100 g or one slice, as on a food label. Distinct from portion, which is what the user actually ate.",
+    "translations": {
+      "en": "serving",
+      "sv": "referensmängd"
+    }
+  },
+  "meal": {
+    "note": "One eating occasion: the set of food items from one photo or entry, saved together to the log (breakfast, lunch and so on).",
+    "translations": {
+      "en": "meal",
+      "sv": "måltid"
+    }
+  },
+  "ingredient": {
+    "note": "A single food that is part of a recipe or a composite dish.",
+    "translations": {
+      "en": "ingredient",
+      "sv": "ingrediens"
+    }
+  },
+  "recipe": {
+    "note": "A composite dish broken down into primitive ingredients with grams each, so its nutrients can be computed. Viewable and editable by the user (e.g. tzatziki with extra olive oil); edited versions are saved as the user's own.",
+    "translations": {
+      "en": "recipe",
+      "sv": "recept"
+    }
+  },
+  "maintenance": {
+    "note": "Energy balance sense: the daily calorie intake at which body weight stays stable, inferred from the weight trend. Not maintenance of the app or of equipment.",
+    "translations": {
+      "en": "maintenance",
+      "sv": "underhållsbehov"
+    }
+  },
+  "goal": {
+    "note": "The weight-change rate the user aims for (lose, maintain or gain, in kg per week). The user's chosen aim, from which the target is derived.",
+    "translations": {
+      "en": "goal",
+      "sv": "mål"
+    }
+  },
+  "target": {
+    "note": "The daily calorie amount computed from maintenance and goal. A number the user tries to stay near each day, derived from the goal.",
+    "translations": {
+      "en": "daily target",
+      "sv": "dagsmål"
+    }
+  },
+  "weight trend": {
+    "note": "The smoothed line through the user's weight entries over time, used to calibrate maintenance. Not a single weigh-in.",
+    "translations": {
+      "en": "weight trend",
+      "sv": "viktkurva"
+    }
+  },
+  "nutrient": {
+    "note": "Any measured component of food: energy, protein, fat, carbohydrate, fibre, vitamins and minerals.",
+    "translations": {
+      "en": "nutrient",
+      "sv": "näringsämne"
+    }
+  },
+  "macros": {
+    "note": "Short for macronutrients: protein, fat and carbohydrate, shown together as a group. Informal, as used in fitness and diet apps.",
+    "translations": {
+      "en": "macros",
+      "sv": "makron"
+    }
+  },
+  "log": {
+    "note": "Verb: to record food that was eaten in the app's food diary. Also the diary itself as a noun (food log).",
+    "translations": {
+      "en": "log",
+      "sv": "logga"
+    }
+  }
+}

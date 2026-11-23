@@ -1,0 +1,15 @@
+{
+  "app.title": "Enkel kalorieräknare",
+  "capture.button": "Ta foto",
+  "capture.analyzing": "Analyserar foto…",
+  "items.heading": "Livsmedel",
+  "items.add": "Lägg till",
+  "portion.multiplier": "×{{factor}}",
+  "portion.grams": "gram",
+  "meal.save": "Spara måltid",
+  "meal.total": "{{kcal}} kcal",
+  "settings.language": "Språk",
+  "language.name.en": "English",
+  "language.name.sv": "Svenska",
+  "attribution.livsmedelsverket": "Livsmedelsdata från Livsmedelsverket, licensierade under CC BY 4.0."
+}
