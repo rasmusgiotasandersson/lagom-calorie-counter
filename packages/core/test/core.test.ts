@@ -10,6 +10,7 @@ import {
   resolveMeal,
   scaleTo,
   sum,
+  suggestedItems,
   type Food,
   type Meal,
   type Recipe,
@@ -84,4 +85,20 @@ describe('schemas', () => {
       expect(pendingMigrations(migrations, migrations.length)).toEqual([]);
     });
   }
+});
+
+describe('suggestedItems', () => {
+  it('applies the gram correction and keeps the raw estimate', () => {
+    let n = 0;
+    const items = suggestedItems(
+      { modelId: 'm', usage: { inputTokens: 0, outputTokens: 0 }, items: [{ name: 'Rice', grams: 100, confidence: 0.7, kind: 'primitive' }] },
+      { modelId: 'm', gramsFactor: 1.12 },
+      () => `id${n++}`,
+    );
+    expect(items).toEqual([{ id: 'id0', label: 'Rice', grams: 112, suggested: { label: 'Rice', grams: 100, confidence: 0.7 } }]);
+  });
+
+  it('rejects a non-positive factor', () => {
+    expect(() => suggestedItems({ modelId: 'm', usage: { inputTokens: 0, outputTokens: 0 }, items: [] }, { modelId: 'm', gramsFactor: 0 }, () => 'x')).toThrow(RangeError);
+  });
 });
