@@ -8,7 +8,21 @@ This document maps the code: where each part lives, how the parts fit together, 
 simple-calorie-counter/
 ├── apps/
 │   └── mobile/              The phone app (Expo, React Native, TypeScript)
-│       ├── App.tsx          Root screen; Expo Router replaces it when real screens arrive
+│       ├── src/app/         Screens; each file is a route (Expo Router)
+│       │   ├── _layout.tsx  Navigation stack, data provider, saved language
+│       │   ├── index.tsx    Today: totals, today's meals, take or choose a photo
+│       │   ├── review.tsx   Analyzing a photo, then editing the suggestion before saving
+│       │   ├── meal/[id].tsx A saved meal: edit or delete
+│       │   └── settings.tsx Language, OpenRouter key, model in use, data credits
+│       ├── src/components/  Reusable views: MealEditor, FoodPicker, Button, theme (light/dark)
+│       ├── src/features/    Screen logic without React Native: editing reducer, totals, error mapping, photo handoff
+│       ├── src/data/        Storage, behind contract.ts
+│       │   ├── contract.ts  What screens may ask of storage (AppData, Secrets)
+│       │   ├── sqlite.ts    AppData over user.db; foods.ts: food search over foods.db
+│       │   ├── db.ts        A small Db interface with an expo-sqlite adapter (and a Node one for tests)
+│       │   ├── expo-sqlite.ts Opening both databases; installing and replacing foods.db
+│       │   ├── secrets.ts   The OpenRouter key in the phone's secure storage
+│       │   └── index.tsx    DataProvider, useData, useSecrets
 │       ├── src/i18n/        Interface text in every language
 │       │   ├── source.ts    English strings, each with its required translator note
 │       │   ├── locales/     One JSON file per translation (sv.json)
@@ -24,6 +38,8 @@ simple-calorie-counter/
 │       ├── src/ports.ts     The swappable interfaces: vision model, food database, recipe decomposer
 │       ├── src/resolve.ts   Turning logged items into nutrients
 │       ├── src/suggest.ts   Turning a model's answer into editable items, with the gram correction
+│       ├── src/match.ts     Scoring a model's food name against a database name
+│       ├── src/suggest-meal.ts Photo → suggestion: recognize, correct, match, decompose
 │       ├── src/storage/     SQLite schemas and migrations
 │       └── test/            Unit tests (vitest)
 │   └── providers/           Adapters that implement core's interfaces against outside services
@@ -60,17 +76,34 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
 ## How a meal flows through the code
 
 ```
- camera ──photo──▶ VisionModel.recognize ──items (name, grams, kind)──▶ app shows editable list
-                   (ports.ts; adapter in app)                                   │
-                                                                                ▼
-                                    primitive item ──▶ FoodDatabase.search ──▶ food id
-                                    composite dish ──▶ RecipeDecomposer ──▶ ingredients ──▶ FoodDatabase.search
-                                                                                │
-                                                                                ▼
-                         resolveMeal (resolve.ts) ──▶ nutrient totals ──▶ saved to user.db
+ Today ──camera or library──▶ capture.ts: shrink to 1024 px JPEG, keep in memory only
+                                   │
+                                   ▼
+ review.tsx ──▶ suggestMeal (core/suggest-meal.ts)
+                 1. VisionModel.recognize ─────────── OpenRouter, your key ── photo dropped here
+                 2. × gram correction (model profile)
+                 3. each item: findFoods = FoodDatabase.search + core matcher
+                      primitive, confident match ──▶ linked to the food
+                      primitive, weak match ───────▶ left for you to choose (candidates shown)
+                      composite dish ──▶ RecipeDecomposer ──▶ ingredients matched ──▶ new recipe
+                                   │
+                                   ▼
+ MealEditor: rename, grams, ×0.5/×1/×1.5, choose food, add, remove
+     live total via resolveMeal (core/resolve.ts), "at least" when something is unresolved
+                                   │
+                                   ▼
+ Save ──▶ AppData.saveMeal: meal + items + new recipes, one transaction, user.db
 ```
 
-Only the first step and the decomposition call a model. Everything after resolution is local and instant, so editing a portion or swapping an ingredient recomputes without a network call or token cost. The photo exists only in memory for the duration of the call.
+Only steps 1 and 3's decomposition call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
+
+**Why weak matches aren't linked automatically.** A wrong food silently attached to an item gives wrong nutrients with no visible sign. An unresolved item is visible: the total shows "at least", and the item asks you to choose. So the matcher links an item only above a confidence threshold (`AUTO_MATCH_THRESHOLD` in `match.ts`), and otherwise offers its best candidates.
+
+**How names are matched.** The model's name ("kokt potatis", "boiled potatoes") and Livsmedelsverket's ("Potatis kokt u. salt") rarely agree word for word, so `match.ts` compares words, not strings. It knows the database's conventions: the main food comes first, "m."/"w/" introduces accompaniments, and "u."/"w/o" introduces exclusions. It also knows that a Swedish compound names what it is at the end ("mjölkchoklad" is chocolate), and it splits a compound against the candidate's words ("kycklingfilé" covers "Kyckling bröstfilé"). It ignores how food is cut ("diced", "skivad"). The prompt asks the model for names as a food database would list them, which narrows the gap from the other side.
+
+**How the screens and storage are kept apart.** Screens know only `src/data/contract.ts`. The SQLite code sits behind it, and its queries go through a small `Db` interface. On the phone that interface is expo-sqlite; in tests it is Node's built-in SQLite, so the tests run the real migrations and search the real `foods.db`. Screen logic that doesn't need React Native (the editing reducer, totals, error mapping) lives in `src/features/` and is tested the same way.
+
+**Food search runs in memory.** All ~5,200 food names (two languages) are loaded when the app opens. SQLite's case-insensitive search only handles A–Z, so "ÄPPLE" would have missed "Äpple". Searching 5,200 names in JavaScript takes about a millisecond.
 
 ## Design principles, and why
 
@@ -172,8 +205,9 @@ pnpm --filter @scc/mobile start
 
 ## Not built yet
 
-- Screens: capture, edit items, log, history, weight entry, settings. Navigation will use Expo Router, with routes in `apps/mobile/src/app/`.
-- The app's SQLite layer: opening both databases, running migrations, the `FoodDatabase` implementation.
-- Calibration math in core.
+- Weight entry and the calibration math.
+- Personal recipe editing and saving a corrected recipe as your own; user-added foods and name corrections (the tables exist in user.db, but nothing uses them yet).
+- Hosted mode: the Supabase proxy and anonymous accounts.
 - The USDA fallback import and machine translation of missing food names.
 - The machine-translation script for interface strings: so far the Swedish strings were written by an agent working from the notes and glossary.
+- Synonyms for names the model and Livsmedelsverket use differently (e.g. knäckebröd, which the database calls "hårt bröd").
