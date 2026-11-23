@@ -67,7 +67,8 @@ People log food in their native language, so localization is built in from the f
 ## Models
 
 - A vision-language model behind a provider-agnostic interface. The model ID is configuration, not code.
-- Start with a cheap model that is good enough at food recognition and portion estimation, chosen after a small evaluation on real photos.
+- Start with a cheap model that is good enough at food recognition and portion estimation, chosen by benchmarking candidate models through OpenRouter on a public dataset of food photos with weighed ground truth. Public data gives reliable weights and a repeatable test; the owner's own plates would not, since weighing every meal is exactly the effort the app exists to avoid.
+- Because calibration absorbs a consistent bias, the benchmark scores consistency (the same dish estimated alike across photos) alongside accuracy and cost.
 - The app tells the user which model is in use and may later offer a few options.
 - Bring-your-own-key (BYOK) is permanent: users can supply their own key (e.g. OpenRouter) and call the model directly from the device, so photos never touch our servers. The key lives in secure device storage.
 
@@ -108,7 +109,7 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 
 ## Open questions
 
-- Which vision model, based on a small real-world accuracy and cost test.
+- Which vision model, based on the public-dataset benchmark.
 - Exact goal grid and calorie floor values.
 - Weight entry UX: how and how often, and handling noisy day-to-day readings.
 - Activity: ignore it and let calibration absorb it (simplest), or add steps later.
