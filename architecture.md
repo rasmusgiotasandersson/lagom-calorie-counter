@@ -25,6 +25,9 @@ simple-calorie-counter/
 │       ├── src/resolve.ts   Turning logged items into nutrients
 │       ├── src/storage/     SQLite schemas and migrations
 │       └── test/            Unit tests (vitest)
+│   └── providers/           Adapters that implement core's interfaces against outside services
+│       ├── src/prompts.ts   The recognition and decomposition prompts and their JSON schemas
+│       └── src/openrouter.ts OpenRouter: VisionModel + RecipeDecomposer over one HTTP call each
 ├── tools/
 │   └── food-import/         Build-time CLI: Livsmedelsverket's API → foods.db
 │       ├── src/api.ts       Polite fetching: cache in .cache/, 4 requests at a time, retries
@@ -41,7 +44,8 @@ The three top-level code folders separate code by **where it runs**:
 | Folder | Runs | Depends on |
 |---|---|---|
 | `packages/core` | Anywhere: the phone, Node, tests | Nothing outside itself |
-| `apps/mobile` | On the phone | `core`, Expo and React Native |
+| `packages/providers` | The phone and Node (uses only `fetch`) | `core` |
+| `apps/mobile` | On the phone | `core`, `providers`, Expo and React Native |
 | `tools/*` | On a developer machine, at build time | `core`, Node |
 
 Dependencies point only toward `core`, never out of it. That is what keeps core logic testable in milliseconds on a laptop and reusable if an iOS app, a web app or a server ever needs the same math.
@@ -69,6 +73,8 @@ Only the first step and the decomposition call a model. Everything after resolut
 - `VisionModel`: photo in, recognized items out. One implementation per provider (OpenRouter first, via BYOK). The model id is configuration.
 - `FoodDatabase`: search names in a language, fetch foods by id. Implemented over SQLite in the app.
 - `RecipeDecomposer`: dish name in, ingredient list out. Backed by a model call.
+
+The adapters live in `packages/providers`, apart from core because they talk to the network, and apart from the app because the benchmark uses them too. The prompts sit beside the adapters and are shared by all of them, so swapping models never changes the question asked, and the benchmark measures exactly what the app sends. Calls use JSON-schema output so the reply can be parsed reliably, and temperature 0, because the same photo should give the same answer.
 
 Every model call reports token usage, which feeds the usage ledger that cost guardrails and later billing rely on.
 
