@@ -6,6 +6,8 @@ Process rules — how to work here — live in the template folder: [.template/A
 
 Rules that apply to this project only and add to the template's. Keep process in `.template/`; keep substance in `PROJECT.md` and its documents.
 
+- The main agent acts as foreman. It keeps design-heavy work itself (data model, package boundaries, interfaces, calibration math) and delegates well-scoped implementation and research to a cheaper model (Sonnet for Claude) as subagents. It writes each subagent's brief, reviews what comes back before committing or reporting it, and stays accountable for the result. The smallest model tier (Haiku) is not used.
+
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
 ### .template/AGENTS.md
