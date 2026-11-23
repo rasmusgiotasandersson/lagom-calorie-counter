@@ -1,0 +1,96 @@
+/**
+ * Editing state for a meal's items (review of a new suggestion, or a saved meal). Pure, so it is unit-tested in Node.
+ * Edits recompute locally with no model call (spec: Core user flow, step 5).
+ */
+
+import type { ItemRef, Meal, MealItem, Recipe } from '@scc/core';
+
+export interface EditItem {
+  readonly item: MealItem;
+  /** Grams the quick multipliers scale: the suggested (corrected) amount, or the saved amount for a saved meal. */
+  readonly baseGrams: number;
+  /** Label the current `item.ref` was matched for; when the label differs, re-matching is offered. */
+  readonly matchedLabel: string;
+  readonly kind: 'primitive' | 'composite';
+}
+
+export interface EditorState {
+  readonly items: readonly EditItem[];
+}
+
+export type EditorAction =
+  | { type: 'setLabel'; id: string; label: string }
+  | { type: 'setGrams'; id: string; grams: number }
+  | { type: 'multiply'; id: string; factor: number }
+  | { type: 'remove'; id: string }
+  | { type: 'add'; item: MealItem }
+  | { type: 'link'; id: string; ref: ItemRef; label?: string }
+  | { type: 'reset'; state: EditorState };
+
+export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'primitive'): EditItem {
+  return { item, baseGrams: item.grams, matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind };
+}
+
+export const initialState = (items: readonly EditItem[] = []): EditorState => ({ items });
+
+/** Grams must be finite and non-negative (core's scaleTo throws otherwise). */
+export function sanitizeGrams(grams: number): number {
+  return Number.isFinite(grams) && grams > 0 ? grams : 0;
+}
+
+const update = (state: EditorState, id: string, fn: (e: EditItem) => EditItem): EditorState => ({
+  items: state.items.map((e) => (e.item.id === id ? fn(e) : e)),
+});
+
+export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  switch (action.type) {
+    case 'setLabel':
+      return update(state, action.id, (e) => ({ ...e, item: { ...e.item, label: action.label } }));
+    case 'setGrams':
+      return update(state, action.id, (e) => ({ ...e, item: { ...e.item, grams: sanitizeGrams(action.grams) } }));
+    case 'multiply':
+      return update(state, action.id, (e) => ({ ...e, item: { ...e.item, grams: sanitizeGrams(Math.round(e.baseGrams * action.factor)) } }));
+    case 'remove':
+      return { items: state.items.filter((e) => e.item.id !== action.id) };
+    case 'add':
+      return { items: [...state.items, toEditItem(action.item)] };
+    case 'link':
+      return update(state, action.id, (e) => {
+        const label = action.label ?? e.item.label;
+        return { ...e, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
+      });
+    case 'reset':
+      return action.state;
+  }
+}
+
+/** Whether the label was edited after the match was made, so the match may no longer fit. */
+export const needsRematch = (e: EditItem): boolean => e.item.label.trim() !== e.matchedLabel.trim();
+
+export function items(state: EditorState): MealItem[] {
+  return state.items.map((e) => e.item);
+}
+
+/** Recipes the edited items still point at, out of those known (suggested ones and ones loaded for a saved meal). */
+export function referencedRecipes(state: EditorState, known: ReadonlyMap<string, Recipe>): Recipe[] {
+  const out: Recipe[] = [];
+  for (const e of state.items) {
+    const ref = e.item.ref;
+    if (ref?.kind !== 'recipe') continue;
+    const r = known.get(ref.recipeId);
+    if (r && !out.includes(r)) out.push(r);
+  }
+  return out;
+}
+
+/** A new manual item: unresolved until a food is picked. */
+export const manualItem = (id: string, label = '', grams = 100): MealItem => ({ id, label, grams });
+
+/** The meal to save from the edited state. Labels are trimmed; items with an empty label fall back to `fallbackLabel`. */
+export function buildMeal(base: Meal, state: EditorState, now: number, fallbackLabel: string): Meal {
+  return {
+    ...base,
+    updatedAt: now,
+    items: state.items.map((e) => ({ ...e.item, label: e.item.label.trim() || fallbackLabel })),
+  };
+}

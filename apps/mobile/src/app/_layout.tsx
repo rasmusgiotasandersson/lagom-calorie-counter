@@ -1,0 +1,80 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Stack, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useTranslation } from 'react-i18next';
+import { DataProvider, useData } from '../data';
+import { setLanguage, supportedLocales } from '../i18n';
+import { useTheme } from '../components/theme';
+
+/** Applies the saved language (if any) before the first screen shows. */
+function LocaleGate({ children }: { children: ReactNode }) {
+  const data = useData();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    data
+      .getSetting<string>('locale')
+      .then((saved) => (saved && supportedLocales.includes(saved) ? setLanguage(saved) : undefined))
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [data]);
+  if (!ready) return <Loading />;
+  return <>{children}</>;
+}
+
+function Loading() {
+  const c = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
+      <ActivityIndicator color={c.primary} />
+    </View>
+  );
+}
+
+function Screens() {
+  const { t } = useTranslation();
+  const c = useTheme();
+  return (
+    <>
+      <StatusBar style="auto" />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: c.card },
+          headerTintColor: c.text,
+          contentStyle: { backgroundColor: c.bg },
+        }}
+      >
+        <Stack.Screen
+          name="index"
+          options={{
+            title: t('app.title'),
+            headerRight: () => (
+              <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} hitSlop={12}>
+                <Text style={{ color: c.primary, fontSize: 16, fontWeight: '600' }}>{t('settings.title')}</Text>
+              </Pressable>
+            ),
+          }}
+        />
+        <Stack.Screen name="review" options={{ title: t('review.title') }} />
+        <Stack.Screen name="meal/[id]" options={{ title: t('meal.title') }} />
+        <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
+      </Stack>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <DataProvider fallback={<Loading />}>
+      <LocaleGate>
+        <Screens />
+      </LocaleGate>
+    </DataProvider>
+  );
+}

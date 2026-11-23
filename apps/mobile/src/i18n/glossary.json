@@ -89,5 +89,26 @@
       "en": "log",
       "sv": "logga"
     }
+  },
+  "API key": {
+    "note": "The secret code the user gets from OpenRouter (the AI model service) and pastes into the app so photo analysis is billed to their own account. Not a physical key.",
+    "translations": {
+      "en": "key",
+      "sv": "nyckel"
+    }
+  },
+  "food item": {
+    "note": "One recognised or manually added food within a meal, for example rice or chicken, with its own weight in grams. Called an item in the app; in Swedish livsmedel.",
+    "translations": {
+      "en": "item",
+      "sv": "livsmedel"
+    }
+  },
+  "credits": {
+    "note": "Prepaid balance on the user's OpenRouter account that pays for AI model calls. Money balance, not points.",
+    "translations": {
+      "en": "credits",
+      "sv": "krediter"
+    }
   }
 }
