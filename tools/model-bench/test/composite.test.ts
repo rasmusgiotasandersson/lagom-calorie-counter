@@ -5,7 +5,7 @@ import type { ModelScore } from '../src/scoring';
 const model = (modelId: string, mape: number, cost: number, failures = 0): ModelScore =>
   ({
     modelId,
-    kcal: { mape, weekly: { corrected: { mean: 0.1 } } },
+    kcal: { mape, app: { weekly: { mean: 0.1 } } },
     consistency: { meanCvMass: 0.15 },
     reliability: { calls: 100, failures, emptyResults: 0, costPer1000Usd: cost, meanLatencyMs: 2000 },
   }) as unknown as ModelScore;

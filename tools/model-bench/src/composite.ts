@@ -38,10 +38,10 @@ export const COMPONENTS: readonly Component[] = [
     value: (s) => s.kcal.mape, score: relativeToBest,
   },
   {
-    key: 'week', label: 'Weekly accuracy', weight: 0.25, metric: 'Weekly kcal error, corrected (mean)',
+    key: 'week', label: 'Weekly accuracy', weight: 0.25, metric: 'Weekly kcal error with the gram factor, as in the app (mean)',
     scale: 'Relative to the best model, as above.',
     why: 'What the calorie target depends on until calibration against weight takes over.',
-    value: (s) => s.kcal.weekly.corrected.mean, score: relativeToBest,
+    value: (s) => s.kcal.app.weekly.mean, score: relativeToBest,
   },
   {
     key: 'cost', label: 'Cost', weight: 0.15, metric: 'Cost per 1,000 photos',

@@ -10,17 +10,20 @@ import {
   estimateKcal,
   mean,
   median,
-  factorStability,
+  factorInterval,
   medianRatio,
   precisionRecall,
   sizeSlope,
   sumRatio,
   totalGrams,
-  weeklyError,
+  longRunBias,
+  MEALS_PER_WEEK,
+  periodError,
+  PERIODS,
   type ErrorStats,
-  type FactorRange,
+  type Interval,
+  type PeriodError,
   type Pair,
-  type WeeklyError,
 } from './metrics';
 import type { StoredResult } from './runner';
 
@@ -31,14 +34,22 @@ export interface QuantityScore extends ErrorStats {
   readonly sumRatio: number;
   /** 1 / sumRatio: the multiplier the app would apply to predictions. */
   readonly correctionFactor: number;
-  /** 5th-95th percentile of the correction factor over half-samples. */
-  readonly factorRange: FactorRange;
+  /** 5th-95th percentile of the correction factor over bootstrap resamples of the dishes. */
+  readonly factorRange: Interval;
   /** MAPE after dividing predictions by sumRatio. */
   readonly biasCorrectedMape: number;
   /** Slope of log(pred) on log(truth); 1 means one factor fits every portion size. */
   readonly sizeSlope: number;
-  /** Bootstrapped error of a 21-meal weekly total, raw and after dividing by sumRatio (fractions). */
-  readonly weekly: { readonly raw: WeeklyError; readonly corrected: WeeklyError };
+  /** Error of a 21-meal weekly total by nested bootstrap, raw and after dividing by sumRatio (fractions). */
+  readonly weekly: { readonly raw: PeriodError; readonly corrected: PeriodError };
+}
+
+/** Energy as the app computes it: the model's gram factor applied, so kcal scales with it. Errors are fractions. */
+export interface AppEnergy {
+  readonly weekly: PeriodError;
+  readonly overTime: readonly { readonly label: string; readonly meals: number; readonly raw: PeriodError; readonly app: PeriodError }[];
+  /** Bias of a very long total, with its 5th-95th percentile interval. */
+  readonly longRun: Interval & { readonly estimate: number };
 }
 
 export interface ModelScore {
@@ -59,7 +70,7 @@ export interface ModelScore {
   /** Overhead images, total predicted grams against total_mass. */
   readonly mass: QuantityScore;
   /** Overhead images, kcal estimated through ingredient matching against total_calories. */
-  readonly kcal: QuantityScore & { readonly unmatchedGramShare: number };
+  readonly kcal: QuantityScore & { readonly unmatchedGramShare: number; readonly app: AppEnergy };
   /** Dishes of the consistency subset with all five images answered. */
   readonly consistency: { readonly dishes: number; readonly meanCvMass: number; readonly meanCvKcal: number };
   readonly ingredients: { readonly dishes: number; readonly precision: number; readonly recall: number };
@@ -74,14 +85,24 @@ const quantity = (pairs: readonly Pair[]): QuantityScore => {
     medianRatio: medianRatio(pairs),
     sumRatio: r,
     correctionFactor: 1 / r,
-    factorRange: factorStability(pairs, 2000, BOOTSTRAP_SEED),
+    factorRange: factorInterval(pairs, 4000, BOOTSTRAP_SEED),
     biasCorrectedMape: biasCorrectedMape(pairs),
     sizeSlope: sizeSlope(pairs),
     weekly: {
-      raw: weeklyError(pairs, 1, 21, 4000, BOOTSTRAP_SEED),
-      corrected: weeklyError(pairs, r, 21, 4000, BOOTSTRAP_SEED),
+      raw: periodError(pairs, 1, MEALS_PER_WEEK, 4000, BOOTSTRAP_SEED),
+      corrected: periodError(pairs, r, MEALS_PER_WEEK, 4000, BOOTSTRAP_SEED),
     },
   };
+};
+
+const appEnergy = (kcalPairs: readonly Pair[], massRatio: number): AppEnergy => {
+  const overTime = PERIODS.map(({ label, meals }) => ({
+    label,
+    meals,
+    raw: periodError(kcalPairs, 1, meals, 4000, BOOTSTRAP_SEED),
+    app: periodError(kcalPairs, massRatio, meals, 4000, BOOTSTRAP_SEED),
+  }));
+  return { weekly: overTime.find((x) => x.meals === MEALS_PER_WEEK)!.app, overTime, longRun: longRunBias(kcalPairs, massRatio, 4000, BOOTSTRAP_SEED) };
 };
 
 const finiteMean = (xs: readonly number[]) => mean(xs.filter(Number.isFinite));
@@ -158,7 +179,7 @@ export function scoreModel(
       callsWithoutCost: ok.length - known.length,
     },
     mass: quantity(massPairs),
-    kcal: { ...quantity(kcalPairs), unmatchedGramShare: gramsAll > 0 ? unmatched / gramsAll : NaN },
+    kcal: { ...quantity(kcalPairs), unmatchedGramShare: gramsAll > 0 ? unmatched / gramsAll : NaN, app: appEnergy(kcalPairs, sumRatio(massPairs)) },
     consistency: { dishes: cvMass.length, meanCvMass: finiteMean(cvMass), meanCvKcal: finiteMean(cvKcal) },
     ingredients: { dishes: precisions.length, precision: finiteMean(precisions), recall: finiteMean(recalls) },
   };

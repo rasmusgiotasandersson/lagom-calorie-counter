@@ -106,59 +106,74 @@ export function quantile(xs: readonly number[], q: number): number {
   return s[lo]! + (s[hi]! - s[lo]!) * (pos - lo);
 }
 
-export interface WeeklyError {
-  /** Mean of |sum(pred / factor) / sum(truth) - 1| over the bootstrap weeks, as a fraction. */
+export interface PeriodError {
+  /** Mean of |sum(pred / ratio) / sum(truth) - 1| over the draws, as a fraction. */
   readonly mean: number;
   /** 90th percentile of the same. */
   readonly p90: number;
 }
 
 /**
- * Bootstrap of the error of a week's total intake: draw `mealsPerWeek` pairs with replacement and compare the
- * corrected predicted total with the true total. Deterministic for a given seed.
+ * Error of the total over a period of `meals` meals, by nested bootstrap. Outer: resample the dishes, which stands in
+ * for another sample of dishes and so carries the uncertainty of the correction, whose ratio was fitted on these
+ * dishes and stays fixed. Inner: draw the meals from that resample. `ratio` is sum(pred) / sum(truth), or 1 for
+ * uncorrected. Deterministic for a given seed.
  */
-export function weeklyError(pairs: readonly Pair[], factor: number, mealsPerWeek = 21, samples = 4000, seed = 1): WeeklyError {
+export function periodError(pairs: readonly Pair[], ratio: number, meals: number, samples = 4000, seed = 1): PeriodError {
   const ok = usable(pairs);
-  if (ok.length === 0 || !(factor > 0)) return { mean: NaN, p90: NaN };
+  if (ok.length === 0 || !(ratio > 0)) return { mean: NaN, p90: NaN };
   const rand = mulberry32(seed);
+  const pick = (n: number) => Math.floor(rand() * n);
   const errs: number[] = [];
   for (let s = 0; s < samples; s++) {
+    const population = ok.map(() => ok[pick(ok.length)]!);
     let p = 0;
     let t = 0;
-    for (let i = 0; i < mealsPerWeek; i++) {
-      const d = ok[Math.floor(rand() * ok.length)]!;
-      p += d.pred / factor;
+    for (let i = 0; i < meals; i++) {
+      const d = population[pick(population.length)]!;
+      p += d.pred;
       t += d.truth;
     }
-    errs.push(Math.abs(p / t - 1));
+    errs.push(Math.abs(p / ratio / t - 1));
   }
   return { mean: mean(errs), p90: quantile(errs, 0.9) };
 }
 
-export interface FactorRange {
+export const MEALS_PER_WEEK = 21;
+
+/** Three meals a day. */
+export const PERIODS = [
+  { label: '1 meal', meals: 1 },
+  { label: '1 day', meals: 3 },
+  { label: '1 week', meals: MEALS_PER_WEEK },
+  { label: '1 month', meals: 90 },
+  { label: '3 months', meals: 270 },
+  { label: '1 year', meals: 1095 },
+] as const;
+
+export interface Interval {
   readonly lo: number;
   readonly hi: number;
 }
 
-/**
- * How precisely the dishes pin the correction factor 1 / sumRatio: the 5th-95th percentile over seeded random
- * half-samples (drawn without replacement). Half-samples are noisier than the full sample, so this is conservative.
- */
-export function factorStability(pairs: readonly Pair[], samples = 2000, seed = 1): FactorRange {
+/** 5th-95th percentile over bootstrap resamples of the dishes of any statistic of them. */
+export function bootstrapInterval(pairs: readonly Pair[], stat: (sample: readonly Pair[]) => number, samples = 4000, seed = 1): Interval {
   const ok = usable(pairs);
   if (ok.length < 2) return { lo: NaN, hi: NaN };
   const rand = mulberry32(seed);
-  const half = Math.floor(ok.length / 2);
-  const factors: number[] = [];
-  for (let s = 0; s < samples; s++) {
-    const pool = [...ok];
-    for (let i = 0; i < half; i++) {
-      const j = i + Math.floor(rand() * (pool.length - i));
-      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
-    }
-    factors.push(1 / sumRatio(pool.slice(0, half)));
-  }
-  return { lo: quantile(factors, 0.05), hi: quantile(factors, 0.95) };
+  const xs: number[] = [];
+  for (let s = 0; s < samples; s++) xs.push(stat(ok.map(() => ok[Math.floor(rand() * ok.length)]!)));
+  return { lo: quantile(xs, 0.05), hi: quantile(xs, 0.95) };
+}
+
+/** How precisely the dishes pin the correction factor 1 / sumRatio. */
+export const factorInterval = (pairs: readonly Pair[], samples = 4000, seed = 1): Interval =>
+  bootstrapInterval(pairs, (x) => 1 / sumRatio(x), samples, seed);
+
+/** The bias left in a very long total after dividing by `ratio`: the estimate and its interval, as fractions. */
+export function longRunBias(pairs: readonly Pair[], ratio: number, samples = 4000, seed = 1): Interval & { readonly estimate: number } {
+  const stat = (x: readonly Pair[]) => sumRatio(x) / ratio - 1;
+  return { estimate: stat(pairs), ...bootstrapInterval(pairs, stat, samples, seed) };
 }
 
 export interface PredItem {

@@ -7,6 +7,7 @@ import { consistencyChart, type ConsistencyPanel } from './consistency';
 import { modelColors, shortName } from './core';
 import { median } from '../metrics';
 import { multiplesChart } from './multiples';
+import { overTimeChart } from './over-time';
 import { scatterChart } from './scatter';
 
 export const KCAL_ERR_DOMAIN = [-100, 300] as const;
@@ -20,6 +21,9 @@ export interface ChartSet {
 
 const pctTick = (v: number): string => `${v > 0 ? '+' : ''}${v}%`;
 const usd = (v: number): string => `$${v < 1 ? String(v) : v.toFixed(0)}`;
+
+/** The gram factor is what the app applies: for mass its own factor, for energy the mass factor carried over. */
+const weeklyOf = (m: ModelData, q: 'kcal' | 'mass') => (q === 'kcal' ? m.score.kcal.app.weekly : m.score.mass.weekly.corrected);
 
 export function buildCharts(ds: Dataset, chosenId: string): ChartSet {
   const ms = ds.models;
@@ -105,23 +109,34 @@ export function buildCharts(ds: Dataset, chosenId: string): ChartSet {
   const weekly = (q: 'mass' | 'kcal', title: string) =>
     weeklyBarsChart({
       title,
-      subtitle: 'Bootstrap of one week (21 meals). Models in ranking order.',
+      subtitle: 'Nested bootstrap of one week (21 meals). Models in ranking order.',
       desc: `Grouped horizontal bars of the weekly ${q} error, raw and corrected, with 90th percentile whiskers, per model.`,
       xLabel: 'Error of the weekly total (% of true total)',
+      correctedLabel: 'gram factor applied',
       rows: ms.map((m) => ({
         label: name(m),
         color: col(m),
         emphasis: emph(m),
         raw: { mean: m.score[q].weekly.raw.mean * 100, p90: m.score[q].weekly.raw.p90 * 100 },
-        corrected: { mean: m.score[q].weekly.corrected.mean * 100, p90: m.score[q].weekly.corrected.p90 * 100 },
+        corrected: { mean: weeklyOf(m, q).mean * 100, p90: weeklyOf(m, q).p90 * 100 },
       })),
     });
   svgs['weekly-error-kcal'] = weekly('kcal', "Error of a week's energy total, raw and corrected");
   svgs['weekly-error-mass'] = weekly('mass', "Error of a week's mass total, raw and corrected");
+  const chosen = ms.find(emph);
+  if (chosen) {
+    svgs['error-over-time'] = overTimeChart({
+      title: 'Error of the running energy total over time',
+      subtitle: `${shortName(chosen.modelId)}, three meals a day. Line: mean. Dashed: 90th percentile.`,
+      desc: 'Line chart of the error of the running energy total against the length of the period, raw and with the gram factor applied, for the chosen model.',
+      color: col(chosen),
+      points: chosen.score.kcal.app.overTime,
+    });
+  }
   svgs['correction-factor'] = dotRangeChart({
     title: 'Gram correction factor and its stability',
     subtitle: 'Multiplier on predicted grams (sum of true / sum of predicted). Models in ranking order.',
-    desc: "Dot and range chart of each model's gram correction factor with its half-sample 5th to 95th percentile range.",
+    desc: "Dot and range chart of each model's gram correction factor with its bootstrap 5th to 95th percentile range.",
     xLabel: 'Correction factor (multiplier on predicted grams)',
     rows: ms.map((m) => ({ label: name(m), color: col(m), emphasis: emph(m), value: m.score.mass.correctionFactor, lo: m.score.mass.factorRange.lo, hi: m.score.mass.factorRange.hi })),
     ref: 1,

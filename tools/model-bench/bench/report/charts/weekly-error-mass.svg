@@ -2,7 +2,7 @@
 <title>Error of a week's mass total, raw and corrected</title>
 <desc>Grouped horizontal bars of the weekly mass error, raw and corrected, with 90th percentile whiskers, per model.</desc>
 <text x="16" y="24" font-size="15" text-anchor="start" fill="#7d7d7d" font-weight="bold">Error of a week's mass total, raw and corrected</text>
-<text x="16" y="42" font-size="11" text-anchor="start" fill="#7d7d7d">Bootstrap of one week (21 meals). Models in ranking order.</text>
+<text x="16" y="42" font-size="11" text-anchor="start" fill="#7d7d7d">Nested bootstrap of one week (21 meals). Models in ranking order.</text>
 <line x1="222" y1="60" x2="222" y2="516" stroke="#7d7d7d" stroke-width="1" stroke-opacity="0.28"/>
 <line x1="222" y1="516" x2="222" y2="520" stroke="#7d7d7d" stroke-width="1" stroke-opacity="0.9"/>
 <text x="222" y="533" font-size="11" text-anchor="middle" fill="#7d7d7d">0%</text>
@@ -21,116 +21,116 @@
 <line x1="222" y1="516" x2="740" y2="516" stroke="#7d7d7d" stroke-width="1" stroke-opacity="0.9"/>
 <text x="481" y="551" font-size="12" text-anchor="middle" fill="#7d7d7d">Error of the weekly total (% of true total)</text>
 <text x="212" y="83" font-size="12" text-anchor="end" fill="#7d7d7d" font-weight="bold">gemini-3.1-flash-lite (chosen)</text>
-<rect x="222" y="67" width="124.3" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="346.3" y1="72.5" x2="433.7" y2="72.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="433.7" y1="68" x2="433.7" y2="77" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="438.7" y="77" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.8%</text>
-<rect x="222" y="80" width="63.8" height="11" fill="#e8590c" fill-opacity="0.9" stroke="none"/>
-<line x1="285.8" y1="85.5" x2="354.3" y2="85.5" stroke="#e8590c" stroke-width="1.6"/>
-<line x1="354.3" y1="81" x2="354.3" y2="90" stroke="#e8590c" stroke-width="1.6"/>
-<text x="359.3" y="90" font-size="9.5" text-anchor="start" fill="#7d7d7d">5.5%</text>
+<rect x="222" y="67" width="126" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="348" y1="72.5" x2="443.1" y2="72.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="443.1" y1="68" x2="443.1" y2="77" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="448.1" y="77" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.9%</text>
+<rect x="222" y="80" width="69.4" height="11" fill="#e8590c" fill-opacity="0.9" stroke="none"/>
+<line x1="291.4" y1="85.5" x2="364.8" y2="85.5" stroke="#e8590c" stroke-width="1.6"/>
+<line x1="364.8" y1="81" x2="364.8" y2="90" stroke="#e8590c" stroke-width="1.6"/>
+<text x="369.8" y="90" font-size="9.5" text-anchor="start" fill="#7d7d7d">6%</text>
 <text x="212" y="121" font-size="11.5" text-anchor="end" fill="#7d7d7d">gemini-3.8-flash</text>
-<rect x="222" y="105" width="155.2" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="377.2" y1="110.5" x2="457.5" y2="110.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="457.5" y1="106" x2="457.5" y2="115" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="462.5" y="115" font-size="9.5" text-anchor="start" fill="#7d7d7d">13.5%</text>
-<rect x="222" y="118" width="58.7" height="11" fill="#d6336c" fill-opacity="0.9" stroke="none"/>
-<line x1="280.7" y1="123.5" x2="342.5" y2="123.5" stroke="#d6336c" stroke-width="1.6"/>
-<line x1="342.5" y1="119" x2="342.5" y2="128" stroke="#d6336c" stroke-width="1.6"/>
-<text x="347.5" y="128" font-size="9.5" text-anchor="start" fill="#7d7d7d">5.1%</text>
+<rect x="222" y="105" width="156.6" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="378.6" y1="110.5" x2="467.9" y2="110.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="467.9" y1="106" x2="467.9" y2="115" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="472.9" y="115" font-size="9.5" text-anchor="start" fill="#7d7d7d">13.6%</text>
+<rect x="222" y="118" width="65.3" height="11" fill="#d6336c" fill-opacity="0.9" stroke="none"/>
+<line x1="287.3" y1="123.5" x2="355.1" y2="123.5" stroke="#d6336c" stroke-width="1.6"/>
+<line x1="355.1" y1="119" x2="355.1" y2="128" stroke="#d6336c" stroke-width="1.6"/>
+<text x="360.1" y="128" font-size="9.5" text-anchor="start" fill="#7d7d7d">5.7%</text>
 <text x="212" y="159" font-size="11.5" text-anchor="end" fill="#7d7d7d">gemini-3.5-flash-lite</text>
-<rect x="222" y="143" width="179.7" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="401.7" y1="148.5" x2="496" y2="148.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="496" y1="144" x2="496" y2="153" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="501" y="153" font-size="9.5" text-anchor="start" fill="#7d7d7d">15.6%</text>
-<rect x="222" y="156" width="71.5" height="11" fill="#9b59b6" fill-opacity="0.9" stroke="none"/>
-<line x1="293.5" y1="161.5" x2="370.5" y2="161.5" stroke="#9b59b6" stroke-width="1.6"/>
-<line x1="370.5" y1="157" x2="370.5" y2="166" stroke="#9b59b6" stroke-width="1.6"/>
-<text x="375.5" y="166" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.2%</text>
+<rect x="222" y="143" width="181.3" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="403.3" y1="148.5" x2="510.7" y2="148.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="510.7" y1="144" x2="510.7" y2="153" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="515.7" y="153" font-size="9.5" text-anchor="start" fill="#7d7d7d">15.8%</text>
+<rect x="222" y="156" width="78.9" height="11" fill="#9b59b6" fill-opacity="0.9" stroke="none"/>
+<line x1="300.9" y1="161.5" x2="382.7" y2="161.5" stroke="#9b59b6" stroke-width="1.6"/>
+<line x1="382.7" y1="157" x2="382.7" y2="166" stroke="#9b59b6" stroke-width="1.6"/>
+<text x="387.7" y="166" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.9%</text>
 <text x="212" y="197" font-size="11.5" text-anchor="end" fill="#7d7d7d">gpt-6-luna</text>
-<rect x="222" y="181" width="81.5" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="303.5" y1="186.5" x2="391.4" y2="186.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="391.4" y1="182" x2="391.4" y2="191" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="396.4" y="191" font-size="9.5" text-anchor="start" fill="#7d7d7d">7.1%</text>
-<rect x="222" y="194" width="75.6" height="11" fill="#b8860b" fill-opacity="0.9" stroke="none"/>
-<line x1="297.6" y1="199.5" x2="377.3" y2="199.5" stroke="#b8860b" stroke-width="1.6"/>
-<line x1="377.3" y1="195" x2="377.3" y2="204" stroke="#b8860b" stroke-width="1.6"/>
-<text x="382.3" y="204" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.6%</text>
+<rect x="222" y="181" width="89.5" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="311.5" y1="186.5" x2="404.6" y2="186.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="404.6" y1="182" x2="404.6" y2="191" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="409.6" y="191" font-size="9.5" text-anchor="start" fill="#7d7d7d">7.8%</text>
+<rect x="222" y="194" width="82.9" height="11" fill="#b8860b" fill-opacity="0.9" stroke="none"/>
+<line x1="304.9" y1="199.5" x2="391.7" y2="199.5" stroke="#b8860b" stroke-width="1.6"/>
+<line x1="391.7" y1="195" x2="391.7" y2="204" stroke="#b8860b" stroke-width="1.6"/>
+<text x="396.7" y="204" font-size="9.5" text-anchor="start" fill="#7d7d7d">7.2%</text>
 <text x="212" y="235" font-size="11.5" text-anchor="end" fill="#7d7d7d">gpt-6.1-terra</text>
-<rect x="222" y="219" width="122.8" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="344.8" y1="224.5" x2="444.8" y2="224.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="444.8" y1="220" x2="444.8" y2="229" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="449.8" y="229" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.7%</text>
-<rect x="222" y="232" width="57.8" height="11" fill="#5f8a8b" fill-opacity="0.9" stroke="none"/>
-<line x1="279.8" y1="237.5" x2="341" y2="237.5" stroke="#5f8a8b" stroke-width="1.6"/>
-<line x1="341" y1="233" x2="341" y2="242" stroke="#5f8a8b" stroke-width="1.6"/>
-<text x="346" y="242" font-size="9.5" text-anchor="start" fill="#7d7d7d">5%</text>
+<rect x="222" y="219" width="125.9" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="347.9" y1="224.5" x2="450.8" y2="224.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="450.8" y1="220" x2="450.8" y2="229" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="455.8" y="229" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.9%</text>
+<rect x="222" y="232" width="62.7" height="11" fill="#5f8a8b" fill-opacity="0.9" stroke="none"/>
+<line x1="284.7" y1="237.5" x2="351.3" y2="237.5" stroke="#5f8a8b" stroke-width="1.6"/>
+<line x1="351.3" y1="233" x2="351.3" y2="242" stroke="#5f8a8b" stroke-width="1.6"/>
+<text x="356.3" y="242" font-size="9.5" text-anchor="start" fill="#7d7d7d">5.4%</text>
 <text x="212" y="273" font-size="11.5" text-anchor="end" fill="#7d7d7d">gemma-4-26b-a4b-it</text>
-<rect x="222" y="257" width="117" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="339" y1="262.5" x2="437.2" y2="262.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="437.2" y1="258" x2="437.2" y2="267" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="442.2" y="267" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.2%</text>
-<rect x="222" y="270" width="75.6" height="11" fill="#0f9fb4" fill-opacity="0.9" stroke="none"/>
-<line x1="297.6" y1="275.5" x2="377.1" y2="275.5" stroke="#0f9fb4" stroke-width="1.6"/>
-<line x1="377.1" y1="271" x2="377.1" y2="280" stroke="#0f9fb4" stroke-width="1.6"/>
-<text x="382.1" y="280" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.6%</text>
+<rect x="222" y="257" width="120.5" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="342.5" y1="262.5" x2="451.6" y2="262.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="451.6" y1="258" x2="451.6" y2="267" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="456.6" y="267" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.5%</text>
+<rect x="222" y="270" width="85.4" height="11" fill="#0f9fb4" fill-opacity="0.9" stroke="none"/>
+<line x1="307.4" y1="275.5" x2="396" y2="275.5" stroke="#0f9fb4" stroke-width="1.6"/>
+<line x1="396" y1="271" x2="396" y2="280" stroke="#0f9fb4" stroke-width="1.6"/>
+<text x="401" y="280" font-size="9.5" text-anchor="start" fill="#7d7d7d">7.4%</text>
 <text x="212" y="311" font-size="11.5" text-anchor="end" fill="#7d7d7d">qwen3.8-flash</text>
-<rect x="222" y="295" width="114.9" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="336.9" y1="300.5" x2="455" y2="300.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="455" y1="296" x2="455" y2="305" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="460" y="305" font-size="9.5" text-anchor="start" fill="#7d7d7d">10%</text>
-<rect x="222" y="308" width="74.4" height="11" fill="#e0646a" fill-opacity="0.9" stroke="none"/>
-<line x1="296.4" y1="313.5" x2="376" y2="313.5" stroke="#e0646a" stroke-width="1.6"/>
-<line x1="376" y1="309" x2="376" y2="318" stroke="#e0646a" stroke-width="1.6"/>
-<text x="381" y="318" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.5%</text>
+<rect x="222" y="295" width="120.3" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="342.3" y1="300.5" x2="463.8" y2="300.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="463.8" y1="296" x2="463.8" y2="305" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="468.8" y="305" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.5%</text>
+<rect x="222" y="308" width="79.2" height="11" fill="#e0646a" fill-opacity="0.9" stroke="none"/>
+<line x1="301.2" y1="313.5" x2="385.8" y2="313.5" stroke="#e0646a" stroke-width="1.6"/>
+<line x1="385.8" y1="309" x2="385.8" y2="318" stroke="#e0646a" stroke-width="1.6"/>
+<text x="390.8" y="318" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.9%</text>
 <text x="212" y="349" font-size="11.5" text-anchor="end" fill="#7d7d7d">glm-5.3-flash</text>
-<rect x="222" y="333" width="116.7" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="338.7" y1="338.5" x2="442.7" y2="338.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="442.7" y1="334" x2="442.7" y2="343" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="447.7" y="343" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.1%</text>
-<rect x="222" y="346" width="61.1" height="11" fill="#6a9f2b" fill-opacity="0.9" stroke="none"/>
-<line x1="283.1" y1="351.5" x2="349" y2="351.5" stroke="#6a9f2b" stroke-width="1.6"/>
-<line x1="349" y1="347" x2="349" y2="356" stroke="#6a9f2b" stroke-width="1.6"/>
-<text x="354" y="356" font-size="9.5" text-anchor="start" fill="#7d7d7d">5.3%</text>
+<rect x="222" y="333" width="120" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="342" y1="338.5" x2="455.5" y2="338.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="455.5" y1="334" x2="455.5" y2="343" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="460.5" y="343" font-size="9.5" text-anchor="start" fill="#7d7d7d">10.4%</text>
+<rect x="222" y="346" width="66.6" height="11" fill="#6a9f2b" fill-opacity="0.9" stroke="none"/>
+<line x1="288.6" y1="351.5" x2="359.6" y2="351.5" stroke="#6a9f2b" stroke-width="1.6"/>
+<line x1="359.6" y1="347" x2="359.6" y2="356" stroke="#6a9f2b" stroke-width="1.6"/>
+<text x="364.6" y="356" font-size="9.5" text-anchor="start" fill="#7d7d7d">5.8%</text>
 <text x="212" y="387" font-size="11.5" text-anchor="end" fill="#7d7d7d">claude-sonnet-5.5</text>
-<rect x="222" y="371" width="77.9" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="299.9" y1="376.5" x2="384.7" y2="376.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="384.7" y1="372" x2="384.7" y2="381" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="389.7" y="381" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.8%</text>
-<rect x="222" y="384" width="75.9" height="11" fill="#1a9e6b" fill-opacity="0.9" stroke="none"/>
-<line x1="297.9" y1="389.5" x2="377.3" y2="389.5" stroke="#1a9e6b" stroke-width="1.6"/>
-<line x1="377.3" y1="385" x2="377.3" y2="394" stroke="#1a9e6b" stroke-width="1.6"/>
-<text x="382.3" y="394" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.6%</text>
+<rect x="222" y="371" width="83.5" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="305.5" y1="376.5" x2="396.4" y2="376.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="396.4" y1="372" x2="396.4" y2="381" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="401.4" y="381" font-size="9.5" text-anchor="start" fill="#7d7d7d">7.3%</text>
+<rect x="222" y="384" width="81.2" height="11" fill="#1a9e6b" fill-opacity="0.9" stroke="none"/>
+<line x1="303.2" y1="389.5" x2="389.8" y2="389.5" stroke="#1a9e6b" stroke-width="1.6"/>
+<line x1="389.8" y1="385" x2="389.8" y2="394" stroke="#1a9e6b" stroke-width="1.6"/>
+<text x="394.8" y="394" font-size="9.5" text-anchor="start" fill="#7d7d7d">7.1%</text>
 <text x="212" y="425" font-size="11.5" text-anchor="end" fill="#7d7d7d">muse-ember</text>
-<rect x="222" y="409" width="255.5" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="477.5" y1="414.5" x2="608" y2="414.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="608" y1="410" x2="608" y2="419" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="613" y="419" font-size="9.5" text-anchor="start" fill="#7d7d7d">22.2%</text>
-<rect x="222" y="422" width="66.5" height="11" fill="#a0743a" fill-opacity="0.9" stroke="none"/>
-<line x1="288.5" y1="427.5" x2="358.2" y2="427.5" stroke="#a0743a" stroke-width="1.6"/>
-<line x1="358.2" y1="423" x2="358.2" y2="432" stroke="#a0743a" stroke-width="1.6"/>
-<text x="363.2" y="432" font-size="9.5" text-anchor="start" fill="#7d7d7d">5.8%</text>
+<rect x="222" y="409" width="258" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="480" y1="414.5" x2="625" y2="414.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="625" y1="410" x2="625" y2="419" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="630" y="419" font-size="9.5" text-anchor="start" fill="#7d7d7d">22.4%</text>
+<rect x="222" y="422" width="74" height="11" fill="#a0743a" fill-opacity="0.9" stroke="none"/>
+<line x1="296" y1="427.5" x2="373.4" y2="427.5" stroke="#a0743a" stroke-width="1.6"/>
+<line x1="373.4" y1="423" x2="373.4" y2="432" stroke="#a0743a" stroke-width="1.6"/>
+<text x="378.4" y="432" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.4%</text>
 <text x="212" y="463" font-size="11.5" text-anchor="end" fill="#7d7d7d">claude-haiku-5.5</text>
-<rect x="222" y="447" width="340.2" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="562.2" y1="452.5" x2="721.2" y2="452.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="721.2" y1="448" x2="721.2" y2="457" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="726.2" y="457" font-size="9.5" text-anchor="start" fill="#7d7d7d">29.6%</text>
-<rect x="222" y="460" width="75" height="11" fill="#2f80ed" fill-opacity="0.9" stroke="none"/>
-<line x1="297" y1="465.5" x2="375.4" y2="465.5" stroke="#2f80ed" stroke-width="1.6"/>
-<line x1="375.4" y1="461" x2="375.4" y2="470" stroke="#2f80ed" stroke-width="1.6"/>
-<text x="380.4" y="470" font-size="9.5" text-anchor="start" fill="#7d7d7d">6.5%</text>
+<rect x="222" y="447" width="343.5" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="565.5" y1="452.5" x2="739.5" y2="452.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="739.5" y1="448" x2="739.5" y2="457" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="744.5" y="457" font-size="9.5" text-anchor="start" fill="#7d7d7d">29.8%</text>
+<rect x="222" y="460" width="82" height="11" fill="#2f80ed" fill-opacity="0.9" stroke="none"/>
+<line x1="304" y1="465.5" x2="391.5" y2="465.5" stroke="#2f80ed" stroke-width="1.6"/>
+<line x1="391.5" y1="461" x2="391.5" y2="470" stroke="#2f80ed" stroke-width="1.6"/>
+<text x="396.5" y="470" font-size="9.5" text-anchor="start" fill="#7d7d7d">7.1%</text>
 <text x="212" y="501" font-size="11.5" text-anchor="end" fill="#7d7d7d">mistral-small-2603</text>
-<rect x="222" y="485" width="175.4" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
-<line x1="397.4" y1="490.5" x2="591.2" y2="490.5" stroke="#7d7d7d" stroke-width="1.6"/>
-<line x1="591.2" y1="486" x2="591.2" y2="495" stroke="#7d7d7d" stroke-width="1.6"/>
-<text x="596.2" y="495" font-size="9.5" text-anchor="start" fill="#7d7d7d">15.2%</text>
-<rect x="222" y="498" width="129.1" height="11" fill="#6c7ae0" fill-opacity="0.9" stroke="none"/>
-<line x1="351.1" y1="503.5" x2="483.2" y2="503.5" stroke="#6c7ae0" stroke-width="1.6"/>
-<line x1="483.2" y1="499" x2="483.2" y2="508" stroke="#6c7ae0" stroke-width="1.6"/>
-<text x="488.2" y="508" font-size="9.5" text-anchor="start" fill="#7d7d7d">11.2%</text>
+<rect x="222" y="485" width="186.1" height="11" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
+<line x1="408.1" y1="490.5" x2="619.9" y2="490.5" stroke="#7d7d7d" stroke-width="1.6"/>
+<line x1="619.9" y1="486" x2="619.9" y2="495" stroke="#7d7d7d" stroke-width="1.6"/>
+<text x="624.9" y="495" font-size="9.5" text-anchor="start" fill="#7d7d7d">16.2%</text>
+<rect x="222" y="498" width="143.6" height="11" fill="#6c7ae0" fill-opacity="0.9" stroke="none"/>
+<line x1="365.6" y1="503.5" x2="512.9" y2="503.5" stroke="#6c7ae0" stroke-width="1.6"/>
+<line x1="512.9" y1="499" x2="512.9" y2="508" stroke="#6c7ae0" stroke-width="1.6"/>
+<text x="517.9" y="508" font-size="9.5" text-anchor="start" fill="#7d7d7d">12.5%</text>
 <rect x="222" y="561" width="14" height="9" fill="#8f8f8f" fill-opacity="0.5" stroke="none"/>
 <text x="242" y="570" font-size="10.5" text-anchor="start" fill="#7d7d7d">raw (factor 1)</text>
 <rect x="352" y="561" width="14" height="9" fill="#7d7d7d" fill-opacity="0.9" stroke="none"/>
-<text x="372" y="570" font-size="10.5" text-anchor="start" fill="#7d7d7d">corrected (in-sample)</text>
+<text x="372" y="570" font-size="10.5" text-anchor="start" fill="#7d7d7d">gram factor applied</text>
 <text x="522" y="570" font-size="10.5" text-anchor="start" fill="#7d7d7d">bar and label: mean | whisker: 90th percentile</text>
 </svg>

@@ -123,7 +123,7 @@ const dataReadme = (): string =>
     '',
     'Dataset: Nutrition5k (Google Research), CC BY 4.0; the truth columns are derived from it. Predicted kcal is not asked of the models: each predicted item is priced at the kcal/g of its fuzzy-matched Nutrition5k ingredient (see `src/match.ts`), with the median kcal/g for unmatched items.',
     '',
-    termsSection('## Terms', ['kcal', 'nutrition5k', 'error', 'signed', 'mape', 'mae', 'corrected', 'factor', 'halfsample', 'weekly', 'percentile', 'insample', 'cv', 'matching', 'precision', 'failed', 'latency']),
+    termsSection('## Terms', ['kcal', 'nutrition5k', 'error', 'signed', 'mape', 'mae', 'corrected', 'factor', 'factorrange', 'weekly', 'percentile', 'bootstrap', 'nested', 'longrun', 'cv', 'matching', 'precision', 'failed', 'latency']),
     '## per-call.csv',
     '',
     'One row per call (model, dish, view), including failed and empty calls.',

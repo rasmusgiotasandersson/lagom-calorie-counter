@@ -12,7 +12,7 @@ import { CONSISTENCY_TOP, KCAL_ERR_DOMAIN, MASS_ERR_DOMAIN } from './charts/inde
 import { paretoFront } from './analysis/dataset';
 import { PAPER } from './report';
 import { MIN_MASS_G } from './sample';
-import { mean, median, quantile, weeklyError } from './metrics';
+import { mean, median, PERIODS, quantile } from './metrics';
 
 export interface ConsistencyExample {
   readonly kind: 'steadiest' | 'least steady';
@@ -73,7 +73,7 @@ interface Facts {
   readonly n: number;
   readonly kcal: ReadonlyMap<string, ErrorSummary>;
   readonly mass: ReadonlyMap<string, ErrorSummary>;
-  /** Weekly kcal error with the gram factor applied (what the app does), in-sample: fraction mean and p90. */
+  /** Weekly kcal error with the gram factor applied (what the app does), by nested bootstrap: fraction mean and p90. */
   readonly weeklyGram: ReadonlyMap<string, { mean: number; p90: number }>;
   readonly front: readonly string[];
   readonly total: { calls: number; costUsd: number };
@@ -85,13 +85,7 @@ function computeFacts(inp: ReportInput): Facts {
   if (!chosen) throw new Error(`Chosen model ${inp.chosenId} has no results`);
   const kcal = new Map(ms.map((m) => [m.modelId, kcalSummary(m)]));
   const mass = new Map(ms.map((m) => [m.modelId, massSummary(m)]));
-  const weeklyGram = new Map(
-    ms.map((m) => {
-      const pairs = m.dishes.filter((d) => d.usable).map((d) => ({ pred: d.predKcal, truth: d.truthKcal }));
-      const w = weeklyError(pairs, m.score.mass.sumRatio, 21, 4000, 1);
-      return [m.modelId, w] as const;
-    }),
-  );
+  const weeklyGram = new Map(ms.map((m) => [m.modelId, m.score.kcal.app.weekly] as const));
   const front = paretoFront(ms.map((m) => ({ id: m.modelId, x: m.score.reliability.costPer1000Usd, y: m.score.kcal.mape }))).map((p) => p.id);
   const total = {
     calls: ms.reduce((a, m) => a + m.calls.length, 0),
@@ -123,7 +117,7 @@ function summary(inp: ReportInput, F: Facts): string {
     vsSecond = ` Against ${code(second.modelId)} (${pct(second.score.kcal.mape)}) the paired bootstrap difference in MAPE is ${f1(diff.lo)} to ${f1(diff.hi)} percentage points (95% interval, negative favours the chosen model), and the chosen model is better in ${share(diff.shareALower, 0)} of resamples.`;
   }
   out.push(
-    `**Chosen model: ${code(c.modelId)}, with gram estimates multiplied by ${f2(inp.chosenFactor)}.** In this data it has ${rankText} (MAPE ${pct(c.score.kcal.mape)}, 95% bootstrap interval ${pct(ck.mapeLo)} to ${pct(ck.mapeHi)}, median absolute error ${pct(ck.medianAbs)}).${vsSecond} It costs ${usd(c.score.reliability.costPer1000Usd)} per 1,000 photos${F.front.includes(c.modelId) ? ' and sits on the cost/accuracy Pareto front' : ''}; ${plural(cheaperAndWorse.length, 'other model')} ${cheaperAndWorse.length === 1 ? 'is' : 'are'} both costlier and less accurate per meal. It had ${plural(c.score.reliability.failures, 'failed call')} and ${plural(c.score.reliability.emptyResults, 'empty result')} out of ${c.score.reliability.calls}, against ${plural(n - 1 - cleaner, 'other model')} with at least one failure or empty result, and answered in ${secs(c.score.reliability.meanLatencyMs)} on average. Its measured gram correction factor is ${f2(c.score.mass.correctionFactor)} (half-sample range ${f2(c.score.mass.factorRange.lo)} to ${f2(c.score.mass.factorRange.hi)}), against ${f2(inp.chosenFactor)} in the app profile, and it reduces the error of a week's calorie total from ${pct(c.score.kcal.weekly.raw.mean * 100)} to ${pct(F.weeklyGram.get(c.modelId)!.mean * 100)} (mean of the 21-meal bootstrap, in-sample).`,
+    `**Chosen model: ${code(c.modelId)}, with gram estimates multiplied by ${f2(inp.chosenFactor)}.** In this data it has ${rankText} (MAPE ${pct(c.score.kcal.mape)}, 95% bootstrap interval ${pct(ck.mapeLo)} to ${pct(ck.mapeHi)}, median absolute error ${pct(ck.medianAbs)}).${vsSecond} It costs ${usd(c.score.reliability.costPer1000Usd)} per 1,000 photos${F.front.includes(c.modelId) ? ' and sits on the cost/accuracy Pareto front' : ''}; ${plural(cheaperAndWorse.length, 'other model')} ${cheaperAndWorse.length === 1 ? 'is' : 'are'} both costlier and less accurate per meal. It had ${plural(c.score.reliability.failures, 'failed call')} and ${plural(c.score.reliability.emptyResults, 'empty result')} out of ${c.score.reliability.calls}, against ${plural(n - 1 - cleaner, 'other model')} with at least one failure or empty result, and answered in ${secs(c.score.reliability.meanLatencyMs)} on average. Its measured gram correction factor is ${f2(c.score.mass.correctionFactor)} (factor range ${f2(c.score.mass.factorRange.lo)} to ${f2(c.score.mass.factorRange.hi)}), against ${f2(inp.chosenFactor)} in the app profile, and it reduces the error of a week's calorie total from ${pct(c.score.kcal.weekly.raw.mean * 100)} to ${pct(F.weeklyGram.get(c.modelId)!.mean * 100)} (mean, 21-meal nested bootstrap).`,
     '',
   );
 
@@ -230,11 +224,11 @@ function method(inp: ReportInput, F: Facts): string {
     '',
     '**Ranking.** By raw per-dish kcal MAPE, because that is what a user sees on each meal and a bias correction barely changes per-meal scatter.',
     '',
-    '**Correction factor.** k = sum(true) / sum(predicted) over the overhead photos, the multiplier applied to predicted grams (below 1: the model over-estimates). It is a ratio of sums rather than the mean or median of per-dish ratios because calibration and the calorie target act on totals over many meals; dividing predictions by their sum ratio makes the totals agree exactly, whereas a per-dish median ratio leaves a residual on the total when errors are skewed. Its stability is the 5th to 95th percentile of k over 2,000 seeded random half-samples of the dishes (half-samples are noisier than the full sample, so the range is conservative).',
+    '**Correction factor.** k = sum(true) / sum(predicted) over the overhead photos, the multiplier applied to predicted grams (below 1: the model over-estimates). It is a ratio of sums rather than the mean or median of per-dish ratios because calibration and the calorie target act on totals over many meals; dividing predictions by their sum ratio makes the totals agree exactly, whereas a per-dish median ratio leaves a residual on the total when errors are skewed. Its range is the 5th to 95th percentile of k over 4,000 seeded bootstrap resamples of the dishes.',
     '',
     '**Size slope.** Least-squares slope of log(predicted) on log(true). A slope of 1 means the relative bias is the same at every portion size, so one factor fits; below 1, small portions are over-estimated relative to large ones (and large ones under-estimated).',
     '',
-    '**Weekly error.** A seeded bootstrap (4,000 draws) of 21 meals drawn with replacement from the sampled dishes: |sum(predicted / k) / sum(true) - 1|, mean and 90th percentile. "Raw" uses k = 1. "Corrected" divides by the sum ratio fitted on the same dishes, so it is in-sample and optimistic. In section 1 and 6 the energy figure applies the model\'s gram factor to predicted kcal, which is what the app does (it corrects grams, and energy follows linearly).',
+    '**Weekly error and error over time.** A seeded nested bootstrap (4,000 draws): each draw resamples the dishes with replacement, then draws N meals with replacement from that resample (21 for a week, at three a day), and takes |sum(predicted x k) / sum(true) - 1|; mean and 90th percentile are reported. k stays as fitted on the original dishes, so the outer resampling carries the uncertainty of k. "Raw" uses k = 1. The energy figures apply the model\'s gram factor to predicted kcal, which is what the app does (it corrects grams, and energy follows linearly). **Long-run bias** is sum(predicted x k) / sum(true) - 1 over all dishes, with the 5th to 95th percentile over the same resamples.',
     '',
     `**Consistency.** On the ${viewDishes.length}-dish subset, the coefficient of variation (population standard deviation over mean) of the predicted total over the five photos of a dish, averaged over dishes with all five answered.`,
     '',
@@ -251,7 +245,7 @@ function method(inp: ReportInput, F: Facts): string {
     `- **Sample size.** ${m.dishCount} dishes, ${viewDishes.length} for consistency. The chosen model's MAPE interval is ${pct(ck.mapeLo)} to ${pct(ck.mapeHi)}, so differences of a few points between neighbours are within noise. Each model was run once at temperature ${inp.prompts.temperature}; run-to-run variance was not measured.`,
     '- **US cafeteria food.** Nutrition5k is American cafeteria plates photographed from above in one setting. It says little about Nordic home cooking, composite dishes, or phone photos taken at an angle in arbitrary light.',
     '- **Derived truth.** Ground-truth energy is computed by Nutrition5k from weighed ingredients and its ingredient database, not measured, and the same database family prices the predictions, which can favour models that name ingredients as that database does.',
-    '- **In-sample correction.** The correction factor and the corrected weekly errors are fitted and evaluated on the same dishes; the half-sample range shows how precisely they are pinned, but an out-of-sample check needs more dishes.',
+    '- **One set of dishes.** The correction factor is fitted on the same dishes that the errors are resampled from. The nested bootstrap adds the uncertainty this causes, but it can only imitate more dishes like these: how the factor holds on other food, other kitchens and phone photos is not measured, and meals are drawn independently although people eat the same foods repeatedly.',
     '- **Matcher effects.** Fuzzy name matching drives both the energy error and the ingredient scores. Composite names ("pasta salad") often fail to match single ingredients, so ingredient precision and recall are relative indicators, not absolute accuracy.',
     '- **One prompt, no hints.** All models got the same prompt, without the context hints the app can add; a prompt tuned per model could change the ranking.',
     `- **Provider routing.** The result files record the model id the provider reported; ${diffModels.length ? `it differed from the requested id for ${wordList(diffModels.map(sn))}` : 'it matched the requested id for every call'}. Prices and model availability are those of the run date.`,
@@ -334,6 +328,8 @@ function predVsTrue(inp: ReportInput, F: Facts): string {
   return out.join('\n');
 }
 
+const signedPct = (x: number): string => (x > 0 ? '+' : '') + pct(x * 100);
+
 function correction(inp: ReportInput, F: Facts): string {
   const { ms, chosen: c } = F;
   const delta = (m: ModelData) => (m.score.kcal.weekly.raw.mean - F.weeklyGram.get(m.modelId)!.mean) * 100;
@@ -346,7 +342,7 @@ function correction(inp: ReportInput, F: Facts): string {
   const out: string[] = ['## 6. Correction', ''];
   out.push(img('Weekly energy error raw and corrected per model with 90th percentile whiskers', 'weekly-error-kcal'), '');
   out.push(
-    `The calorie target is set from intake totals over weeks, so the error that matters is the error of a total, not of a meal. The chart bootstraps one week of 21 meals from the sampled dishes and shows the mean and 90th percentile of the weekly energy error, uncorrected (factor 1) and corrected. Corrected here applies the model's gram factor to predicted kcal; it is fitted on the same dishes and therefore somewhat optimistic. For the chosen model the mean falls from ${pct(c.score.kcal.weekly.raw.mean * 100)} to ${pct(F.weeklyGram.get(c.modelId)!.mean * 100)} and the 90th percentile from ${pct(c.score.kcal.weekly.raw.p90 * 100)} to ${pct(F.weeklyGram.get(c.modelId)!.p90 * 100)}. The lowest corrected weekly error is ${code(best.modelId)} at ${pct(F.weeklyGram.get(best.modelId)!.mean * 100)}. Applying the gram factor lowers the weekly kcal error by at least one percentage point for ${improved.length ? wordList(improved.map(sn)) : 'no model'}, changes it by less than a point for ${flat.length ? wordList(flat.map(sn)) : 'no model'}, and raises it by at least a point for ${worse.length ? wordList(worse.map(sn)) : 'no model'}. A gram factor cannot fix a calorie bias that comes from food identification or from the matcher rather than from weight: where a model's kcal factor differs from its gram factor (compare the two correction factors in section 5), correcting grams alone leaves that gap, and for the models in the last group it moves the total the wrong way. The chosen model's two factors are ${f2(c.score.mass.correctionFactor)} and ${f2(c.score.kcal.correctionFactor)}, so for it the gram factor does the work of both.`,
+    `The calorie target is set from intake totals over weeks, so the error that matters is the error of a total, not of a meal. The chart draws weeks of 21 meals by nested bootstrap and shows the mean and 90th percentile of the weekly energy error, uncorrected (factor 1) and corrected. Corrected here applies the model's gram factor to predicted kcal, as the app does, and the resampling includes the uncertainty of that factor. For the chosen model the mean falls from ${pct(c.score.kcal.weekly.raw.mean * 100)} to ${pct(F.weeklyGram.get(c.modelId)!.mean * 100)} and the 90th percentile from ${pct(c.score.kcal.weekly.raw.p90 * 100)} to ${pct(F.weeklyGram.get(c.modelId)!.p90 * 100)}. The lowest corrected weekly error is ${code(best.modelId)} at ${pct(F.weeklyGram.get(best.modelId)!.mean * 100)}. Applying the gram factor lowers the weekly kcal error by at least one percentage point for ${improved.length ? wordList(improved.map(sn)) : 'no model'}, changes it by less than a point for ${flat.length ? wordList(flat.map(sn)) : 'no model'}, and raises it by at least a point for ${worse.length ? wordList(worse.map(sn)) : 'no model'}. A gram factor cannot fix a calorie bias that comes from food identification or from the matcher rather than from weight: where a model's kcal factor differs from its gram factor (compare the two correction factors in section 5), correcting grams alone leaves that gap, and for the models in the last group it moves the total the wrong way. The chosen model's two factors are ${f2(c.score.mass.correctionFactor)} and ${f2(c.score.kcal.correctionFactor)}, so for it the gram factor does the work of both.`,
     '',
     table(
       ['Model', 'Weekly kcal raw (mean / p90)', 'Weekly kcal, gram factor applied (mean / p90)', 'Weekly kcal, kcal factor fitted (mean / p90)', 'Weekly mass raw (mean / p90)', 'Weekly mass corrected (mean / p90)'],
@@ -366,9 +362,34 @@ function correction(inp: ReportInput, F: Facts): string {
     '',
     img('Weekly mass error raw and corrected per model', 'weekly-error-mass'),
     '',
-    img('Gram correction factor per model with its half-sample range', 'correction-factor'),
+    img('Gram correction factor per model with its range', 'correction-factor'),
     '',
-    `The correction factor is the multiplier on predicted grams. The bar is the 5th to 95th percentile of the factor over random half-samples of the dishes, so it shows how far a factor fitted on 40 dishes would move. The chosen model's factor is ${f2(c.score.mass.correctionFactor)} with a range of ${f2(c.score.mass.factorRange.lo)} to ${f2(c.score.mass.factorRange.hi)}; the widest range is ${code(widest.modelId)} at ${f2(widest.score.mass.factorRange.lo)} to ${f2(widest.score.mass.factorRange.hi)}. Fitted on all ${c.dishes.filter((d) => d.usable).length} dishes the uncertainty is smaller than the half-sample bar by roughly a factor of the square root of two, but it is not zero: the factor should be re-derived when more data exists, which is why the app logs both the raw estimate and the corrected value.`,
+    `The correction factor is the multiplier on predicted grams. The bar is the 5th to 95th percentile of the factor over bootstrap resamples of the dishes, so it shows how far the factor could move with another set of dishes. The chosen model's factor is ${f2(c.score.mass.correctionFactor)} with a range of ${f2(c.score.mass.factorRange.lo)} to ${f2(c.score.mass.factorRange.hi)}; the widest range is ${code(widest.modelId)} at ${f2(widest.score.mass.factorRange.lo)} to ${f2(widest.score.mass.factorRange.hi)}. The factor should be re-derived when more data exists, which is why the app logs both the raw estimate and the corrected value.`,
+    '',
+  );
+  const yr = c.score.kcal.app.overTime.at(-1)!;
+  const lr = c.score.kcal.app.longRun;
+  out.push(
+    '### Error over time',
+    '',
+    img('Mean error of the running energy total of the chosen model against the length of the period, raw and with the gram factor', 'error-over-time'),
+    '',
+    `Random errors cancel as meals add up; a systematic bias does not. For the chosen model the raw error of the total settles at ${pct(yr.raw.mean * 100)} after a year, and with the gram factor at ${pct(yr.app.mean * 100)}. What remains is mostly the uncertainty of the factor, measured on ${c.dishes.filter((d) => d.usable).length} dishes: the long-run bias is estimated at ${signedPct(lr.estimate)}, with a 90% range of ${signedPct(lr.lo)} to ${signedPct(lr.hi)}. On a single meal the factor does not help (${pct(c.score.kcal.app.overTime[0]!.raw.mean * 100)} raw, ${pct(c.score.kcal.app.overTime[0]!.app.mean * 100)} corrected), because it also enlarges the over-estimates. Three meals a day are assumed, one dish each.`,
+    '',
+    table(
+      ['Period', 'Raw (mean / p90)', 'Gram factor applied (mean / p90)'],
+      c.score.kcal.app.overTime.map((x) => [x.label, `${pct(x.raw.mean * 100)} / ${pct(x.raw.p90 * 100)}`, `${pct(x.app.mean * 100)} / ${pct(x.app.p90 * 100)}`]),
+    ),
+    '',
+    'All models, mean error with the gram factor applied:',
+    '',
+    table(
+      ['Model', ...PERIODS.map((x) => x.label), 'Long-run bias (90% range)'],
+      ms.map((m) => {
+        const a = m.score.kcal.app;
+        return [sn(m), ...a.overTime.map((x) => pct(x.app.mean * 100)), `${signedPct(a.longRun.estimate)} (${signedPct(a.longRun.lo)} to ${signedPct(a.longRun.hi)})`];
+      }),
+    ),
     '',
   );
   return out.join('\n');
@@ -626,7 +647,7 @@ export function renderFullReport(inp: ReportInput): string {
     '',
     termsSection('## Terms used in this report', [
       'overall', 'kcal', 'nutrition5k', 'paper', 'error', 'signed', 'mape', 'mae', 'median', 'points', 'bootstrap', 'ci', 'paired', 'percentile',
-      'factor', 'halfsample', 'weekly', 'insample', 'slope', 'cv', 'pareto', 'spearman', 'matching', 'jaccard', 'precision',
+      'factor', 'factorrange', 'weekly', 'nested', 'longrun', 'slope', 'cv', 'pareto', 'spearman', 'matching', 'jaccard', 'precision',
       'failed', 'latency', 'seeded', 'stratified', 'temperature',
     ]),
     summary(inp, F),

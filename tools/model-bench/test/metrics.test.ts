@@ -5,7 +5,8 @@ import {
   cv,
   errorStats,
   estimateKcal,
-  factorStability,
+  factorInterval,
+  longRunBias,
   median,
   medianRatio,
   mulberry32,
@@ -14,7 +15,7 @@ import {
   sizeSlope,
   sumRatio,
   totalGrams,
-  weeklyError,
+  periodError,
 } from '../src/metrics';
 import type { TruthDish } from '../src/csv';
 
@@ -116,32 +117,47 @@ describe('metrics', () => {
 
   const noisyPairs = [90, 110, 150, 60, 210, 330, 95, 120].map((p, i) => ({ pred: p, truth: [100, 100, 140, 80, 200, 300, 100, 100][i]! }));
 
-  it('weeklyError is zero for proportional predictions after correction, positive raw', () => {
+  it('periodError is zero for proportional predictions after correction, positive raw', () => {
     const pairs = [100, 200, 350, 500].map((truth) => ({ pred: truth * 1.25, truth }));
-    const fixed = weeklyError(pairs, sumRatio(pairs));
+    const fixed = periodError(pairs, sumRatio(pairs), 21);
     expect(fixed.mean).toBeCloseTo(0, 9);
     expect(fixed.p90).toBeCloseTo(0, 9);
-    expect(weeklyError(pairs, 1).mean).toBeCloseTo(0.25, 9);
+    expect(periodError(pairs, 1, 21).mean).toBeCloseTo(0.25, 9);
   });
 
-  it('weeklyError is deterministic per seed and differs across seeds', () => {
+  it('periodError is deterministic per seed and differs across seeds', () => {
     const f = sumRatio(noisyPairs);
-    const a = weeklyError(noisyPairs, f, 21, 500, 3);
-    expect(weeklyError(noisyPairs, f, 21, 500, 3)).toEqual(a);
-    expect(weeklyError(noisyPairs, f, 21, 500, 4).mean).not.toBe(a.mean);
+    const a = periodError(noisyPairs, f, 21, 500, 3);
+    expect(periodError(noisyPairs, f, 21, 500, 3)).toEqual(a);
+    expect(periodError(noisyPairs, f, 21, 500, 4).mean).not.toBe(a.mean);
     expect(a.p90).toBeGreaterThanOrEqual(a.mean * 0.5);
-    expect(weeklyError([], 1).mean).toBeNaN();
+    expect(periodError([], 1, 21).mean).toBeNaN();
   });
 
-  it('factorStability is deterministic, brackets the full-sample factor and is a point for proportional data', () => {
-    const r = factorStability(noisyPairs, 500, 2);
-    expect(factorStability(noisyPairs, 500, 2)).toEqual(r);
+  it('factorInterval is deterministic, brackets the full-sample factor and is a point for proportional data', () => {
+    const r = factorInterval(noisyPairs, 500, 2);
+    expect(factorInterval(noisyPairs, 500, 2)).toEqual(r);
     expect(r.lo).toBeLessThanOrEqual(r.hi);
     expect(r.lo).toBeLessThan(1 / sumRatio(noisyPairs) * 1.2);
     expect(r.hi).toBeGreaterThan(1 / sumRatio(noisyPairs) / 1.2);
-    const exact = factorStability([100, 200, 300, 400].map((truth) => ({ pred: truth * 2, truth })), 100);
+    const exact = factorInterval([100, 200, 300, 400].map((truth) => ({ pred: truth * 2, truth })), 100);
     expect(exact.lo).toBeCloseTo(0.5, 9);
     expect(exact.hi).toBeCloseTo(0.5, 9);
+  });
+
+  it('periodError falls with the length of the period to a floor set by the uncertainty of the factor, not to zero', () => {
+    const f = sumRatio(noisyPairs);
+    const at = (meals: number) => periodError(noisyPairs, f, meals, 2000, 1).mean;
+    expect(at(21)).toBeLessThan(at(1));
+    expect(at(2000)).toBeLessThan(at(21));
+    expect(at(2000)).toBeGreaterThan(0.01);
+  });
+
+  it('longRunBias is what the total is off by, inside its interval', () => {
+    const b = longRunBias(noisyPairs, 1, 1000, 1);
+    expect(b.estimate).toBeCloseTo(sumRatio(noisyPairs) - 1, 9);
+    expect(b.lo).toBeLessThan(b.estimate);
+    expect(b.hi).toBeGreaterThan(b.estimate);
   });
 
   it('median and cv', () => {

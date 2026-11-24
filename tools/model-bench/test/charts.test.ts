@@ -100,6 +100,7 @@ describe('chart rendering', () => {
       'consistency',
       'correction-factor',
       'cost-vs-accuracy',
+      'error-over-time',
       'ingredients-precision-recall',
       'kcal-error-distribution',
       'latency',

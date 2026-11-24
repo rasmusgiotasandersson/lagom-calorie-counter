@@ -17,6 +17,8 @@ export interface WeeklyOpts {
   readonly subtitle?: string;
   readonly desc: string;
   readonly xLabel: string;
+  /** What the corrected bar is, for the legend. */
+  readonly correctedLabel: string;
   readonly rows: readonly WeeklyRow[];
   readonly width?: number;
 }
@@ -51,7 +53,7 @@ export function weeklyBarsChart(o: WeeklyOpts): string {
     rect(area.x, ly - 9, 14, 9, { fill: NEUTRAL, fillOpacity: 0.5 }),
     text(area.x + 20, ly, 'raw (factor 1)', { size: 10.5 }),
     rect(area.x + 130, ly - 9, 14, 9, { fill: THEME.text, fillOpacity: 0.9 }),
-    text(area.x + 150, ly, 'corrected (in-sample)', { size: 10.5 }),
+    text(area.x + 150, ly, o.correctedLabel, { size: 10.5 }),
     text(area.x + 300, ly, 'bar and label: mean | whisker: 90th percentile', { size: 10.5 }),
   );
   return svgDoc(W, H, o.title, o.desc, body);
@@ -96,6 +98,6 @@ export function dotRangeChart(o: DotRangeOpts): string {
     body.push(circle(sx(r.value), cy, 5.5, { fill: r.color, stroke: THEME.text, width: 0.6, opacity: 0.6 }));
     body.push(text(sx(r.hi) + 8, cy + 4, `${r.value.toFixed(2)}  (${r.lo.toFixed(2)}-${r.hi.toFixed(2)})`, { size: 10 }));
   });
-  body.push(text(area.x, area.y + area.h + 54, 'dot: factor on all 80 dishes | bar: 5th-95th percentile over random half-samples | line: 1.00', { size: 10 }));
+  body.push(text(area.x, area.y + area.h + 54, 'dot: factor on all 80 dishes | bar: 5th-95th percentile over bootstrap resamples | line: 1.00', { size: 10 }));
   return svgDoc(W, H, o.title, o.desc, body);
 }

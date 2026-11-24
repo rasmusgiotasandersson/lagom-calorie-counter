@@ -14,10 +14,12 @@ Dataset: Nutrition5k (Google Research), CC BY 4.0; the truth columns are derived
 - **MAE**: Mean absolute error: the same as MAPE but in the units themselves (kcal or grams) instead of percent.
 - **Bias-corrected**: A score recomputed after removing the model's overall bias with its correction factor. It shows the error that is left once the systematic lean is taken out.
 - **Gram factor, correction factor**: The number a model's gram estimates are multiplied by to remove its systematic bias: the total true weight divided by the total estimated weight over all dishes. Above 1 the model under-estimates (1.12: the true weights add up to 12% more than its estimates); below 1 it over-estimates. The app stores one per model.
-- **Half-sample range**: How precisely the correction factor is measured: it is recomputed on 2,000 random halves of the dishes and the 5th to 95th percentile of those values is given. A narrow range means the factor is well pinned down.
-- **Weekly error**: How far a week's total is off, as opposed to a single meal. 21 meals are drawn at random from the dishes (three a day for a week), their estimates and their true values are each added up, and the two totals compared; this is repeated 4,000 times and the mean and p90 are reported. Raw means without correction, corrected means with the correction factor applied. Over- and under-estimates within a week partly cancel, so the weekly error is much smaller than the per-meal error.
+- **Factor range**: How precisely the correction factor is measured: it is recomputed on 4,000 bootstrap samples of the dishes and the 5th to 95th percentile of those values is given. A narrow range means the factor is well pinned down.
+- **Weekly error, error over time**: How far a running total is off, as opposed to a single meal. Meals are drawn at random by nested bootstrap (21 for a week, three a day), their estimates and true values are each added up and the two totals compared; repeated 4,000 times, the mean and p90 are reported. Raw means without correction. With the gram factor is what the app does. Over- and under-estimates partly cancel, so the error of a total is smaller than the per-meal error, but any systematic bias remains.
 - **Percentile, p90**: The value below which a given share of results falls. The 90th percentile (p90) of the weekly error is the error that 9 weeks in 10 stay under; 1 week in 10 is worse. The 5th to 95th percentile range leaves out the most extreme 5% at each end.
-- **In-sample**: Measured on the same dishes the correction factor was computed from. Results corrected this way are somewhat optimistic, because the factor fits these dishes better than it will fit new ones.
+- **Bootstrap**: A way to see how much a number depends on which dishes happened to be in the sample: draw a new sample of the same size from the 80 dishes at random (the same dish may be drawn twice), recompute the number, and repeat thousands of times. The spread of the results shows the uncertainty.
+- **Nested bootstrap**: A bootstrap in two steps, used for the error of a total over many meals. First a new set of dishes is drawn, standing in for other dishes that could have been tested; then the meals are drawn from that set. The correction factor stays as fitted, so the result includes the risk that it does not fit other dishes as well.
+- **Long-run bias**: The systematic error left in a calorie total over a very long time, once random errors have cancelled, with the gram factor applied. The interval is where it lies in 90% of bootstrap samples.
 - **CV over views**: Coefficient of variation: the standard deviation of a model's estimates for the same dish across its five photos (overhead and four side angles), divided by their average. It measures consistency: 15% means the estimates typically differ by about 15% depending only on the camera angle. Lower is steadier.
 - **Name matching**: Models are asked for food names and grams, not calories. Each name is matched to a Nutrition5k ingredient by comparing words, and priced at that ingredient's calories per gram. The kcal scores therefore measure the model and the matching together, as in the app.
 - **Precision, recall**: For ingredients: precision is the share of the foods a model named that matched an ingredient of the dish; recall is the share of the dish's visible ingredients (at least 5 g and 3% of the dish) that the model named. A model that lists few but correct foods has high precision and low recall.
@@ -93,17 +95,24 @@ One row per model with the headline metrics, as in `bench/results.json`, flatten
 - `kcal_mae`: Mean absolute kcal error.
 - `kcal_bias_pct`: Mean signed kcal % error.
 - `kcal_size_slope`: Slope of log(pred kcal) on log(true kcal).
-- `kcal_weekly_raw_mean_pct`: Bootstrap weekly (21 meals) kcal error, uncorrected, mean.
+- `kcal_weekly_raw_mean_pct`: Weekly (21 meals) kcal error by nested bootstrap, uncorrected, mean.
 - `kcal_weekly_raw_p90_pct`: Same, 90th percentile.
-- `kcal_weekly_corrected_mean_pct`: Weekly kcal error after dividing by the sum ratio, mean (in-sample).
+- `kcal_weekly_app_mean_pct`: Weekly kcal error with the gram factor applied, as in the app, mean.
+- `kcal_weekly_app_p90_pct`: Same, 90th percentile.
+- `kcal_month_app_mean_pct`: Same over 90 meals, mean.
+- `kcal_year_app_mean_pct`: Same over 1,095 meals, mean.
+- `kcal_long_run_bias_pct`: Bias of a very long kcal total with the gram factor applied.
+- `kcal_long_run_bias_lo_pct`: Its 5th percentile over bootstrap resamples.
+- `kcal_long_run_bias_hi_pct`: Its 95th percentile.
+- `kcal_weekly_corrected_mean_pct`: Weekly kcal error after dividing by the kcal sum ratio instead, mean (diagnostic; the app does not do this).
 - `kcal_weekly_corrected_p90_pct`: Same, 90th percentile.
 - `mass_mape_pct`: Mean absolute percentage mass error per dish.
 - `mass_mae_g`: Mean absolute mass error (g).
 - `mass_bias_pct`: Mean signed mass % error.
 - `mass_size_slope`: Slope of log(pred grams) on log(true grams).
 - `mass_correction_factor`: sum(true) / sum(pred) over overhead photos: the multiplier on grams.
-- `mass_factor_lo`: 5th percentile of the factor over random half-samples.
-- `mass_factor_hi`: 95th percentile of the factor over random half-samples.
+- `mass_factor_lo`: 5th percentile of the factor over bootstrap resamples of the dishes.
+- `mass_factor_hi`: 95th percentile of the factor over bootstrap resamples of the dishes.
 - `mass_weekly_raw_mean_pct`: Weekly mass error, uncorrected, mean.
 - `mass_weekly_corrected_mean_pct`: Weekly mass error, corrected, mean.
 - `cv_grams_pct`: Mean CV of predicted grams over the five views.
