@@ -8,7 +8,7 @@ import { newId } from './id';
 import { secureStoreSecrets } from './secrets';
 import { SqlAppData } from './sqlite';
 
-export type { AppData, Secrets, UsageEntry } from './contract';
+export type { AppData, Secrets, Settings, UsageEntry } from './contract';
 export { newId } from './id';
 
 const DataContext = createContext<AppData | undefined>(undefined);

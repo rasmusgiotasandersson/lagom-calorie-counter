@@ -3,11 +3,20 @@
  * sqlite.ts and the key store in secrets.ts. Records are core's types, so screens and core speak the same language.
  */
 
-import type { FoodDatabase, Meal, ModelCall, Recipe } from '@scc/core';
+import type { DayCompletion, DayPrefs, FoodDatabase, LocalDay, Meal, ModelCall, Profile, Recipe, WeekTarget, WeightEntry } from '@scc/core';
 
 export interface UsageEntry extends ModelCall {
   readonly at: number;
   readonly mode: 'byok' | 'hosted';
+}
+
+/** JSON settings with a known shape. Read with a default where one exists (DEFAULT_DAY_PREFS). */
+export interface Settings {
+  locale: string;
+  dayPrefs: DayPrefs;
+  profile: Profile;
+  /** kg/week; unset until the user chooses a goal. */
+  goalRate: number;
 }
 
 export interface AppData {
@@ -16,8 +25,10 @@ export interface AppData {
 
   /** Save a meal with any new recipes it refers to, in one transaction. Saving an existing id replaces it. */
   saveMeal(meal: Meal, newRecipes: readonly Recipe[]): Promise<void>;
-  /** Meals with eatenAt in [from, to), newest first, excluding soft-deleted ones. */
-  mealsBetween(from: number, to: number): Promise<Meal[]>;
+  /** Meals counting toward days from..to inclusive, newest first, excluding soft-deleted ones. */
+  mealsInDays(from: LocalDay, to: LocalDay): Promise<Meal[]>;
+  /** Earliest day with a meal or a weigh-in. */
+  firstDay(): Promise<LocalDay | undefined>;
   getMeal(id: string): Promise<Meal | undefined>;
   /** Soft delete (sets deletedAt). */
   deleteMeal(id: string): Promise<void>;
@@ -27,11 +38,25 @@ export interface AppData {
   /** Names of recently and frequently logged items, newest first, for model hints (spec: Context hints). */
   recentItemNames(limit: number): Promise<string[]>;
 
+  /** Days marked complete in from..to inclusive. */
+  completedDays(from: LocalDay, to: LocalDay): Promise<DayCompletion[]>;
+  setDayComplete(day: LocalDay, complete: boolean): Promise<void>;
+
+  /** Saving an existing id replaces it. */
+  saveWeight(entry: WeightEntry): Promise<void>;
+  /** Soft delete. */
+  deleteWeight(id: string): Promise<void>;
+  /** All weigh-ins, oldest first, excluding soft-deleted ones. */
+  weights(): Promise<WeightEntry[]>;
+
+  getWeekTarget(weekStart: LocalDay): Promise<WeekTarget | undefined>;
+  /** Replaces the week's target. */
+  saveWeekTarget(target: WeekTarget): Promise<void>;
+
   logUsage(entries: readonly UsageEntry[]): Promise<void>;
 
-  /** JSON settings, e.g. "locale". */
-  getSetting<T>(key: string): Promise<T | undefined>;
-  setSetting<T>(key: string, value: T): Promise<void>;
+  getSetting<K extends keyof Settings>(key: K): Promise<Settings[K] | undefined>;
+  setSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void>;
 }
 
 /** The user's own OpenRouter key (BYOK), in the platform's secure storage, never in SQLite. */

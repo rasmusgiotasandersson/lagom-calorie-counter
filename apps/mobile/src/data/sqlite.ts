@@ -1,12 +1,13 @@
 /** AppData over user.db (plus the bundled foods). Platform-free: takes a Db, an id generator and a clock. */
 
-import type { FoodDatabase, ItemRef, Meal, MealItem, Recipe } from '@scc/core';
-import type { AppData, UsageEntry } from './contract';
+import type { DayCompletion, FoodDatabase, ItemRef, LocalDay, LoggedVia, Meal, MealItem, Recipe, WeekTarget, WeightEntry } from '@scc/core';
+import type { AppData, Settings, UsageEntry } from './contract';
 import type { Db, SqlValue } from './db';
 
 interface MealRow {
   id: string;
   eaten_at: number;
+  day: string;
   model_id: string | null;
   created_at: number;
   updated_at: number;
@@ -18,6 +19,9 @@ interface ItemRow {
   meal_id: string;
   label: string;
   grams: number;
+  served_grams: number | null;
+  via: LoggedVia;
+  logged_at: number;
   food_id: string | null;
   recipe_id: string | null;
   suggested_label: string | null;
@@ -34,6 +38,24 @@ interface RecipeRow {
   deleted_at: number | null;
 }
 
+interface WeightRow {
+  id: string;
+  measured_at: number;
+  day: string;
+  morning: number;
+  kg: number;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+interface WeekTargetRow {
+  week_start: string;
+  daily_kcal: number;
+  maintenance: number;
+  rate_kg_per_week: number;
+}
+
 const CHUNK = 500;
 const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
 
@@ -47,13 +69,35 @@ function toItem(r: ItemRow): MealItem {
     r.suggested_label !== null && r.suggested_grams !== null && r.suggested_confidence !== null
       ? { label: r.suggested_label, grams: r.suggested_grams, confidence: r.suggested_confidence }
       : undefined;
-  return { id: r.id, label: r.label, grams: r.grams, ...(ref ? { ref } : {}), ...(suggested ? { suggested } : {}) };
+  return {
+    id: r.id,
+    label: r.label,
+    grams: r.grams,
+    via: r.via,
+    loggedAt: r.logged_at,
+    ...(r.served_grams !== null ? { servedGrams: r.served_grams } : {}),
+    ...(ref ? { ref } : {}), ...(suggested ? { suggested } : {}),
+  };
+}
+
+function toWeight(r: WeightRow): WeightEntry {
+  return {
+    id: r.id,
+    measuredAt: r.measured_at,
+    day: r.day,
+    morning: r.morning !== 0,
+    kg: r.kg,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    ...(r.deleted_at !== null ? { deletedAt: r.deleted_at } : {}),
+  };
 }
 
 function toMeal(r: MealRow, items: readonly MealItem[]): Meal {
   return {
     id: r.id,
     eatenAt: r.eaten_at,
+    day: r.day,
     items,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -89,23 +133,26 @@ export class SqlAppData implements AppData {
       }
 
       await tx.run(
-        `INSERT INTO meals (id, eaten_at, model_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET eaten_at = excluded.eaten_at, model_id = excluded.model_id,
+        `INSERT INTO meals (id, eaten_at, day, model_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET eaten_at = excluded.eaten_at, day = excluded.day, model_id = excluded.model_id,
            updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-        [meal.id, meal.eatenAt, meal.modelId ?? null, meal.createdAt, meal.updatedAt, meal.deletedAt ?? null],
+        [meal.id, meal.eatenAt, meal.day, meal.modelId ?? null, meal.createdAt, meal.updatedAt, meal.deletedAt ?? null],
       );
       await tx.run('DELETE FROM meal_items WHERE meal_id = ?', [meal.id]);
       let position = 0;
       for (const it of meal.items) {
         await tx.run(
-          `INSERT INTO meal_items (id, meal_id, position, label, grams, food_id, recipe_id, suggested_label, suggested_grams, suggested_confidence)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO meal_items (id, meal_id, position, label, grams, served_grams, via, logged_at, food_id, recipe_id, suggested_label, suggested_grams, suggested_confidence)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             it.id,
             meal.id,
             position++,
             it.label,
             it.grams,
+            it.servedGrams ?? null,
+            it.via,
+            it.loggedAt,
             it.ref?.kind === 'food' ? it.ref.foodId : null,
             it.ref?.kind === 'recipe' ? it.ref.recipeId : null,
             it.suggested?.label ?? null,
@@ -117,12 +164,22 @@ export class SqlAppData implements AppData {
     });
   }
 
-  async mealsBetween(from: number, to: number): Promise<Meal[]> {
+  async mealsInDays(from: LocalDay, to: LocalDay): Promise<Meal[]> {
     const rows = await this.db.all<MealRow>(
-      'SELECT * FROM meals WHERE eaten_at >= ? AND eaten_at < ? AND deleted_at IS NULL ORDER BY eaten_at DESC, created_at DESC, id',
+      'SELECT * FROM meals WHERE day >= ? AND day <= ? AND deleted_at IS NULL ORDER BY eaten_at DESC, created_at DESC, id',
       [from, to],
     );
     return this.withItems(rows);
+  }
+
+  async firstDay(): Promise<LocalDay | undefined> {
+    const row = await this.db.get<{ day: string | null }>(
+      `SELECT MIN(day) AS day FROM (
+         SELECT day FROM meals WHERE deleted_at IS NULL
+         UNION ALL SELECT day FROM weight_entries WHERE deleted_at IS NULL
+       )`,
+    );
+    return row?.day ?? undefined;
   }
 
   async getMeal(id: string): Promise<Meal | undefined> {
@@ -180,12 +237,63 @@ export class SqlAppData implements AppData {
     });
   }
 
-  async getSetting<T>(key: string): Promise<T | undefined> {
-    const row = await this.db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key]);
-    return row ? (JSON.parse(row.value) as T) : undefined;
+  async completedDays(from: LocalDay, to: LocalDay): Promise<DayCompletion[]> {
+    const rows = await this.db.all<{ day: string; completed_at: number }>(
+      'SELECT day, completed_at FROM days WHERE day >= ? AND day <= ? AND completed_at IS NOT NULL ORDER BY day',
+      [from, to],
+    );
+    return rows.map((r) => ({ day: r.day, completedAt: r.completed_at }));
   }
 
-  async setSetting<T>(key: string, value: T): Promise<void> {
+  async setDayComplete(day: LocalDay, complete: boolean): Promise<void> {
+    const t = this.now();
+    // COALESCE keeps the original completion time when an already complete day is marked again.
+    await this.db.run(
+      `INSERT INTO days (day, completed_at, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(day) DO UPDATE SET completed_at = ${complete ? 'COALESCE(days.completed_at, excluded.completed_at)' : 'NULL'}, updated_at = excluded.updated_at`,
+      [day, complete ? t : null, t],
+    );
+  }
+
+  async saveWeight(e: WeightEntry): Promise<void> {
+    await this.db.run(
+      `INSERT INTO weight_entries (id, measured_at, day, morning, kg, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET measured_at = excluded.measured_at, day = excluded.day, morning = excluded.morning, kg = excluded.kg,
+         updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+      [e.id, e.measuredAt, e.day, e.morning ? 1 : 0, e.kg, e.createdAt, e.updatedAt, e.deletedAt ?? null],
+    );
+  }
+
+  async deleteWeight(id: string): Promise<void> {
+    const t = this.now();
+    await this.db.run('UPDATE weight_entries SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL', [t, t, id]);
+  }
+
+  async weights(): Promise<WeightEntry[]> {
+    const rows = await this.db.all<WeightRow>('SELECT * FROM weight_entries WHERE deleted_at IS NULL ORDER BY measured_at, id');
+    return rows.map(toWeight);
+  }
+
+  async getWeekTarget(weekStart: LocalDay): Promise<WeekTarget | undefined> {
+    const r = await this.db.get<WeekTargetRow>('SELECT * FROM week_targets WHERE week_start = ?', [weekStart]);
+    return r ? { weekStart: r.week_start, dailyKcal: r.daily_kcal, maintenance: r.maintenance, rateKgPerWeek: r.rate_kg_per_week } : undefined;
+  }
+
+  async saveWeekTarget(t: WeekTarget): Promise<void> {
+    await this.db.run(
+      `INSERT INTO week_targets (week_start, daily_kcal, maintenance, rate_kg_per_week, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(week_start) DO UPDATE SET daily_kcal = excluded.daily_kcal, maintenance = excluded.maintenance,
+         rate_kg_per_week = excluded.rate_kg_per_week, updated_at = excluded.updated_at`,
+      [t.weekStart, t.dailyKcal, t.maintenance, t.rateKgPerWeek, this.now()],
+    );
+  }
+
+  async getSetting<K extends keyof Settings>(key: K): Promise<Settings[K] | undefined> {
+    const row = await this.db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key]);
+    return row ? (JSON.parse(row.value) as Settings[K]) : undefined;
+  }
+
+  async setSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void> {
     await this.db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [
       key,
       JSON.stringify(value) as SqlValue,
