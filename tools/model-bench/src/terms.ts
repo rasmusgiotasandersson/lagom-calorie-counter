@@ -5,6 +5,7 @@
  */
 
 export const TERMS = {
+  overall: ['Overall score', 'One number from 0 to 100 that combines per-meal accuracy, weekly accuracy, cost, consistency, reliability and speed, each weighted by how much it matters to the app. Higher is better. How each part is scored is shown under the table.'],
   kcal: ['kcal', 'Kilocalories, the unit food labels call "calories".'],
   nutrition5k: ['Nutrition5k', 'A public dataset from Google Research of about 5,000 real cafeteria dishes, each weighed ingredient by ingredient and photographed from above (the overhead photo) and from four side angles. The weighed values are the "truth" the models are scored against.'],
   paper: ['Paper reference', "The accuracy reported by Nutrition5k's own paper for a model trained specifically on these photos (colour images only, no depth camera). It shows what a purpose-built model achieved, not a general-purpose one like those tested here."],

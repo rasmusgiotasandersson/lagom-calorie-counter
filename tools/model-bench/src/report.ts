@@ -1,6 +1,7 @@
 /** Markdown rendering of the scores. Pure. */
 
 import type { Manifest } from './manifest';
+import { overallSection } from './composite';
 import { termsSection } from './terms';
 import type { ModelScore, QuantityScore } from './scoring';
 
@@ -36,11 +37,12 @@ export function renderReport(ranked: readonly ModelScore[], manifest: Manifest):
 
   out.push(
     termsSection('## Terms', [
-      'kcal', 'nutrition5k', 'paper', 'stratified', 'seeded', 'error', 'signed', 'mape', 'mae', 'corrected', 'factor', 'halfsample',
+      'overall', 'kcal', 'nutrition5k', 'paper', 'stratified', 'seeded', 'error', 'signed', 'mape', 'mae', 'corrected', 'factor', 'halfsample',
       'weekly', 'percentile', 'insample', 'cv', 'matching', 'failed',
     ]),
   );
-  out.push('## Ranking', '');
+  out.push(overallSection('## Overall score', ranked));
+  out.push('## Ranking', '', 'Ranked by per-meal kcal MAPE.', '');
   out.push(
     table(
       ['#', 'Model', 'kcal MAPE', 'Weekly kcal error, corrected (mean / p90)', 'Mass CV (views)', 'Failures', 'Cost / 1,000 photos'],

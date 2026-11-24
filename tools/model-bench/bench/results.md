@@ -6,6 +6,7 @@ Charts, distributions, example dishes with photos and the raw data: [report/repo
 
 ## Terms
 
+- **Overall score**: One number from 0 to 100 that combines per-meal accuracy, weekly accuracy, cost, consistency, reliability and speed, each weighted by how much it matters to the app. Higher is better. How each part is scored is shown under the table.
 - **kcal**: Kilocalories, the unit food labels call "calories".
 - **Nutrition5k**: A public dataset from Google Research of about 5,000 real cafeteria dishes, each weighed ingredient by ingredient and photographed from above (the overhead photo) and from four side angles. The weighed values are the "truth" the models are scored against.
 - **Paper reference**: The accuracy reported by Nutrition5k's own paper for a model trained specifically on these photos (colour images only, no depth camera). It shows what a purpose-built model achieved, not a general-purpose one like those tested here.
@@ -25,7 +26,39 @@ Charts, distributions, example dishes with photos and the raw data: [report/repo
 - **Name matching**: Models are asked for food names and grams, not calories. Each name is matched to a Nutrition5k ingredient by comparing words, and priced at that ingredient's calories per gram. The kcal scores therefore measure the model and the matching together, as in the app.
 - **Failed, empty**: A failed call returned an error or an unreadable answer; an empty result was a valid answer listing no food.
 
+## Overall score
+
+Every model on one scale. Each kind of metric is turned into a score from 0 to 100 (100 = best), and the overall score is their weighted average, so it is also out of 100. The column headings give each part's weight. The scores are relative to these 12 models and this sample of dishes, and the weights are a judgment about what matters to the app; they are set in `src/composite.ts`.
+
+| # | Model | **Overall score** | Per-meal accuracy (35%) | Weekly accuracy (25%) | Cost (15%) | Consistency (10%) | Reliability (10%) | Speed (5%) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `google/gemini-3.1-flash-lite` | **91.2** | 100 | 100 | 53 | 95 | 100 | 75 |
+| 2 | `google/gemini-3.5-flash-lite` | **81.4** | 87 | 87 | 46 | 84 | 100 | 76 |
+| 3 | `google/gemma-4-26b-a4b-it` | **77.5** | 68 | 73 | 100 | 85 | 69 | 100 |
+| 4 | `google/gemini-3.8-flash` | **75.7** | 89 | 87 | 16 | 94 | 100 | 23 |
+| 5 | `openai/gpt-6-luna` | **74.3** | 76 | 88 | 61 | 55 | 100 | 22 |
+| 6 | `openai/gpt-6.1-terra` | **70.0** | 72 | 85 | 16 | 100 | 100 | 24 |
+| 7 | `z-ai/glm-5.3-flash` | **64.8** | 61 | 67 | 59 | 64 | 100 | 29 |
+| 8 | `anthropic/claude-haiku-5.5` | **62.9** | 42 | 69 | 65 | 85 | 100 | 55 |
+| 9 | `meta/muse-ember` | **61.8** | 54 | 71 | 39 | 91 | 94 | 17 |
+| 10 | `qwen/qwen3.8-flash` | **58.9** | 63 | 52 | 47 | 64 | 100 | 7 |
+| 11 | `anthropic/claude-sonnet-5.5` | **58.8** | 59 | 67 | 2 | 82 | 100 | 60 |
+| 12 | `mistralai/mistral-small-2603` | **46.9** | 23 | 48 | 69 | 36 | 88 | 80 |
+
+How each part is scored:
+
+| Part | Weight | Metric | How it becomes 0-100 | Why it counts |
+|---|---:|---|---|---|
+| Per-meal accuracy | 35% | kcal MAPE | Relative to the best model: 100 for the lowest MAPE, 50 for twice that. | What the user sees on every meal they log; the main purpose of the model. |
+| Weekly accuracy | 25% | Weekly kcal error, corrected (mean) | Relative to the best model, as above. | What the calorie target depends on until calibration against weight takes over. |
+| Cost | 15% | Cost per 1,000 photos | On a tenfold scale from the cheapest model: 100 for the cheapest, 50 at 10 times its price, 0 at 100 times. | Paid on every photo, by the user (own key) or by the hosted service. |
+| Consistency | 10% | Mass CV over views | Relative to the best model, as above. | The same plate should get the same estimate whatever the camera angle. |
+| Reliability | 10% | Share of photos failed or answered empty | 100 with none; each 1% of photos lost costs 10 points. | A lost photo makes the user log the meal by hand. |
+| Speed | 5% | Mean latency | Relative to the fastest model, as above. | The user waits for the answer, but a few seconds is tolerable. |
+
 ## Ranking
+
+Ranked by per-meal kcal MAPE.
 
 | # | Model | kcal MAPE | Weekly kcal error, corrected (mean / p90) | Mass CV (views) | Failures | Cost / 1,000 photos |
 |---|---|---:|---:|---:|---:|---:|
