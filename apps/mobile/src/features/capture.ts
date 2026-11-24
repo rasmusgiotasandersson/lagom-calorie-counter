@@ -10,7 +10,12 @@ import { setPendingPhoto } from './pending-photo';
 
 export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
 
-const MAX_SIDE = 1024;
+/**
+ * The size the model benchmark measured, and its gram correction with it: Nutrition5k's overhead photos are 640×480,
+ * the same 4:3 shape as a phone photo. Gemini charges the same per image at any size, so this is not about cost; it
+ * keeps the app's photos like the benchmarked ones and the upload small.
+ */
+const MAX_SIDE = 640;
 const JPEG_QUALITY = 0.7;
 
 function discard(uri: string | undefined): void {

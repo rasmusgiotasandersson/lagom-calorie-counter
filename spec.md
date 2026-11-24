@@ -97,10 +97,7 @@ Assumptions, leaning towards more photos and more tokens:
   - 15% extra photos for retakes and failed shots.
   - About one mixed dish per meal photo, one snack in five, and one drink in three.
 - **Light logger:** 3 meals, 1 snack and 1 drink a day, with few retakes.
-- **Photo tokens in:**
-  - The benchmark measured 1,530 input tokens per photo, prompt included, on 640×480 photos.
-  - The app sends up to 1024 pixels on the long side. The heavy case assumes that doubles the image's share of the tokens, adding 1,080. It also adds 150 tokens for the context hints.
-  - This is the largest uncertainty. With benchmark-sized image costs, the heavy case is about a third cheaper.
+- **Photo tokens in:** 1,530 per photo as measured in the benchmark, prompt included, plus 150 in the heavy case for the context hints. Gemini charges a fixed number of tokens per image whatever its size: the benchmark's 1920×1080 side frames cost the same as its 640×480 overhead photos. So photo size does not change the cost. The app sends photos at 640 pixels on the long side, the size the benchmark and its gram correction were measured at.
 - **Tokens out:** 150 per answer. The benchmark averaged 110 for recognition and peaked at 276.
 - **Breakdown tokens:** estimated, since the benchmark did not run breakdowns.
 - **Fee:** OpenRouter's fee on buying credits, taken as about 5.5% (×1.055).
@@ -116,7 +113,7 @@ Column abbreviations:
 
 | Scenario     | Meals | Photos/meal | Snacks | Drinks | Retakes | Mixed/meal | Mixed/snack | Mixed/drink | Photo tokens in | Photo tokens out | Dish tokens in | Dish tokens out | $/M in | $/M out | Fee   | Photos/day | Breakdowns/day | $/1k photos | $/1k breakdowns | $/month | $/year |
 | ------------ | ----- | ----------- | ------ | ------ | ------- | ---------- | ----------- | ----------- | --------------- | ---------------- | -------------- | --------------- | ------ | ------- | ----- | ---------- | -------------- | ----------- | --------------- | ------- | ------ |
-| Heavy logger | 3     | 1.3         | 4      | 3      | 1.15    | 1          | 0.2         | 0.3         | 2760            | 150              | 350            | 150             | 0.25   | 1.5     | 1.055 | 12.54      | 6.44           | 0.92        | 0.31            | 0.43    | 5.19   |
+| Heavy logger | 3     | 1.3         | 4      | 3      | 1.15    | 1          | 0.2         | 0.3         | 1680            | 150              | 350            | 150             | 0.25   | 1.5     | 1.055 | 12.54      | 6.44           | 0.65        | 0.31            | 0.32    | 3.89   |
 | Light logger | 3     | 1           | 1      | 1      | 1.05    | 1          | 0.2         | 0.3         | 1680            | 110              | 350            | 150             | 0.25   | 1.5     | 1.055 | 5.25       | 3.68           | 0.58        | 0.31            | 0.14    | 1.62   |
 
 <!-- FORMULAS:

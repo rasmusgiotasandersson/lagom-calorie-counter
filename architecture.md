@@ -77,7 +77,7 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
 ## How a meal flows through the code
 
 ```
- Today ──camera or library──▶ capture.ts: shrink to 1024 px JPEG, keep in memory only
+ Today ──camera or library──▶ capture.ts: shrink to 640 px JPEG, keep in memory only
                                    │
                                    ▼
  review.tsx ──▶ suggestMeal (core/suggest-meal.ts)
