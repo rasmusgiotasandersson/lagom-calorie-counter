@@ -202,6 +202,7 @@ Calories in the benchmark come from Nutrition5k's own ingredient table, matched 
 
 | Service | Used for | When | Credentials |
 |---|---|---|---|
+| Expo EAS | Builds the APK, keeps its signing key, serves over-the-air updates | Build time; the installed app checks for updates | The owner's Expo account, signed in on the Mac |
 | Livsmedelsverket open API | Source of `foods.db` | Build time only, never from the phone | None |
 | Nutrition5k (Google Cloud Storage) | Benchmark photos and weighed truth | Benchmark preparation only | None |
 | OpenRouter | Recognizing photos, decomposing dishes; the benchmark | At runtime, per photo; benchmark runs | The user's own key (BYOK), in secure device storage on the phone; `OPENROUTER_API_KEY` in the git-ignored root `.env` for the benchmark |
@@ -237,6 +238,12 @@ pnpm --filter @scc/food-import build-db
 ```bash
 pnpm --filter @scc/mobile start
 ```
+
+## Building and updating the app
+
+- **Expo Go** is for trying changes: it loads the code from the dev server on the Mac and keeps its own data.
+- **The standalone app** is an APK (Android's installable app file) built by Expo's cloud service, EAS, from `apps/mobile/eas.json`. The `preview` profile makes an APK for direct installation. Everything git does not ignore in the whole repository is uploaded for a build, because the app uses the workspace packages; `.env` and the benchmark's `.cache/` are ignored.
+- **Over-the-air updates** (`expo-updates`) replace the app's JavaScript and assets without a new install. They cannot replace native code, so each build carries a runtime version, a fingerprint of everything native. An update only reaches builds with the same fingerprint: the worst case is an update that does not arrive, never one that crashes for lack of native code.
 
 ## Not built yet
 

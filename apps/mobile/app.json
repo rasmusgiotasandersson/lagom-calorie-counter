@@ -37,6 +37,9 @@
         }
       ]
     ],
-    "scheme": "simplecaloriecounter"
+    "scheme": "simplecaloriecounter",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    }
   }
 }
