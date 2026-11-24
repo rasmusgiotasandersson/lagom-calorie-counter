@@ -52,7 +52,7 @@ People log food in their native language, so localization is built in from the f
 ## Calibration loop
 
 - Input: logged intake (app-estimated kcal) and weight entries over time.
-- Smooth weight into a trend line and compare it with intake over a rolling window (initially about 14 days) to infer the user's effective maintenance level in app-units: kcal as the app estimates them, which may be consistently off from true kcal. Calibrating in app-units cancels that consistent error out.
+- Smooth weight into a trend line and compare it with intake over a rolling window to infer the user's effective maintenance level in app-units: kcal as the app estimates them, which may be consistently off from true kcal. Calibrating in app-units cancels that consistent error out.
 - The goal is a target rate of weight change applied as an offset to effective maintenance.
 - Goal selector: a slider that snaps to a grid in kg/week, including 0 (maintain). Initial grid: -1.0 to +0.5 in 0.25 steps (to be confirmed).
 - Guardrails: a cap on rate of loss, a minimum calorie floor, conservative defaults. This is not a medical app, and aggressive targets are not the easy path.
@@ -74,6 +74,28 @@ People log food in their native language, so localization is built in from the f
 
 - The first two weeks are for eating normally and logging everything, with the formula's estimate shown for reference and no goal applied. Intake near maintenance avoids the water and glycogen swings of the first weeks of a large deficit or surplus, which would otherwise be read as fat gained or lost, and it builds the logging habit before the user starts steering by it.
 - The same swing happens after any large change in intake, such as starting a deficit after the baseline, so the calibration down-weights the weight trend for about ten days after the daily intake changes by more than a few hundred kcal.
+
+### Weighing
+
+- Recommended: weigh daily, in the morning after the toilet and before eating or drinking. The user decides; the app uses whatever entries it gets, at any frequency and with gaps.
+- What calibration needs, frankly: day-to-day weight scatters by roughly 0.5-1 kg around the trend (water, salt, gut content), so the trend needs many points over several weeks before it says much. The table shows how precisely the weight trend alone pins maintenance, as one standard error in kcal/day (the true value is within about twice that, 19 times in 20). With two weeks of daily weigh-ins it is still about as uncertain as the formula's estimate (a formula is typically within about 10%, a couple of hundred kcal), which is why calibration blends rather than switches. Three weigh-ins a week is the practical minimum; once a week works but takes about twice as long.
+- Complete logging matters more than frequent weighing: a missed snack makes maintenance look lower than it is, and nothing in the weight trend can reveal it. The user can mark a day as not fully logged, and such days are left out of the calibration.
+
+| Schedule          | Days | Weigh-ins/week | Scatter (kg) | kcal per kg | Weigh-ins | Uncertainty (kcal/day) |
+| ----------------- | ---- | -------------- | ------------ | ----------- | --------- | ---------------------- |
+| Daily, 2 weeks    | 14   | 7              | 0.7          | 7700        | 14        | 357.35                 |
+| Daily, 4 weeks    | 28   | 7              | 0.7          | 7700        | 28        | 126.10                 |
+| 3 a week, 4 weeks | 28   | 3              | 0.7          | 7700        | 12        | 183.63                 |
+| 3 a week, 6 weeks | 42   | 3              | 0.7          | 7700        | 18        | 101.53                 |
+| Weekly, 4 weeks   | 28   | 1              | 0.7          | 7700        | 4         | 267.83                 |
+| Weekly, 8 weeks   | 56   | 1              | 0.7          | 7700        | 8         | 105.85                 |
+
+<!-- FORMULAS:
+Weigh-ins = round(`Days` * `Weigh-ins/week` / 7)
+Uncertainty (kcal/day) = `Scatter (kg)` * `kcal per kg` / ((((`Days` - 1) / (`Weigh-ins` - 1)) ** 2 * `Weigh-ins` * (`Weigh-ins` ** 2 - 1) / 12) ** 0.5)
+-->
+
+The weigh-ins are assumed evenly spread over the period; the uncertainty is the standard error of a straight-line fit through them, turned into kcal/day at the energy content of a kilogram of body mass. Scatter of 0.7 kg is a middle value; a user whose weight swings more needs proportionally more data.
 
 ## Context hints for the model
 
@@ -173,6 +195,6 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 ## Open questions
 
 - Exact goal grid and calorie floor values.
-- Weight entry UX: how and how often, and handling noisy day-to-day readings.
+- Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week (a cap above maintenance, or none).
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
