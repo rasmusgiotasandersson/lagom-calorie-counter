@@ -50,13 +50,20 @@ pnpm bench:score
 
 Reads the cached results and writes `bench/results.md` (the report) and `bench/results.json`.
 
+```bash
+pnpm bench:report
+```
+
+Reads the cached results (no network, no key) and writes `bench/report/`: `report.md`, a technical report with method, full error distributions, charts (SVG, generated in `src/charts/`), example dishes with photos and the limitations; `data/*.csv` with every call and every model-by-dish row (columns in `data/README.md`); `photos/` with downscaled Nutrition5k photos (CC BY 4.0) when `.cache/images/` is present. Every number in the report is computed, so it regenerates with the data.
+
 ## Files
 
 - `bench/manifest.json`: the sampled dishes with ground truth and image paths. Committed; with the seed it makes the sample reproducible.
 - `bench/models.json`: the shortlist of OpenRouter model ids.
-- `bench/results.md`, `bench/results.json`: the report. Committed.
+- `bench/results.md`, `bench/results.json`: the compact report. Committed.
+- `bench/report/`: the full technical report with charts, photos and CSV data. Committed.
 - `.cache/`: downloads, images and raw results. Not committed.
-- `src/`: pure logic (`csv`, `sample`, `match`, `metrics`, `scoring`, `report`, `pricing`, `runner`) apart from I/O and commands (`download`, `prepare`, `run-cmd`, `score-cmd`, `main`).
+- `src/`: pure logic (`csv`, `sample`, `match`, `metrics`, `scoring`, `report`, `pricing`, `runner`, `analysis/` data shaping, `charts/` SVG rendering, `report-md`) apart from I/O and commands (`download`, `prepare`, `run-cmd`, `score-cmd`, `report-cmd`, `main`).
 
 ## Dataset attribution
 

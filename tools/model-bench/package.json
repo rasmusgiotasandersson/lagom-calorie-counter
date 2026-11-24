@@ -8,6 +8,7 @@
     "bench:prepare": "tsx src/main.ts prepare",
     "bench:run": "tsx src/main.ts run",
     "bench:score": "tsx src/main.ts score",
+    "bench:report": "tsx src/main.ts report",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -29,6 +29,8 @@ export function renderReport(ranked: readonly ModelScore[], manifest: Manifest):
   out.push(
     `Nutrition5k official test split (depth_test_ids), seeded stratified sample: ${manifest.dishCount} dishes (seed ${manifest.seed}), of which ${manifest.viewsDishCount} also have four side-camera frames for the consistency check. Every model saw the app's real adapter and prompt (\`OpenRouterModel\` from \`@scc/providers\`), locale \`en\`, no hints. Models are ranked by raw per-dish kcal MAPE, because that is the error a user sees on each meal and the bias correction barely changes per-meal scatter; the corrected weekly kcal error is shown alongside, since that is what the calorie target depends on.`,
     '',
+    'Charts, distributions, example dishes with photos and the raw data: [report/report.md](report/report.md).',
+    '',
   );
 
   out.push('## Ranking', '');
