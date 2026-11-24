@@ -55,11 +55,3 @@ export function foodIdsOf(meals: readonly Meal[], recipes: ReadonlyMap<string, R
     }
   return [...ids];
 }
-
-/** Start and end (exclusive) of the local day containing `at`. */
-export function dayRange(at: number): { from: number; to: number } {
-  const d = new Date(at);
-  const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const to = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
-  return { from, to };
-}

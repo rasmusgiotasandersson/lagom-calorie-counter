@@ -13,7 +13,11 @@ simple-calorie-counter/
 │       │   ├── index.tsx    Today: totals, today's meals, take or choose a photo
 │       │   ├── review.tsx   Analyzing a photo, then editing the suggestion before saving
 │       │   ├── meal/[id].tsx A saved meal: edit or delete
-│       │   └── settings.tsx Language, OpenRouter key, model in use, data credits
+│       │   ├── leftovers.tsx What was left of a meal: shares by hand or from a photo
+│       │   ├── recall.tsx   Filling gaps: the user's own words and optional photos
+│       │   ├── profile.tsx  Profile, activity in words, goal
+│       │   ├── weight.tsx   Weigh-ins, trend chart, what calibration knows
+│       │   └── settings.tsx Language, day switch, week start, OpenRouter key, model in use, data credits
 │       ├── src/components/  Reusable views: MealEditor, FoodPicker, Button, theme (light/dark)
 │       ├── src/features/    Screen logic without React Native: editing reducer, totals, error mapping, photo handoff
 │       ├── src/data/        Storage, behind contract.ts
@@ -129,6 +133,32 @@ Every model call reports token usage, which feeds the usage ledger that cost gua
 
 **Food ids carry their source.** Bundled foods are `lmv:123`; user-created foods get generated ids. Because an id never depends on a database row number, the food database can be rebuilt from a fresh import without breaking any recipe or logged meal that points at it.
 
+## How the plan is made
+
+```
+ profile, weigh-ins, goal, meals, ticked days        (user.db, read once when Today opens)
+        │
+        ▼
+ features/plan.ts ──▶ kcal per day, complete or not
+        │
+        ▼
+ makePlan (core/plan.ts)
+   profile.ts      formula estimate of maintenance, floor, allowed goals
+   calibration.ts  maintenance from weight and intake, starting at the formula
+   budget.ts       this week's budget and today's adapted target
+        │
+        ▼
+ Today and Weight screens; the week's target is saved so it stays fixed for the week
+```
+
+All of it is pure functions in core, so it is tested without a phone. Nothing derived is stored except the week's target: calibration is recomputed from the records each time, so correcting an old meal or weigh-in corrects everything after it.
+
+**Days** (`core/days.ts`) are dates, decided once when a meal is logged and stored on it. Everything later is date arithmetic without time zones, so travel or a changed switch time never moves old meals.
+
+**Calibration** is a Kalman filter: a running estimate that trusts each observation according to how certain it is. It tracks three unknowns: trend weight, maintenance, and how much more is eaten on days that are not complete. The third is there because giving those days a typical intake plus noise would let the noise average out, and the filter would grow confident from days it knows nothing about. Two more safeguards: the trend weight is allowed to move freely for ten days after a large change in intake, since water shifts then, and an implausible weigh-in barely counts. Each is covered by a test on simulated people that fails if the safeguard is removed.
+
+**Model calls only read, never calculate.** Activity text becomes structured fields that a fixed formula uses. A gap filled in words becomes foods with grams, and stated amounts are exempt from the photo gram correction. Leftovers come back as the share of each served item that remains, so the first photo need not be kept.
+
 ## Data: two databases
 
 | Database | Contains | Written by | Lifecycle |
@@ -210,7 +240,6 @@ pnpm --filter @scc/mobile start
 
 ## Not built yet
 
-- Weight entry and the calibration math.
 - Personal recipe editing and saving a corrected recipe as your own; user-added foods and name corrections (the tables exist in user.db, but nothing uses them yet).
 - Hosted mode: the Supabase proxy and anonymous accounts.
 - The USDA fallback import and machine translation of missing food names.

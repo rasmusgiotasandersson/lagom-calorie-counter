@@ -45,7 +45,7 @@
     "note": "Energy balance sense: the daily calorie intake at which body weight stays stable, inferred from the weight trend. Not maintenance of the app or of equipment.",
     "translations": {
       "en": "maintenance",
-      "sv": "underhållsbehov"
+      "sv": "energibehov"
     }
   },
   "goal": {
@@ -109,6 +109,34 @@
     "translations": {
       "en": "credits",
       "sv": "krediter"
+    }
+  },
+  "leftovers": {
+    "note": "Food left uneaten on the plate after a meal. The user can log how much of each item was eaten. Not data left over in a database.",
+    "translations": {
+      "en": "leftovers",
+      "sv": "rester"
+    }
+  },
+  "weigh-in": {
+    "note": "One measurement of the user's body weight, entered with date and time. A noun, as in 'log a weigh-in'. Not the act of weighing food.",
+    "translations": {
+      "en": "weigh-in",
+      "sv": "vägning"
+    }
+  },
+  "baseline period": {
+    "note": "The first weeks of use, until the next week start after two weeks, when the user eats normally and logs everything and no goal applies, so the app can learn their normal intake.",
+    "translations": {
+      "en": "baseline period",
+      "sv": "startperiod"
+    }
+  },
+  "complete day": {
+    "note": "A day the user has ticked as 'everything I ate and drank is logged'. Only such days count fully in the calibration. Not a finished calendar day.",
+    "translations": {
+      "en": "complete day",
+      "sv": "klar dag"
     }
   }
 }

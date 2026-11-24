@@ -1,16 +1,21 @@
-import { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Lookup, Meal } from '@scc/core';
+import { addDays, type LocalDay } from '@scc/core';
 import { useData, useSecrets } from '../data';
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { Check } from '../components/Check';
+import { DayNav } from '../components/DayNav';
+import { BaselineCard, SetupCard, TargetCard } from '../components/PlanCards';
 import { radius, spacing, useTheme } from '../components/theme';
-import { formatDate, formatNumber } from '../i18n';
+import { formatDate, formatDay, formatNumber } from '../i18n';
 import { capturePhoto } from '../features/capture';
-import { loadLookup } from '../features/lookup';
-import { dayRange, dayTotals, EMPTY_LOOKUP, mealTotals } from '../features/totals';
+import { stepDay } from '../features/days';
+import { loadHome, mealsOfDay, type HomeData } from '../features/plan';
+import { dayTotals, mealTotals } from '../features/totals';
 
 const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 
@@ -20,37 +25,45 @@ export default function Today() {
   const data = useData();
   const secrets = useSecrets();
   const insets = useSafeAreaInsets();
-  const [meals, setMeals] = useState<Meal[]>([]);
-  const [lookup, setLookup] = useState<Lookup>(EMPTY_LOOKUP);
+  const [home, setHome] = useState<HomeData | null>(null);
+  /** The day being browsed; null means today (which can change at the day switch time). */
+  const [viewed, setViewed] = useState<LocalDay | null>(null);
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [today, setToday] = useState(0);
+  const alive = useRef(true);
 
+  const load = useCallback(async () => {
+    const [h, key] = await Promise.all([loadHome(data, Date.now()), secrets.getApiKey()]);
+    if (!alive.current) return;
+    setHome(h);
+    setHasKey(!!key);
+  }, [data, secrets]);
+
+  // Loaded once per focus, and again after an action that changes what is stored.
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      (async () => {
-        const now = Date.now();
-        const { from, to } = dayRange(now);
-        const [todays, key] = await Promise.all([data.mealsBetween(from, to), secrets.getApiKey()]);
-        const l = await loadLookup(data, todays);
-        if (cancelled) return;
-        setToday(now);
-        setMeals(todays);
-        setLookup(l);
-        setHasKey(!!key);
-      })().catch(() => undefined);
+      alive.current = true;
+      load().catch(() => undefined);
+      // Returning to the app does not refocus the screen, and the day may have switched meanwhile.
+      const sub = AppState.addEventListener('change', (s) => {
+        if (s === 'active') load().catch(() => undefined);
+      });
       return () => {
-        cancelled = true;
+        sub.remove();
+        alive.current = false;
       };
-    }, [data, secrets]),
+    }, [load]),
   );
+
+  const today = home?.today;
+  const day = viewed ?? today;
+  const isToday = day !== undefined && day === today;
 
   const capture = async (source: 'camera' | 'library') => {
     setBusy(true);
     try {
       const result = await capturePhoto(source);
-      if (result === 'ok') router.push('/review');
+      if (result === 'ok') router.push({ pathname: '/review', params: isToday || !day ? {} : { day } });
       else if (result === 'denied') Alert.alert(t('capture.permissionDenied'), undefined, [{ text: t('common.cancel') }, { text: t('settings.open'), onPress: () => void Linking.openSettings() }]);
       else if (result === 'failed') Alert.alert(t('capture.failed'));
     } finally {
@@ -58,12 +71,46 @@ export default function Today() {
     }
   };
 
-  const totals = dayTotals(meals, lookup);
+  const setComplete = async (target: LocalDay, complete: boolean) => {
+    await data.setDayComplete(target, complete);
+    await load();
+  };
+  const fillGaps = (target: LocalDay) => router.push({ pathname: '/recall', params: { day: target } });
+
+  if (!home || !today || !day) return <ScrollView contentContainerStyle={{ padding: spacing.lg }} />;
+
+  const meals = mealsOfDay(home.meals, day);
+  const totals = dayTotals(meals, home.lookup);
+  const yesterday = addDays(today, -1);
+  const askYesterday = isToday && yesterday >= home.firstDay && !home.completed.has(yesterday);
+  const { result, weekProgress } = home;
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }}>
-      <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
-        <Text style={{ color: c.muted }}>{today ? formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' }) : ' '}</Text>
+      <DayNav
+        title={formatDay(day)}
+        subtitle={isToday ? t('today.isToday') : undefined}
+        prevLabel={t('today.prevDay')}
+        nextLabel={t('today.nextDay')}
+        canPrev={day > home.firstDay}
+        canNext={!isToday}
+        onPrev={() => setViewed(stepDay(day, -1, today))}
+        onNext={() => setViewed(day >= addDays(today, -1) ? null : stepDay(day, 1, today))}
+      />
+
+      {isToday ? (
+        result.ready ? (
+          result.plan.baseline.active ? (
+            <BaselineCard plan={result.plan} />
+          ) : (
+            <TargetCard plan={result.plan} eatenIsMinimum={totals.incomplete} />
+          )
+        ) : (
+          <SetupCard missing={result.missing} />
+        )
+      ) : null}
+
+      <Card>
         <Text style={[styles.big, { color: c.text }]}>{t(totals.incomplete ? 'kcal.atLeast' : 'meal.total', { kcal: fmt0(totals.kcal) })}</Text>
         <View style={styles.macros}>
           {(
@@ -79,13 +126,13 @@ export default function Today() {
             </View>
           ))}
         </View>
-      </View>
+      </Card>
 
       {hasKey === false ? (
-        <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
+        <Card>
           <Text style={{ color: c.text, fontSize: 16 }}>{t('today.noKey')}</Text>
           <Button title={t('settings.open')} onPress={() => router.push('/settings')} />
-        </View>
+        </Card>
       ) : hasKey ? (
         <View style={{ gap: spacing.sm }}>
           <Button title={t('capture.button')} busy={busy} onPress={() => void capture('camera')} />
@@ -93,11 +140,20 @@ export default function Today() {
         </View>
       ) : null}
 
+      {askYesterday ? (
+        <Card>
+          <Text style={[styles.heading, { color: c.text }]}>{t('day.yesterday.title')}</Text>
+          <Text style={{ color: c.muted }}>{t('day.yesterday.body', { date: formatDay(yesterday) })}</Text>
+          <Button title={t('day.yesterday.tick')} variant="secondary" onPress={() => void setComplete(yesterday, true)} />
+          <Button title={t('day.missing')} variant="ghost" onPress={() => fillGaps(yesterday)} />
+        </Card>
+      ) : null}
+
       <View style={{ gap: spacing.sm }}>
-        <Text style={[styles.heading, { color: c.text }]}>{t('today.meals')}</Text>
-        {meals.length === 0 ? <Text style={{ color: c.muted }}>{t('today.empty')}</Text> : null}
+        <Text style={[styles.heading, { color: c.text }]}>{t(isToday ? 'today.meals' : 'day.meals')}</Text>
+        {meals.length === 0 ? <Text style={{ color: c.muted }}>{t(isToday ? 'today.empty' : 'day.empty')}</Text> : null}
         {meals.map((m) => {
-          const mt = mealTotals(m, lookup);
+          const mt = mealTotals(m, home.lookup);
           return (
             <Pressable
               key={m.id}
@@ -116,12 +172,20 @@ export default function Today() {
           );
         })}
       </View>
+
+      <Card>
+        <Check label={t('day.complete.label')} checked={home.completed.has(day)} onChange={(v) => void setComplete(day, v)} />
+        <Text style={{ color: c.muted }}>{t('day.complete.hint')}</Text>
+        <Button title={t('day.missing')} variant="secondary" onPress={() => fillGaps(day)} />
+        {weekProgress.total > 0 ? <Text style={{ color: c.muted }}>{t('day.progress', { done: weekProgress.done, total: weekProgress.total })}</Text> : null}
+      </Card>
+
+      <Button title={t('weight.log')} variant="ghost" onPress={() => router.push('/weight')} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius, padding: spacing.lg, gap: spacing.sm },
   big: { fontSize: 40, fontWeight: '800' },
   macros: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
   heading: { fontSize: 18, fontWeight: '700' },

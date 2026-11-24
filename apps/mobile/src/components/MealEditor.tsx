@@ -45,7 +45,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
     setPicking({ id: item.id, query: '' });
   };
 
-  const total = resolveMeal({ id: '', createdAt: 0, updatedAt: 0, eatenAt: 0, items: itemsOf(state) }, lookup);
+  const total = resolveMeal({ id: '', createdAt: 0, updatedAt: 0, eatenAt: 0, day: '', items: itemsOf(state) }, lookup);
   const kcal = total.nutrients.ENERC_KCAL ?? 0;
   const incomplete = total.unresolved.length > 0 || total.incomplete.has('ENERC_KCAL');
 
@@ -87,6 +87,9 @@ function ItemRow({ edit, lookup, dispatch, onChoose }: { edit: EditItem; lookup:
   const matchedName = food ? (pickText(food.names, locale) ?? food.id) : recipe?.name;
   const resolved = ref && matchedName ? resolveItem(item, lookup) : undefined;
   const kcal = resolved?.nutrients.ENERC_KCAL;
+  // With leftovers the field holds what was served; the eaten amount follows with the same share.
+  const leftover = item.servedGrams !== undefined;
+  const shown = item.servedGrams ?? item.grams;
 
   return (
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
@@ -106,23 +109,30 @@ function ItemRow({ edit, lookup, dispatch, onChoose }: { edit: EditItem; lookup:
       {needsRematch(edit) ? <Button title={t('item.rematch')} variant="ghost" onPress={onChoose} /> : null}
 
       <View style={styles.rowTop}>
-        <GramsField grams={item.grams} onChange={(g) => dispatch({ type: 'setGrams', id: item.id, grams: g })} />
-        <Text style={{ color: c.muted }}>{t('portion.grams')}</Text>
+        <GramsField grams={shown} onChange={(g) => dispatch({ type: 'setGrams', id: item.id, grams: g })} />
+        <Text style={{ color: c.muted }}>{t(leftover ? 'item.grams.served' : 'portion.grams')}</Text>
         <View style={styles.factors}>
           {FACTORS.map((f) => (
             <Pressable
               key={f}
               accessibilityRole="button"
               onPress={() => dispatch({ type: 'multiply', id: item.id, factor: f })}
-              style={[styles.factor, { borderColor: c.primary }, Math.round(edit.baseGrams * f) === item.grams && { backgroundColor: c.primary }]}
+              style={[styles.factor, { borderColor: c.primary }, Math.round(edit.baseGrams * f) === shown && { backgroundColor: c.primary }]}
             >
-              <Text style={{ color: Math.round(edit.baseGrams * f) === item.grams ? c.onPrimary : c.primary, fontWeight: '600' }}>
+              <Text style={{ color: Math.round(edit.baseGrams * f) === shown ? c.onPrimary : c.primary, fontWeight: '600' }}>
                 {t('portion.multiplier', { factor: formatNumber(f) })}
               </Text>
             </Pressable>
           ))}
         </View>
       </View>
+
+      {leftover ? (
+        <View style={{ gap: 2 }}>
+          <Text style={{ color: c.text, fontWeight: '600' }}>{t('item.leftover.summary', { served: fmtGrams(shown), eaten: fmtGrams(item.grams) })}</Text>
+          <Text style={{ color: c.muted }}>{t('item.served.hint')}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.rowTop}>
         {matchedName ? (

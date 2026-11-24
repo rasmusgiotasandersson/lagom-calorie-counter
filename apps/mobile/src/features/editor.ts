@@ -3,12 +3,14 @@
  * Edits recompute locally with no model call (spec: Core user flow, step 5).
  */
 
-import type { ItemRef, Meal, MealItem, Recipe } from '@scc/core';
+import { eatenShare, servedGrams, withEatenShare, type ItemRef, type Meal, type MealItem, type Recipe } from '@scc/core';
 
 export interface EditItem {
   readonly item: MealItem;
-  /** Grams the quick multipliers scale: the suggested (corrected) amount, or the saved amount for a saved meal. */
+  /** Grams the quick multipliers scale: the suggested (corrected) amount, or the saved amount for a saved meal. For an item with leftovers, the served amount. */
   readonly baseGrams: number;
+  /** Eaten share of the served amount (1 without leftovers), kept apart so that typing through 0 does not lose it. */
+  readonly share: number;
   /** Label the current `item.ref` was matched for; when the label differs, re-matching is offered. */
   readonly matchedLabel: string;
   readonly kind: 'primitive' | 'composite';
@@ -28,7 +30,7 @@ export type EditorAction =
   | { type: 'reset'; state: EditorState };
 
 export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'primitive'): EditItem {
-  return { item, baseGrams: item.grams, matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind };
+  return { item, baseGrams: servedGrams(item), share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind };
 }
 
 export const initialState = (items: readonly EditItem[] = []): EditorState => ({ items });
@@ -36,6 +38,18 @@ export const initialState = (items: readonly EditItem[] = []): EditorState => ({
 /** Grams must be finite and non-negative (core's scaleTo throws otherwise). */
 export function sanitizeGrams(grams: number): number {
   return Number.isFinite(grams) && grams > 0 ? grams : 0;
+}
+
+/**
+ * Set the amount of an item. With leftovers, the amount is what was served: it is rescaled with the same eaten share,
+ * so the served amount is never below the eaten one. Without, it is simply the eaten amount.
+ */
+export function withAmount(item: MealItem, amount: number, share = eatenShare(item)): MealItem {
+  const served = sanitizeGrams(amount);
+  if (item.servedGrams === undefined) return { ...item, grams: served };
+  const rescaled = withEatenShare({ ...item, servedGrams: served }, share);
+  // Rounding the eaten grams to a tenth can land a hair above a served amount that has more decimals.
+  return rescaled.servedGrams !== undefined && rescaled.grams > rescaled.servedGrams ? { ...rescaled, grams: rescaled.servedGrams } : rescaled;
 }
 
 const update = (state: EditorState, id: string, fn: (e: EditItem) => EditItem): EditorState => ({
@@ -47,9 +61,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'setLabel':
       return update(state, action.id, (e) => ({ ...e, item: { ...e.item, label: action.label } }));
     case 'setGrams':
-      return update(state, action.id, (e) => ({ ...e, item: { ...e.item, grams: sanitizeGrams(action.grams) } }));
+      return update(state, action.id, (e) => ({ ...e, item: withAmount(e.item, action.grams, e.share) }));
     case 'multiply':
-      return update(state, action.id, (e) => ({ ...e, item: { ...e.item, grams: sanitizeGrams(Math.round(e.baseGrams * action.factor)) } }));
+      return update(state, action.id, (e) => ({ ...e, item: withAmount(e.item, Math.round(e.baseGrams * action.factor), e.share) }));
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };
     case 'add':
@@ -84,7 +98,7 @@ export function referencedRecipes(state: EditorState, known: ReadonlyMap<string,
 }
 
 /** A new manual item: unresolved until a food is picked. */
-export const manualItem = (id: string, label = '', grams = 100): MealItem => ({ id, label, grams });
+export const manualItem = (id: string, label = '', grams = 100, now = Date.now()): MealItem => ({ id, label, grams, via: 'manual', loggedAt: now });
 
 /** The meal to save from the edited state. Labels are trimmed; items with an empty label fall back to `fallbackLabel`. */
 export function buildMeal(base: Meal, state: EditorState, now: number, fallbackLabel: string): Meal {

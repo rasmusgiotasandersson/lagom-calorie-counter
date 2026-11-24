@@ -129,13 +129,11 @@ describe('meals', () => {
     expect((await ctx.data.mealsInDays('2026-11-20', '2026-11-20')).map((m) => m.id)).toEqual(['late', 'early']);
   });
 
-  it('finds the first day among meals and weigh-ins, ignoring soft-deleted ones', async () => {
+  it('finds the first day with a meal, ignoring weigh-ins and soft-deleted meals', async () => {
     expect(await ctx.data.firstDay()).toBeUndefined();
     await ctx.data.saveMeal(meal({ id: 'a', day: '2026-11-20', items: [] }), []);
     expect(await ctx.data.firstDay()).toBe('2026-11-20');
     await ctx.data.saveWeight(weight({ id: 'w', day: '2026-11-15' }));
-    expect(await ctx.data.firstDay()).toBe('2026-11-15');
-    await ctx.data.deleteWeight('w');
     expect(await ctx.data.firstDay()).toBe('2026-11-20');
     await ctx.data.saveMeal(meal({ id: 'b', day: '2026-11-10', items: [] }), []);
     await ctx.data.deleteMeal('b');

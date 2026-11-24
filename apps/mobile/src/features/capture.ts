@@ -6,7 +6,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
-import { setPendingPhoto } from './pending-photo';
+import { setPendingPhoto, type PendingPhoto } from './pending-photo';
 
 export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
 
@@ -28,18 +28,10 @@ function discard(uri: string | undefined): void {
   }
 }
 
-export async function capturePhoto(source: 'camera' | 'library'): Promise<CaptureResult> {
-  if (source === 'camera') {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return 'denied';
-  }
-  const picked =
-    source === 'camera'
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
-  if (picked.canceled || !picked.assets[0]) return 'canceled';
-  const asset = picked.assets[0];
+export type ImagesResult = { status: 'ok'; images: PendingPhoto[] } | { status: 'canceled' | 'denied' | 'failed' };
 
+/** Shrink one picked asset to a base64 JPEG and delete the cache files it and the manipulator wrote. */
+async function shrink(asset: ImagePicker.ImagePickerAsset, deleteSource: boolean): Promise<PendingPhoto | null> {
   let outUri: string | undefined;
   try {
     const context = ImageManipulator.manipulate(asset.uri);
@@ -50,16 +42,40 @@ export async function capturePhoto(source: 'camera' | 'library'): Promise<Captur
       const rendered = await context.renderAsync();
       const result = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY, base64: true });
       outUri = result.uri;
-      if (!result.base64) return 'failed';
-      setPendingPhoto({ base64: result.base64, mimeType: 'image/jpeg' });
-      return 'ok';
+      return result.base64 ? { base64: result.base64, mimeType: 'image/jpeg' } : null;
     } finally {
       context.release();
     }
   } catch {
-    return 'failed';
+    return null;
   } finally {
     discard(outUri);
-    if (source === 'camera' || asset.uri.includes('/cache/')) discard(asset.uri);
+    if (deleteSource || asset.uri.includes('/cache/')) discard(asset.uri);
   }
+}
+
+/** One or several photos, in memory only. Several are possible from the library. */
+export async function captureImages(source: 'camera' | 'library', multiple = false, limit = 4): Promise<ImagesResult> {
+  if (source === 'camera') {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return { status: 'denied' };
+  }
+  const picked =
+    source === 'camera'
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: multiple, selectionLimit: multiple ? limit : 1 });
+  if (picked.canceled || picked.assets.length === 0) return { status: 'canceled' };
+  const images: PendingPhoto[] = [];
+  for (const asset of picked.assets.slice(0, limit)) {
+    const img = await shrink(asset, source === 'camera');
+    if (img) images.push(img);
+  }
+  return images.length ? { status: 'ok', images } : { status: 'failed' };
+}
+
+export async function capturePhoto(source: 'camera' | 'library'): Promise<CaptureResult> {
+  const r = await captureImages(source);
+  if (r.status !== 'ok') return r.status;
+  setPendingPhoto(r.images[0]!);
+  return 'ok';
 }

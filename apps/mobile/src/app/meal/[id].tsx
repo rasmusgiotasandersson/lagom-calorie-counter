@@ -3,12 +3,14 @@ import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Food, Lookup, Meal } from '@scc/core';
+import { DEFAULT_DAY_PREFS, addDays, dayOf, type Food, type LocalDay, type Lookup, type Meal } from '@scc/core';
 import { newId, useData } from '../../data';
 import { Button } from '../../components/Button';
 import { MealEditor } from '../../components/MealEditor';
 import { spacing, useTheme } from '../../components/theme';
 import { buildMeal, editorReducer, initialState, toEditItem } from '../../features/editor';
+import { formatDay } from '../../i18n';
+import { stepDay } from '../../features/days';
 import { loadLookup } from '../../features/lookup';
 import { EMPTY_LOOKUP } from '../../features/totals';
 
@@ -21,6 +23,8 @@ export default function MealDetail() {
   const [meal, setMeal] = useState<Meal | null | undefined>(undefined);
   const [lookup, setLookup] = useState<Lookup>(EMPTY_LOOKUP);
   const [state, dispatch] = useReducer(editorReducer, undefined, () => initialState());
+  const [day, setDay] = useState<LocalDay>('');
+  const [today, setToday] = useState<LocalDay>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -30,8 +34,10 @@ export default function MealDetail() {
       const m = id ? await data.getMeal(id) : undefined;
       if (cancelled) return;
       if (!m || m.deletedAt !== undefined) return setMeal(null);
-      const l = await loadLookup(data, [m]);
+      const [l, prefs] = await Promise.all([loadLookup(data, [m]), data.getSetting('dayPrefs')]);
       if (cancelled) return;
+      setToday(dayOf(Date.now(), (prefs ?? DEFAULT_DAY_PREFS).switchMinutes));
+      setDay(m.day);
       setLookup(l);
       dispatch({ type: 'reset', state: initialState(m.items.map((i) => toEditItem(i))) });
       setMeal(m);
@@ -64,7 +70,21 @@ export default function MealDetail() {
     }
   };
 
-  const save = () => run(() => data.saveMeal(buildMeal(meal, state, Date.now(), t('item.name')), []));
+  // Saves the edits first and replaces this screen: coming back to it would show, and could save, the items as they
+  // were before the leftovers.
+  const openLeftovers = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), []);
+      router.replace({ pathname: '/leftovers', params: { id: meal.id } });
+    } catch {
+      setError(true);
+      setBusy(false);
+    }
+  };
+
+  const save = () => run(() => data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), []));
   const remove = () =>
     Alert.alert(t('meal.delete.title'), t('meal.delete.body'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -73,6 +93,14 @@ export default function MealDetail() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }} keyboardShouldPersistTaps="handled">
+      <View style={{ gap: spacing.sm }}>
+        <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{t('meal.day', { date: formatDay(day) })}</Text>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Button title={t('meal.day.earlier')} variant="secondary" style={{ flex: 1 }} onPress={() => setDay(addDays(day, -1))} />
+          <Button title={t('meal.day.later')} variant="secondary" style={{ flex: 1 }} disabled={day >= today} onPress={() => setDay(stepDay(day, 1, today))} />
+        </View>
+        <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={() => void openLeftovers()} />
+      </View>
       <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked}>
         {error ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={busy} disabled={state.items.length === 0} onPress={() => void save()} />

@@ -271,6 +271,586 @@ export const source = {
     text: 'Model',
     note: 'Label of the read-only line that shows which AI model analyzes photos. One word.',
   },
+  'common.save': {
+    text: 'Save',
+    note: 'Generic confirm button that stores what was just edited (used on the settings, weight and leftovers screens). Imperative, max 12 characters.',
+  },
+  'common.delete': {
+    text: 'Delete',
+    note: 'Small button next to a stored entry (a weigh-in) that removes it. Imperative, max 12 characters.',
+  },
+  'today.prevDay': {
+    text: 'Previous day',
+    note: 'Accessibility label (read aloud, not shown) of the arrow button on the home screen that shows the day before the one on screen.',
+  },
+  'today.nextDay': {
+    text: 'Next day',
+    note: 'Accessibility label (read aloud, not shown) of the arrow button on the home screen that shows the day after the one on screen. The button is disabled on today.',
+  },
+  'today.isToday': {
+    text: 'Today',
+    note: 'Small label under the date at the top of the home screen when the day on screen is the current day. One word.',
+  },
+  'day.meals': {
+    text: 'Meals',
+    note: 'Heading above the list of meals of a day other than today on the home screen. One word.',
+  },
+  'day.empty': {
+    text: 'No meals logged this day.',
+    note: 'Placeholder on the home screen when an earlier day has no meals. Neutral, one line.',
+  },
+  'plan.setup.title': {
+    text: 'Set up your daily target',
+    note: 'Heading of a card on the home screen shown until the app has what it needs to compute a daily calorie target. Short, friendly. Max 30 characters.',
+  },
+  'plan.setup.profile': {
+    text: 'Add your profile for a first estimate of your energy needs.',
+    note: 'Line in the setup card on the home screen, shown when the user has not entered their profile (sex, birth year, height, activity). One sentence.',
+  },
+  'plan.setup.weight': {
+    text: 'Log your first weigh-in so the app can follow your weight.',
+    note: 'Line in the setup card on the home screen, shown when the user has no weigh-in yet. One sentence.',
+  },
+  'plan.setup.profileButton': {
+    text: 'Open profile',
+    note: 'Button in the setup card that opens the profile screen. Imperative, max 18 characters.',
+  },
+  'weight.log': {
+    text: 'Log weight',
+    note: 'Button that opens the weight screen where the user enters a weigh-in (a measurement of body weight). Imperative, max 18 characters.',
+  },
+  'plan.today.title': {
+    text: 'Today',
+    note: 'Heading of the card on the home screen that compares what was eaten today with the daily target. One word.',
+  },
+  'plan.today.of': {
+    text: '{{eaten}} of {{target}} kcal',
+    note: 'Today\'s intake against today\'s target. {{eaten}} and {{target}} are whole numbers already formatted for the locale. Keep "kcal". Max 28 characters.',
+  },
+  'plan.today.left': {
+    text: '{{kcal}} kcal left',
+    note: 'How much of today\'s target remains. {{kcal}} is a whole number formatted for the locale. Neutral and calm. Max 24 characters.',
+  },
+  'plan.today.leftAtMost': {
+    text: '{{kcal}} kcal left at most',
+    note: 'Like "kcal left", but the amount eaten is itself a lower bound (some items have no food chosen yet), so the remainder is an upper bound. {{kcal}} is a whole number. Max 30 characters.',
+  },
+  'plan.today.over': {
+    text: '{{kcal}} kcal over today\'s target',
+    note: 'Shown when today\'s intake is above the target. Neutral and calm, no alarm and no blame. {{kcal}} is a whole number. Max 36 characters.',
+  },
+  'plan.week.title': {
+    text: 'This week',
+    note: 'Heading of the part of the home screen card that shows the weekly calorie budget. Two words at most.',
+  },
+  'plan.week.of': {
+    text: '{{eaten}} of {{budget}} kcal',
+    note: 'This week\'s intake against the weekly budget. Both are whole numbers formatted for the locale. Keep "kcal". Max 28 characters.',
+  },
+  'plan.week.ofAtLeast': {
+    text: 'At least {{eaten}} of {{budget}} kcal',
+    note: 'Like the weekly intake line, but the intake is a lower bound because some earlier days are not marked complete. Both numbers are whole numbers formatted for the locale. Max 36 characters.',
+  },
+  'plan.week.perDay': {
+    text: 'About {{kcal}} kcal a day for the rest of the week',
+    note: 'What each remaining day of the week gets if today ends as logged now. {{kcal}} is a whole number. One line.',
+  },
+  'plan.week.minimumNote': {
+    text: 'Some earlier days are not marked complete, so the week\'s total is a minimum.',
+    note: 'Explanation under the weekly bar when at least one past day of the week is not ticked as complete. Neutral, one sentence.',
+  },
+  'plan.week.over': {
+    text: 'This week is over budget, and that is fine. Next week starts fresh.',
+    note: 'Calm note shown when the week cannot end within its budget any more. Must not sound like a failure; no debt is carried into the next week. One or two sentences.',
+  },
+  'plan.week.atFloor': {
+    text: 'Your target is at the lowest level the app allows, so progress may be slower than your goal.',
+    note: 'Note shown when the goal would need a daily target below the app\'s minimum, so the target is held at that minimum. Calm, factual, one or two sentences.',
+  },
+  'plan.bar.label': {
+    text: '{{eaten}} of {{target}} kcal',
+    note: 'Accessibility label (read aloud, not shown) of a progress bar that compares calories eaten with a target. Both are whole numbers formatted for the locale.',
+  },
+  'baseline.title': {
+    text: 'Baseline period',
+    note: 'Heading of a card on the home screen during the first weeks, when the app only learns the user\'s normal eating and sets no target. Two or three words.',
+  },
+  'baseline.body': {
+    text: 'Day {{day}}. Eat normally and log everything until {{date}}. Your goal starts then.',
+    note: 'Explains the baseline period: no target applies yet. {{day}} is the number of the day since the user started, {{date}} is the date the period ends, already formatted for the locale (e.g. "Fri 4 Dec"). Encouraging, plain, two or three short sentences.',
+  },
+  'baseline.estimate': {
+    text: 'Estimated energy needs for reference: about {{kcal}} kcal a day.',
+    note: 'Shown during the baseline period. The formula\'s estimate of how many kcal a day keep the user\'s weight stable. It is for reference only, not a target. {{kcal}} is a whole number.',
+  },
+  'day.complete.label': {
+    text: 'Everything I ate and drank is logged',
+    note: 'Label of a checkbox row on the home screen. Ticking it states that the day on screen is fully logged, which makes the day count fully in the calorie calibration. First person, plain. Max 45 characters.',
+  },
+  'day.complete.hint': {
+    text: 'Tick it when the day is done. Leaving it unticked costs nothing.',
+    note: 'Small hint under the completion checkbox. Reassuring: nothing is lost if the user does not tick. One short sentence.',
+  },
+  'day.missing': {
+    text: 'Something missing?',
+    note: 'Button on the home screen that opens a form where the user types what they ate and forgot to log. A question as a button label, max 22 characters.',
+  },
+  'day.yesterday.title': {
+    text: 'Was yesterday complete?',
+    note: 'Heading of a small prompt on the home screen the morning after a day that was not ticked as complete. Short question.',
+  },
+  'day.yesterday.body': {
+    text: '{{date}} is not marked as complete yet.',
+    note: 'Body of the prompt about the day before. {{date}} is a weekday and date already formatted for the locale (e.g. "Thursday 26 November"). One line.',
+  },
+  'day.yesterday.tick': {
+    text: 'Mark as complete',
+    note: 'Button in the prompt about the day before: states that everything eaten that day was logged. Imperative, max 20 characters.',
+  },
+  'day.progress': {
+    text: '{{done}} of {{total}} days complete this week',
+    note: 'Modest progress line on the home screen: how many days of the current week the user marked as complete, out of the days counted so far. Not a streak and not a score; keep it neutral. {{done}} and {{total}} are whole numbers.',
+  },
+  'meal.day': {
+    text: 'Counts toward {{date}}',
+    note: 'Line on a meal screen (and the review screen) that says which day the meal is counted toward. {{date}} is a weekday and date formatted for the locale (e.g. "Friday 27 November"). A day starts at an adjustable time in the early morning, so this can differ from the calendar date of the meal.',
+  },
+  'meal.day.earlier': {
+    text: 'Move to the day before',
+    note: 'Button on a saved meal that makes it count toward the previous day. Imperative, max 28 characters.',
+  },
+  'meal.day.later': {
+    text: 'Move to the day after',
+    note: 'Button on a saved meal that makes it count toward the next day. Imperative, max 28 characters. Disabled when the meal already counts toward today.',
+  },
+  'review.day.switch': {
+    text: 'Count toward {{date}} instead',
+    note: 'One-tap button on the review screen, shown only when the meal is logged close to the time the day switches (e.g. 03:30 when days start at 04:00), to choose the other day. {{date}} is a weekday and date formatted for the locale. Max 40 characters.',
+  },
+  'recall.title': {
+    text: 'Fill in what is missing',
+    note: 'Title of the screen where the user types what they ate and forgot to log. Max 26 characters.',
+  },
+  'recall.forDay': {
+    text: 'For {{date}}',
+    note: 'Line at the top of the fill-in screen that says which day the items will be added to. {{date}} is a weekday and date formatted for the locale.',
+  },
+  'recall.intro': {
+    text: 'Describe what you ate or drank, with amounts the way you would say them. Add photos if you have them.',
+    note: 'Instruction above the text box on the fill-in screen. Plain, friendly. Two short sentences.',
+  },
+  'recall.placeholder': {
+    text: '1 apple and one small standard Snickers',
+    note: 'Example text shown greyed out inside the empty text box, to show how a description can look: casual, with amounts in everyday units. Replace with an equally natural example in the target language (any common snack or food works).',
+  },
+  'recall.photos': {
+    text: 'Photos (optional)',
+    note: 'Heading above the optional photos on the fill-in screen. Max 24 characters.',
+  },
+  'recall.removePhoto': {
+    text: 'Remove photo',
+    note: 'Accessibility label (read aloud, not shown) of the small x button on a photo thumbnail.',
+  },
+  'recall.suggest': {
+    text: 'Suggest items',
+    note: 'Main button on the fill-in screen that sends the text (and photos) to the AI model and shows the resulting items for editing. Imperative, max 20 characters.',
+  },
+  'recall.analyzing': {
+    text: 'Reading your description…',
+    note: 'Status text with a spinner while the AI model turns the typed description into food items. Ends with an ellipsis character. Max 32 characters.',
+  },
+  'recall.editText': {
+    text: 'Edit text',
+    note: 'Button on the result of the fill-in screen that goes back to the text box with the text kept. Imperative, max 16 characters.',
+  },
+  'leftovers.title': {
+    text: 'Leftovers',
+    note: 'Title of the screen, and label of the button on a meal, for logging that part of the meal was left uneaten. Leftovers of food (not of a data record). One word.',
+  },
+  'leftovers.intro': {
+    text: 'How much of each item did you eat? A photo of what is left can fill this in for you.',
+    note: 'Instruction at the top of the leftovers screen. Plain, friendly. Two short sentences.',
+  },
+  'leftovers.photo': {
+    text: 'Photograph what is left',
+    note: 'Button that opens the camera to photograph the leftovers on the plate. Imperative, max 28 characters. The photo is only analysed and is not saved.',
+  },
+  'leftovers.analyzing': {
+    text: 'Looking at what is left…',
+    note: 'Status text with a spinner while the AI model estimates how much of each item remains in the photo. Ends with an ellipsis character. Max 32 characters.',
+  },
+  'leftovers.filled': {
+    text: 'Filled in from the photo. Check the shares and adjust them if needed.',
+    note: 'Message shown after the leftovers photo was analysed and the eaten shares were filled in. Asks the user to check them. One or two short sentences.',
+  },
+  'leftovers.inedible': {
+    text: 'Bones, peel and other parts you would not eat do not count as leftovers.',
+    note: 'Hint on the leftovers screen. One sentence.',
+  },
+  'leftovers.served': {
+    text: 'Served {{grams}} g',
+    note: 'Under a food item on the leftovers screen: the weight that was on the plate. {{grams}} is a number formatted for the locale. Keep "g". Max 20 characters.',
+  },
+  'leftovers.eaten': {
+    text: 'Eaten {{grams}} g',
+    note: 'Under a food item on the leftovers screen: the weight that was eaten after leftovers. {{grams}} is a number formatted for the locale. Keep "g". Max 20 characters.',
+  },
+  'leftovers.share.none': {
+    text: '0',
+    note: 'Button on the leftovers screen: nothing of the item was eaten. A bare digit, normally unchanged.',
+  },
+  'leftovers.share.quarter': {
+    text: '¼',
+    note: 'Button on the leftovers screen: a quarter of the item was eaten. Keep the fraction character.',
+  },
+  'leftovers.share.half': {
+    text: '½',
+    note: 'Button on the leftovers screen: half of the item was eaten. Keep the fraction character.',
+  },
+  'leftovers.share.threeQuarters': {
+    text: '¾',
+    note: 'Button on the leftovers screen: three quarters of the item were eaten. Keep the fraction character.',
+  },
+  'leftovers.share.all': {
+    text: 'All',
+    note: 'Button on the leftovers screen: all of the item was eaten, so nothing was left. Also undoes earlier leftovers. One word, max 8 characters.',
+  },
+  'leftovers.percent': {
+    text: 'Percent eaten',
+    note: 'Accessibility label (read aloud, not shown) of the numeric field where the user types the eaten share of an item as a percentage.',
+  },
+  'leftovers.percentSign': {
+    text: '%',
+    note: 'Percent sign shown after the numeric field where the user types the eaten share. Normally unchanged.',
+  },
+  'leftovers.save': {
+    text: 'Save leftovers',
+    note: 'Button on the leftovers screen that stores the eaten shares for the meal. Imperative, max 20 characters.',
+  },
+  'item.leftover.summary': {
+    text: 'Served {{served}} g, eaten {{eaten}} g',
+    note: 'Line under a food item in a saved meal that has leftovers: the weight on the plate and the weight eaten. Both are numbers formatted for the locale. Keep "g". Max 36 characters.',
+  },
+  'item.served.hint': {
+    text: 'Changing the amount changes what was served. The eaten share stays the same.',
+    note: 'Hint under the gram field of a food item that has leftovers. The number typed there is the served weight, and the eaten weight follows with the same share. One or two short sentences.',
+  },
+  'item.grams.served': {
+    text: 'grams served',
+    note: 'Label next to the numeric field of a food item that has leftovers: the field then holds the weight that was served, not eaten. Lowercase, max 14 characters.',
+  },
+  'profile.title': {
+    text: 'Profile and goal',
+    note: 'Title of the screen with the user\'s profile (used for a first estimate of energy needs) and weight goal. Max 24 characters.',
+  },
+  'profile.intro': {
+    text: 'Used only for a first estimate of your energy needs. Your own weight data takes over as it comes in.',
+    note: 'Introduction at the top of the profile screen. Reassuring: the profile matters less over time. One or two sentences.',
+  },
+  'profile.sex': {
+    text: 'Sex for the formula',
+    note: 'Heading above the choice of sex on the profile screen. It selects a version of a standard formula for resting energy use, not a statement of identity. Max 24 characters.',
+  },
+  'profile.sex.male': {
+    text: 'Male',
+    note: 'Choice button for the formula: male version. One word.',
+  },
+  'profile.sex.female': {
+    text: 'Female',
+    note: 'Choice button for the formula: female version. One word.',
+  },
+  'profile.sex.unspecified': {
+    text: 'Prefer not to say',
+    note: 'Choice button for the formula: the user does not want to say; the app then uses the midpoint of the two versions. Max 20 characters.',
+  },
+  'profile.sex.note': {
+    text: 'The formula for resting energy use differs between sexes. If you prefer not to say, it uses the midpoint.',
+    note: 'Short explanation of why sex is asked, under the choice. Neutral and respectful. One or two sentences.',
+  },
+  'profile.birthYear': {
+    text: 'Birth year',
+    note: 'Label of the numeric field for the year of birth (four digits). Max 16 characters.',
+  },
+  'profile.height': {
+    text: 'Height (cm)',
+    note: 'Label of the numeric field for body height in centimetres. Keep "cm". Max 16 characters.',
+  },
+  'profile.activity.title': {
+    text: 'Activity',
+    note: 'Heading of the profile section about how active the user is (steps, work, exercise). One word.',
+  },
+  'profile.activity.hint': {
+    text: 'Describe a normal week in your own words. The Read button turns it into the fields below, which you can also fill in by hand.',
+    note: 'Instruction above the free-text activity field. "Read" refers to the button next to it. Two short sentences.',
+  },
+  'profile.activity.placeholder': {
+    text: 'About 8,000 steps a day, cycle to work, gym twice a week',
+    note: 'Example shown greyed out in the empty activity text box. Casual, with steps, commuting and exercise. Replace with an equally natural example in the target language.',
+  },
+  'profile.read': {
+    text: 'Read',
+    note: 'Button next to the activity text that sends the text to an AI model, which fills in the structured fields below. Imperative, one word, max 10 characters.',
+  },
+  'profile.steps': {
+    text: 'Steps per day (optional)',
+    note: 'Label of the numeric field for the average number of steps per day; may be left empty. Max 28 characters.',
+  },
+  'profile.work': {
+    text: 'The rest of your day',
+    note: 'Heading above the choice of how physically active the user\'s waking day is, apart from steps and exercise (e.g. desk job vs. physical job). Max 26 characters.',
+  },
+  'profile.work.seated': {
+    text: 'Mostly seated',
+    note: 'Choice button: the waking day is mostly spent sitting. Max 16 characters.',
+  },
+  'profile.work.standing': {
+    text: 'Mostly standing',
+    note: 'Choice button: the waking day is mostly spent standing or on the feet. Max 16 characters.',
+  },
+  'profile.work.physical': {
+    text: 'Physical work',
+    note: 'Choice button: the day involves physical labour. Max 16 characters.',
+  },
+  'profile.sessions': {
+    text: 'Exercise sessions',
+    note: 'Heading above the list of regular exercise sessions (e.g. gym twice a week). Max 24 characters.',
+  },
+  'profile.session.label': {
+    text: 'What',
+    note: 'Label of the text field naming an exercise session (e.g. "cycling to work"). One word.',
+  },
+  'profile.session.minutes': {
+    text: 'Minutes',
+    note: 'Label of the numeric field for the length of one exercise session in minutes. One word.',
+  },
+  'profile.session.times': {
+    text: 'Times a week',
+    note: 'Label of the numeric field for how many times a week an exercise session happens. Max 16 characters.',
+  },
+  'profile.session.light': {
+    text: 'Light',
+    note: 'Choice button for exercise intensity: light, like an easy walk. One word.',
+  },
+  'profile.session.moderate': {
+    text: 'Moderate',
+    note: 'Choice button for exercise intensity: moderate, like cycling or a brisk walk. One word.',
+  },
+  'profile.session.vigorous': {
+    text: 'Vigorous',
+    note: 'Choice button for exercise intensity: hard, like running or intense training. One word.',
+  },
+  'profile.session.counted': {
+    text: 'Already counted in my steps',
+    note: 'Label of a switch on an exercise session: the walking or running is already part of the daily step count, so it should not be counted twice. Max 32 characters.',
+  },
+  'profile.session.add': {
+    text: 'Add session',
+    note: 'Button that adds one more exercise session. Imperative, max 18 characters.',
+  },
+  'profile.session.remove': {
+    text: 'Remove session',
+    note: 'Accessibility label (read aloud, not shown) of the button that removes an exercise session.',
+  },
+  'profile.save': {
+    text: 'Save profile',
+    note: 'Button that stores the profile. Imperative, max 20 characters.',
+  },
+  'profile.saved': {
+    text: 'Saved.',
+    note: 'Short confirmation shown after the profile or a choice was stored. One word.',
+  },
+  'profile.saveFailed': {
+    text: 'Could not save. Try again.',
+    note: 'Shown when storing the profile or goal failed. Calm, max 36 characters.',
+  },
+  'profile.error.birthYear': {
+    text: 'Enter a birth year between 1900 and {{year}}.',
+    note: 'Validation message under the birth year field. {{year}} is the current year, a four-digit number without thousands separator.',
+  },
+  'profile.error.height': {
+    text: 'Enter a height between 100 and 250 cm.',
+    note: 'Validation message under the height field. Keep the numbers and "cm".',
+  },
+  'profile.error.steps': {
+    text: 'Enter steps as a whole number up to 100,000, or leave it empty.',
+    note: 'Validation message for the steps per day field.',
+  },
+  'profile.error.session': {
+    text: 'Check each session: up to 600 minutes and up to 28 times a week.',
+    note: 'Validation message when an exercise session has minutes or times per week outside the allowed range.',
+  },
+  'goal.title': {
+    text: 'Goal',
+    note: 'Heading of the section where the user chooses how fast their weight should change (lose, keep or gain). One word.',
+  },
+  'goal.intro': {
+    text: 'How fast should your weight change? A goal starts after the baseline period, and a change starts with the next week.',
+    note: 'Explanation at the top of the goal section. The baseline period is the first weeks when no goal applies. Two short sentences.',
+  },
+  'goal.lose': {
+    text: 'Lose {{kg}} kg a week',
+    note: 'Choice button for a weight loss goal. {{kg}} is a number like 0.5, formatted for the locale. Max 24 characters.',
+  },
+  'goal.maintain': {
+    text: 'Keep my weight',
+    note: 'Choice button for the goal of keeping weight stable. Max 24 characters.',
+  },
+  'goal.gain': {
+    text: 'Gain {{kg}} kg a week',
+    note: 'Choice button for a weight gain goal. {{kg}} is a number like 0.25, formatted for the locale. Max 24 characters.',
+  },
+  'goal.limited': {
+    text: 'Some rates are not offered for your age and weight, to stay safe.',
+    note: 'Shown when some weight loss rates are hidden because the user is under 18 or underweight, or would lose more than 1% of body weight a week. Calm, factual, one sentence.',
+  },
+  'weight.title': {
+    text: 'Weight',
+    note: 'Title of the screen for logging and reviewing body weight. One word.',
+  },
+  'weight.kg': {
+    text: 'Weight (kg)',
+    note: 'Label of the numeric field for body weight in kilograms. Keep "kg". Max 16 characters.',
+  },
+  'weight.invalid': {
+    text: 'Enter a weight between 25 and 350 kg.',
+    note: 'Validation message under the weight field. Keep the numbers and "kg".',
+  },
+  'weight.when': {
+    text: 'When',
+    note: 'Heading above the choice of when the weigh-in was done. One word.',
+  },
+  'weight.now': {
+    text: 'Now',
+    note: 'Choice button: the weigh-in happened just now. One word.',
+  },
+  'weight.earlier': {
+    text: 'Earlier day',
+    note: 'Choice button: log the weigh-in for an earlier day, shown with arrows to pick the day. Max 16 characters.',
+  },
+  'weight.morning': {
+    text: 'Before eating',
+    note: 'Label of a switch on the weigh-in form, on by default: the user weighed themselves before eating or drinking, which gives a steadier reading. Max 20 characters.',
+  },
+  'weight.morning.hint': {
+    text: 'Weighing before you eat or drink gives a steadier trend.',
+    note: 'Hint next to the "before eating" switch. One short sentence.',
+  },
+  'weight.add': {
+    text: 'Add weigh-in',
+    note: 'Button that stores the weight that was typed. A weigh-in is one measurement of body weight. Imperative, max 20 characters.',
+  },
+  'weight.saveFailed': {
+    text: 'Could not save the weigh-in. Try again.',
+    note: 'Shown when storing a weigh-in failed. Calm, one sentence.',
+  },
+  'weight.list': {
+    text: 'Weigh-ins',
+    note: 'Heading above the list of stored weigh-ins. Plural noun.',
+  },
+  'weight.empty': {
+    text: 'No weigh-ins yet.',
+    note: 'Placeholder when the list of weigh-ins is empty. One line.',
+  },
+  'weight.entry': {
+    text: '{{kg}} kg',
+    note: 'A stored weigh-in in the list. {{kg}} is a number with one decimal, formatted for the locale. Keep "kg".',
+  },
+  'weight.entry.morning': {
+    text: 'before eating',
+    note: 'Small tag on a weigh-in in the list that was done before eating or drinking. Lowercase, max 16 characters.',
+  },
+  'weight.delete': {
+    text: 'Delete weigh-in',
+    note: 'Accessibility label (read aloud, not shown) of the button that removes one weigh-in from the list.',
+  },
+  'weight.delete.title': {
+    text: 'Delete this weigh-in?',
+    note: 'Title of the confirmation dialog before a weigh-in is removed. Short question.',
+  },
+  'weight.delete.body': {
+    text: 'It is removed from your weight trend.',
+    note: 'Body of the confirmation dialog before a weigh-in is removed. One short sentence.',
+  },
+  'weight.chart.label': {
+    text: 'Weight chart: weigh-ins as dots and the trend as a line',
+    note: 'Accessibility label (read aloud, not shown) of the chart on the weight screen.',
+  },
+  'weight.chart.empty': {
+    text: 'The chart appears after your first weigh-in.',
+    note: 'Shown instead of the chart before any weigh-in exists. One sentence.',
+  },
+  'weight.chart.dots': {
+    text: 'Weigh-ins',
+    note: 'Legend entry of the chart: the dots are individual weigh-ins. Plural noun, max 16 characters.',
+  },
+  'weight.chart.line': {
+    text: 'Trend',
+    note: 'Legend entry of the chart: the line is the smoothed weight trend. One word.',
+  },
+  'weight.know.title': {
+    text: 'What the app knows',
+    note: 'Heading of the block on the weight screen that tells the user how well the app currently knows their energy needs. Max 24 characters.',
+  },
+  'weight.know.maintenance': {
+    text: 'Your energy needs are about {{kcal}} kcal a day, very likely between {{low}} and {{high}}.',
+    note: 'The app\'s current estimate of how many kcal a day keep the user\'s weight stable (maintenance), with a range it is very likely within (two standard errors). {{kcal}}, {{low}} and {{high}} are whole numbers formatted for the locale. Plain, honest about uncertainty.',
+  },
+  'weight.know.formula': {
+    text: 'The estimate starts from a formula based on your profile.',
+    note: 'Explains where the estimate comes from at first. One sentence.',
+  },
+  'weight.know.data': {
+    text: 'About {{percent}} % of it now comes from your own data.',
+    note: 'How much of the estimate comes from the user\'s own logged data rather than the formula. {{percent}} is a whole number 0 to 100. Keep the percent sign convention of the target language.',
+  },
+  'weight.know.guidance': {
+    text: 'Weigh yourself daily in the morning if you can, after the toilet and before eating or drinking. Three times a week is the practical minimum. Any frequency works, though the estimate settles sooner with more weigh-ins.',
+    note: 'Practical advice at the end of the block. Friendly, not pushy; the user decides how often. Three or four sentences.',
+  },
+  'weight.know.needProfile': {
+    text: 'Add your profile to see an estimate.',
+    note: 'Shown instead of the estimate when the user has no profile yet. One line.',
+  },
+  'weight.know.needWeight': {
+    text: 'Log a weigh-in to see an estimate.',
+    note: 'Shown instead of the estimate when the user has no weigh-in yet. One line.',
+  },
+  'settings.day.title': {
+    text: 'Day and week',
+    note: 'Heading of the settings card for when a day and a week start. Max 20 characters.',
+  },
+  'settings.day.switch': {
+    text: 'A new day starts at',
+    note: 'Label of the control that sets the clock time at which one day ends and the next begins. A time follows, e.g. 04:00. Max 24 characters.',
+  },
+  'settings.day.hint': {
+    text: 'A late night still counts toward the day before. Changing this never moves meals already logged.',
+    note: 'Explanation under the day switch time. Two short sentences.',
+  },
+  'settings.day.earlier': {
+    text: 'Start the day 30 minutes earlier',
+    note: 'Accessibility label (read aloud, not shown) of the minus button of the day switch time stepper.',
+  },
+  'settings.day.later': {
+    text: 'Start the day 30 minutes later',
+    note: 'Accessibility label (read aloud, not shown) of the plus button of the day switch time stepper.',
+  },
+  'settings.week.start': {
+    text: 'A week starts on',
+    note: 'Label above the choice of the first weekday of the weekly calorie budget. Max 24 characters.',
+  },
+  'settings.week.hint': {
+    text: 'Your goal and weekly budget change at the start of a week.',
+    note: 'Explanation under the week start choice. One sentence.',
+  },
+  'settings.profile': {
+    text: 'Profile and goal',
+    note: 'Button in settings that opens the profile and goal screen. Max 24 characters.',
+  },
+  'settings.weight': {
+    text: 'Weight',
+    note: 'Button in settings that opens the weight screen. One word.',
+  },
 } as const satisfies Record<string, { text: string; note: string }>;
 
 export type SourceKey = keyof typeof source;

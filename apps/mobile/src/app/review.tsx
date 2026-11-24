@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { suggestMeal, type Food, type Lookup, type Meal, type Recipe } from '@scc/core';
+import { DEFAULT_DAY_PREFS, alternativeDay, dayOf, suggestMeal, type Food, type LocalDay, type Lookup, type Meal, type Recipe } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { Button } from '../components/Button';
 import { MealEditor } from '../components/MealEditor';
 import { radius, spacing, useTheme } from '../components/theme';
-import { currentLocale } from '../i18n';
+import { currentLocale, formatDay } from '../i18n';
+import { isLocalDay, mealTimeForDay } from '../features/days';
 import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem } from '../features/editor';
 import { classifyError, isRetryable, NoApiKeyError, type SuggestErrorKind } from '../features/errors';
 import { loadLookup } from '../features/lookup';
@@ -31,6 +32,12 @@ export default function Review() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const base = useRef<Meal | null>(null);
+  // A day passed in (photo for an earlier day) is used as is; otherwise the meal counts toward the day it is logged on,
+  // with a one-tap switch near the day boundary.
+  const { day: dayParam } = useLocalSearchParams<{ day?: string }>();
+  const [day, setDay] = useState<LocalDay | null>(null);
+  const [alt, setAlt] = useState<LocalDay | undefined>(undefined);
+  const [logDay, setLogDay] = useState<LocalDay | null>(null);
   const started = useRef(false);
 
   // The photo is handed over from the in-memory store once and held only by this screen (for retries) until the
@@ -68,7 +75,13 @@ export default function Review() {
       data.logUsage(entries).catch(() => undefined);
 
       const now = Date.now();
-      const meal: Meal = { id: newId(), createdAt: now, updatedAt: now, eatenAt: now, items: suggestion.items.map((s) => s.item), modelId: suggestion.modelId };
+      const prefs = (await data.getSetting('dayPrefs')) ?? DEFAULT_DAY_PREFS;
+      const today = dayOf(now, prefs.switchMinutes);
+      const mealDay = isLocalDay(dayParam) && dayParam <= today ? dayParam : today;
+      setDay(mealDay);
+      setLogDay(mealDay);
+      setAlt(mealDay === today && !isLocalDay(dayParam) ? alternativeDay(now, prefs.switchMinutes) : undefined);
+      const meal: Meal = { id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, today, now), day: mealDay, items: suggestion.items.map((s) => s.item), modelId: suggestion.modelId };
       base.current = meal;
       setLookup(await loadLookup(data, [meal], suggestion.recipes));
       dispatch({ type: 'reset', state: initialState(suggestion.items.map((s) => toEditItem(s.item, s.kind))) });
@@ -76,7 +89,7 @@ export default function Review() {
     } catch (e) {
       setPhase({ name: 'error', kind: classifyError(e) });
     }
-  }, [data, secrets]);
+  }, [data, secrets, dayParam]);
 
   useEffect(() => {
     if (started.current) return;
@@ -92,7 +105,7 @@ export default function Review() {
     setSaving(true);
     setSaveError(false);
     try {
-      const meal = buildMeal(base.current, state, Date.now(), t('item.name'));
+      const meal = buildMeal({ ...base.current, day: day ?? base.current.day }, state, Date.now(), t('item.name'));
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
       await data.saveMeal(meal, recipes);
       router.replace('/');
@@ -133,6 +146,12 @@ export default function Review() {
         <View style={{ gap: spacing.xs }}>
           <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{t('review.noFood.title')}</Text>
           <Text style={{ color: c.muted }}>{t('review.noFood.hint')}</Text>
+        </View>
+      ) : null}
+      {day ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ color: c.muted }}>{t('meal.day', { date: formatDay(day) })}</Text>
+          {alt && logDay ? <Button title={t('review.day.switch', { date: formatDay(day === logDay ? alt : logDay) })} variant="secondary" onPress={() => setDay(day === logDay ? alt : logDay)} /> : null}
         </View>
       ) : null}
       <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked}>

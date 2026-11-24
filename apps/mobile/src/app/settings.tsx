@@ -3,10 +3,18 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_MODEL } from '@scc/providers';
+import { router } from 'expo-router';
+import { DEFAULT_DAY_PREFS, type DayPrefs, type Weekday } from '@scc/core';
 import { useData, useSecrets } from '../data';
 import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
 import { radius, spacing, TOUCH, useTheme } from '../components/theme';
-import { setLanguage, supportedLocales, type SourceKey } from '../i18n';
+import { formatDay, setLanguage, supportedLocales, type SourceKey } from '../i18n';
+import { clockLabel, stepSwitch } from '../features/days';
+
+/** 2026-11-22 is a Sunday, so day 22 + d is the weekday numbered d (0 = Sunday). */
+const SUNDAY_BASE = '2026-11-22';
+const WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
 export default function Settings() {
   const { t, i18n } = useTranslation();
@@ -17,10 +25,20 @@ export default function Settings() {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [prefs, setPrefs] = useState<DayPrefs>(DEFAULT_DAY_PREFS);
 
   useEffect(() => {
     secrets.getApiKey().then((k) => setHasKey(!!k)).catch(() => setHasKey(false));
   }, [secrets]);
+
+  useEffect(() => {
+    data.getSetting('dayPrefs').then((p) => p && setPrefs(p)).catch(() => undefined);
+  }, [data]);
+
+  const changePrefs = (next: DayPrefs) => {
+    setPrefs(next);
+    data.setSetting('dayPrefs', next).catch(() => undefined);
+  };
 
   const chooseLanguage = useCallback(
     async (locale: string) => {
@@ -66,6 +84,33 @@ export default function Settings() {
       </View>
 
       <View style={card}>
+        <Text style={[styles.heading, { color: c.text }]}>{t('settings.day.title')}</Text>
+        <Text style={{ color: c.muted }}>{t('settings.day.switch')}</Text>
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('settings.day.earlier')} disabled={prefs.switchMinutes <= 0} onPress={() => changePrefs({ ...prefs, switchMinutes: stepSwitch(prefs.switchMinutes, -1) })} style={[styles.step, { borderColor: c.primary }, prefs.switchMinutes <= 0 && { opacity: 0.4 }]}>
+            <Text style={{ color: c.primary, fontSize: 22, fontWeight: '700' }}>−</Text>
+          </Pressable>
+          <Text style={{ color: c.text, fontSize: 24, fontWeight: '700', minWidth: 80, textAlign: 'center' }}>{clockLabel(prefs.switchMinutes)}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('settings.day.later')} disabled={prefs.switchMinutes >= 720} onPress={() => changePrefs({ ...prefs, switchMinutes: stepSwitch(prefs.switchMinutes, 1) })} style={[styles.step, { borderColor: c.primary }, prefs.switchMinutes >= 720 && { opacity: 0.4 }]}>
+            <Text style={{ color: c.primary, fontSize: 22, fontWeight: '700' }}>+</Text>
+          </Pressable>
+        </View>
+        <Text style={{ color: c.muted }}>{t('settings.day.hint')}</Text>
+        <Text style={{ color: c.muted }}>{t('settings.week.start')}</Text>
+        <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          {WEEKDAYS.map((d) => (
+            <Chip key={d} label={formatDay(SUNDAY_BASE.replace(/\d+$/, String(22 + d)), { weekday: 'short' })} accessibilityLabel={formatDay(SUNDAY_BASE.replace(/\d+$/, String(22 + d)), { weekday: 'long' })} selected={prefs.weekStart === d} onPress={() => changePrefs({ ...prefs, weekStart: d })} />
+          ))}
+        </View>
+        <Text style={{ color: c.muted }}>{t('settings.week.hint')}</Text>
+      </View>
+
+      <View style={card}>
+        <Button title={t('settings.profile')} variant="secondary" onPress={() => router.push('/profile')} />
+        <Button title={t('settings.weight')} variant="secondary" onPress={() => router.push('/weight')} />
+      </View>
+
+      <View style={card}>
         <Text style={[styles.heading, { color: c.text }]}>{t('settings.apiKey.title')}</Text>
         {hasKey !== null ? <Text style={{ color: c.muted }}>{t(hasKey ? 'settings.apiKey.stored' : 'settings.apiKey.none')}</Text> : null}
         <TextInput
@@ -96,7 +141,8 @@ export default function Settings() {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius, padding: spacing.lg, gap: spacing.md },
   heading: { fontSize: 18, fontWeight: '700' },
-  row: { flexDirection: 'row', gap: spacing.sm },
+  row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   chip: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center' },
+  step: { width: TOUCH, height: TOUCH, borderWidth: 1, borderRadius: radius, alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16 },
 });

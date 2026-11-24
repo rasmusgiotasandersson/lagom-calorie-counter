@@ -76,7 +76,8 @@ function toItem(r: ItemRow): MealItem {
     via: r.via,
     loggedAt: r.logged_at,
     ...(r.served_grams !== null ? { servedGrams: r.served_grams } : {}),
-    ...(ref ? { ref } : {}), ...(suggested ? { suggested } : {}),
+    ...(ref ? { ref } : {}),
+    ...(suggested ? { suggested } : {}),
   };
 }
 
@@ -173,12 +174,7 @@ export class SqlAppData implements AppData {
   }
 
   async firstDay(): Promise<LocalDay | undefined> {
-    const row = await this.db.get<{ day: string | null }>(
-      `SELECT MIN(day) AS day FROM (
-         SELECT day FROM meals WHERE deleted_at IS NULL
-         UNION ALL SELECT day FROM weight_entries WHERE deleted_at IS NULL
-       )`,
-    );
+    const row = await this.db.get<{ day: string | null }>('SELECT MIN(day) AS day FROM meals WHERE deleted_at IS NULL');
     return row?.day ?? undefined;
   }
 

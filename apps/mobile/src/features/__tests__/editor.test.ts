@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Recipe } from '@scc/core';
-import { buildMeal, editorReducer, initialState, manualItem, needsRematch, referencedRecipes, toEditItem } from '../editor';
+import type { MealItem, Recipe } from '@scc/core';
+import { buildMeal, editorReducer, initialState, manualItem, needsRematch, referencedRecipes, toEditItem, withAmount } from '../editor';
 
-const item = (id: string, grams: number, label = id) => ({ id, label, grams });
+const item = (id: string, grams: number, label = id): MealItem => ({ id, label, grams, via: 'photo', loggedAt: 1 });
 const start = () => initialState([toEditItem(item('a', 100)), toEditItem(item('b', 40))]);
 
 describe('editorReducer', () => {
@@ -45,15 +45,56 @@ describe('editorReducer', () => {
 describe('meal building', () => {
   const recipe = (id: string): Recipe => ({ id, name: id, ingredients: [], createdAt: 1, updatedAt: 1 });
   it('keeps only recipes still referenced', () => {
-    const s = initialState([toEditItem({ id: 'x', label: 'x', grams: 1, ref: { kind: 'recipe', recipeId: 'r1' } })]);
+    const s = initialState([toEditItem({ id: 'x', label: 'x', grams: 1, via: 'photo', loggedAt: 1, ref: { kind: 'recipe', recipeId: 'r1' } })]);
     const known = new Map([['r1', recipe('r1')], ['r2', recipe('r2')]]);
     expect(referencedRecipes(s, known).map((r) => r.id)).toEqual(['r1']);
   });
   it('trims labels, falls back for empty ones and bumps updatedAt', () => {
     const s = editorReducer(start(), { type: 'setLabel', id: 'a', label: '  ' });
-    const m = buildMeal({ id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 5, items: [] }, s, 9, 'Item');
+    const m = buildMeal({ id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 5, day: '2026-11-24', items: [] }, s, 9, 'Item');
     expect(m.items[0]!.label).toBe('Item');
     expect(m.updatedAt).toBe(9);
     expect(m.eatenAt).toBe(5);
+  });
+});
+
+describe('items with leftovers', () => {
+  // 100 g served, 75 g eaten.
+  const left = () => initialState([toEditItem({ ...item('a', 75), servedGrams: 100 })]);
+  it('shows the served amount as the base and keeps the eaten share', () => {
+    expect(left().items[0]!.baseGrams).toBe(100);
+    expect(left().items[0]!.share).toBe(0.75);
+  });
+  it('treats an edited amount as the new served amount, rescaled with the same share', () => {
+    const s = editorReducer(left(), { type: 'setGrams', id: 'a', grams: 200 });
+    expect(s.items[0]!.item.servedGrams).toBe(200);
+    expect(s.items[0]!.item.grams).toBe(150);
+  });
+  it('multipliers scale the served amount', () => {
+    const s = editorReducer(left(), { type: 'multiply', id: 'a', factor: 0.5 });
+    expect(s.items[0]!.item.servedGrams).toBe(50);
+    expect(s.items[0]!.item.grams).toBe(37.5);
+  });
+  it('never lets served fall below eaten, including through rounding and zero', () => {
+    for (const grams of [0, 0.3, 10.06, 33.33, 99.99, 1234.567]) {
+      const it = editorReducer(left(), { type: 'setGrams', id: 'a', grams }).items[0]!.item;
+      expect(it.servedGrams ?? it.grams).toBeGreaterThanOrEqual(it.grams);
+    }
+    const rounded = withAmount({ ...item('a', 99.99), servedGrams: 100 }, 10.06, 0.9999);
+    expect(rounded.grams).toBeLessThanOrEqual(rounded.servedGrams!);
+  });
+  it('keeps the share after typing through zero', () => {
+    let s = editorReducer(left(), { type: 'setGrams', id: 'a', grams: 0 });
+    s = editorReducer(s, { type: 'setGrams', id: 'a', grams: 40 });
+    expect(s.items[0]!.item.servedGrams).toBe(40);
+    expect(s.items[0]!.item.grams).toBe(30);
+  });
+  it('items without leftovers keep editing eaten grams', () => {
+    const s = editorReducer(start(), { type: 'setGrams', id: 'a', grams: 120 });
+    expect(s.items[0]!.item.grams).toBe(120);
+    expect(s.items[0]!.item.servedGrams).toBeUndefined();
+  });
+  it('manual items say how they were logged', () => {
+    expect(manualItem('z', '', 100, 7)).toMatchObject({ via: 'manual', loggedAt: 7 });
   });
 });

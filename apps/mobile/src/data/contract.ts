@@ -27,7 +27,7 @@ export interface AppData {
   saveMeal(meal: Meal, newRecipes: readonly Recipe[]): Promise<void>;
   /** Meals counting toward days from..to inclusive, newest first, excluding soft-deleted ones. */
   mealsInDays(from: LocalDay, to: LocalDay): Promise<Meal[]>;
-  /** Earliest day with a meal or a weigh-in. */
+  /** Earliest day with a meal. Weigh-ins may go further back; they do not start the baseline. */
   firstDay(): Promise<LocalDay | undefined>;
   getMeal(id: string): Promise<Meal | undefined>;
   /** Soft delete (sets deletedAt). */

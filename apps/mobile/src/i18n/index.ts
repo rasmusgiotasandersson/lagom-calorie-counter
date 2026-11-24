@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { getLocales } from 'expo-localization';
 import { resources, SOURCE_LOCALE, supportedLocales } from './locales';
+import { localNoon } from '../features/days';
 import type { SourceKey } from './source';
 
 export { supportedLocales, SOURCE_LOCALE };
@@ -42,6 +43,11 @@ export function formatNumber(value: number, options?: Intl.NumberFormatOptions):
 
 export function formatDate(value: Date | number, options?: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(i18n.language, options ?? { dateStyle: 'medium' }).format(value);
+}
+
+/** A date without time zone, formatted from its local noon so the right calendar day shows. */
+export function formatDay(day: string, options?: Intl.DateTimeFormatOptions): string {
+  return formatDate(localNoon(day), options ?? { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 export default i18n;
