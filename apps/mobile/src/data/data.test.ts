@@ -7,6 +7,7 @@ import { SqlFoodDatabase } from './foods';
 import { SqlAppData } from './sqlite';
 import { openNodeDb } from './testing/node-db';
 import { prepareUserDb } from './user-db';
+import BUNDLED_FOODS from '../../assets/data/foods-version.json';
 
 const FOODS_PATH = fileURLToPath(new URL('../../assets/data/foods.db', import.meta.url));
 
@@ -156,6 +157,11 @@ describe('foods.db installation', () => {
     const real = openNodeDb(FOODS_PATH, { readOnly: true });
     expect(await readDataVersion(real)).toMatch(/^\d{4}-\d{2}-\d{2}/);
     expect(await readDataVersion(openNodeDb())).toBeUndefined();
+  });
+
+  it('ships foods-version.json with the same data version as the bundled foods.db', async () => {
+    const real = openNodeDb(FOODS_PATH, { readOnly: true });
+    expect(await readDataVersion(real)).toBe(BUNDLED_FOODS.dataVersion);
   });
 });
 

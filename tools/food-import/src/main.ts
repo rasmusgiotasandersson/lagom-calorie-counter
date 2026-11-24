@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFetcher, mapLimit } from './api';
@@ -7,6 +8,8 @@ import { mapFood, newStats, type ApiClassification, type ApiFoodSummary, type Ap
 const here = path.dirname(fileURLToPath(import.meta.url));
 const toolDir = path.resolve(here, '..');
 const OUT = path.resolve(toolDir, '../../apps/mobile/assets/data/foods.db');
+/** The data version again, as JSON the app bundles in its code, so it knows the bundled version without opening the file. */
+const VERSION_OUT = path.resolve(toolDir, '../../apps/mobile/assets/data/foods-version.json');
 const CONCURRENCY = 4;
 
 interface FoodList {
@@ -44,6 +47,7 @@ async function main() {
   const mapped = foods.map((f) => mapFood(f, stats));
   const dataVersion = new Date().toISOString().slice(0, 10);
   writeFoodsDb(OUT, mapped, dataVersion);
+  writeFileSync(VERSION_OUT, JSON.stringify({ dataVersion }, null, 2) + '\n');
 
   const fmt = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(', ') || '(none)';
   console.log(`Wrote ${OUT}: ${mapped.length} foods, data_version ${dataVersion}`);

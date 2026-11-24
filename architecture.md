@@ -30,7 +30,7 @@ simple-calorie-counter/
 │       │   ├── glossary.json Fixed translations of recurring terms
 │       │   ├── checks.ts    The rules (notes present, keys and placeholders match)
 │       │   └── index.ts     Setup, language switching, locale-aware number and date formatting
-│       └── assets/data/     foods.db, the bundled food database (built by tools/food-import)
+│       └── assets/data/     foods.db, the bundled food database, and foods-version.json (both built by tools/food-import)
 ├── packages/
 │   └── core/                Platform-independent logic, no React Native, no network, no disk
 │       ├── src/nutrients.ts Nutrient catalog and vector math
@@ -137,6 +137,8 @@ Every model call reports token usage, which feeds the usage ledger that cost gua
 | `user.db` | Meals, recipes, weight entries, the user's own foods and name corrections, the usage ledger, settings | The app | Lives on the phone; never replaced |
 
 Splitting them means a food-data update can never touch the user's history, and the user's data stays small and easy to back up, export or sync later. The schemas are plain SQL in `packages/core/src/storage/schema.ts`, so the app (through `expo-sqlite`), the import tool and the tests (through Node's built-in SQLite) all run exactly the same definitions.
+
+**How `foods.db` gets onto the phone.** On launch, the app compares the data version of its installed copy with the bundled one and, when they differ, has expo-sqlite copy the bundled file into place in its own native code. The bundled version comes from `foods-version.json`, which the import tool writes next to `foods.db` and the app compiles into its code, because a database inside the app bundle cannot reliably be opened where it lies; a test fails if the two versions disagree. The app never writes to the database folder itself, since Expo Go does not allow that. An installed copy that cannot be read, for example after a launch interrupted mid-copy, counts as missing and is copied again.
 
 Conventions that make later sync possible without a migration (spec: local-first): every user record has a stable string id, `created_at` and `updated_at`, and deletions set `deleted_at` instead of removing the row. Schema changes are append-only migrations, with the version in SQLite's `user_version`.
 
