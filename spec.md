@@ -66,6 +66,7 @@ People log food in their native language, so localization is built in from the f
 - The goal is a target rate of weight change applied as an offset to effective maintenance.
 - Goal selector: a slider that snaps to a grid in kg/week, including 0 (maintain). Initial grid: -1.0 to +0.5 in 0.25 steps (to be confirmed).
 - Guardrails: a cap on rate of loss, a minimum calorie floor, conservative defaults. This is not a medical app, and aggressive targets are not the easy path.
+- Method: a Kalman filter (a running estimate that weighs each new observation by how certain it is) over trend weight, maintenance, and the unknown extra eaten on days that are not complete. The formula's estimate is the starting point, so the blend toward the data needs no separate rule. Simulated people with known maintenance check that it finds the truth and is right about its own uncertainty.
 - Calibration starts from bias-corrected intake (see Models), so it only has to absorb what the benchmark could not measure: the user's own food, portions and habits.
 
 ### Profile and starting estimate
@@ -76,13 +77,15 @@ People log food in their native language, so localization is built in from the f
 ### Weekly budget
 
 - The user steers by a weekly calorie total: daily target × 7. The week starts on Friday by default and the start day is a setting, so the social days come first and the rest of the week shares the job of compensating for them.
-- Today's target adapts: what is left of the week's budget divided by the days left, including today. Eating more early in the week lowers the remaining days' targets; eating less raises them.
+- The plain daily target is fixed for the week, and calibration moves it from one week to the next. A goal starts, or changes, at a week start: applied mid-week it would judge the days already eaten by the new target and squeeze the rest.
+- Today's target adapts: what is left of the week's budget divided by the days left, including today. Eating more early in the week lowers the remaining days' targets; eating less raises them, to at most 30% above the plain target (provisional).
+- When adapting, a past day that is not complete counts as at least the plain target. Otherwise a day with nothing logged would look like a fast and raise every later target.
 - The adapted daily target never goes below the calorie floor. When the rest of the week cannot absorb an overshoot above the floor, the week ends over budget and the next week starts fresh: no debt is carried over, since compensating across weeks invites a spiral of ever-stricter days. Calibration still sees every calorie, so the weight trend is not fooled.
 - The home screen shows two things: today's intake against today's target, and the week's intake against the weekly budget with what is left per remaining day. Neither is judged by time of day, since meal timing varies and an afternoon with little logged is not a problem.
 
 ### Baseline period
 
-- The first two weeks are for eating normally and logging everything, with the formula's estimate shown for reference and no goal applied. Intake near maintenance avoids the water and glycogen swings of the first weeks of a large deficit or surplus, which would otherwise be read as fat gained or lost, and it builds the logging habit before the user starts steering by it.
+- The first two weeks, up to the next week start, are for eating normally and logging everything, with the formula's estimate shown for reference and no goal applied. Intake near maintenance avoids the water and glycogen swings of the first weeks of a large deficit or surplus, which would otherwise be read as fat gained or lost, and it builds the logging habit before the user starts steering by it.
 - The same swing happens after any large change in intake, such as starting a deficit after the baseline, so the calibration down-weights the weight trend for about ten days after the daily intake changes by more than a few hundred kcal.
 
 ### When a day starts and ends
@@ -223,8 +226,8 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 
 ## Open questions
 
-- Exact goal grid and calorie floor values.
+- Exact goal grid, calorie floor and activity values. Provisional: the grid above, at most 1% of body weight lost per week, no loss for minors or below a BMI (weight in kg over height in metres squared) of 18.5, floors of 1,200 (female), 1,500 (male) and 1,350 (unspecified) kcal a day.
 - What form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
-- How far the adapted daily target may rise when the user has eaten little early in the week (a cap above maintenance, or none).
+- How far the adapted daily target may rise when the user has eaten little early in the week. Provisional: 30% above the plain target.
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
