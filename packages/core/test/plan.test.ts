@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, DEFAULT_DAY_PREFS, makePlan, type DayIntake, type LocalDay, type PlanInput, type Profile, type WeightEntry } from '../src';
+
+const profile: Profile = { sex: 'male', birthYear: 1986, heightCm: 180, activityText: '', activity: { stepsPerDay: 10000, work: 'seated', sessions: [] } };
+const weight = (day: LocalDay, kg = 85): WeightEntry => ({ id: day, createdAt: 0, updatedAt: 0, measuredAt: 0, day, morning: true, kg });
+const base: PlanInput = { today: '2026-11-27', prefs: DEFAULT_DAY_PREFS, profile, goalRate: -0.5, weights: [weight('2026-11-27')], intake: new Map(), firstDay: undefined, savedWeekTarget: undefined };
+const plan = (over: Partial<PlanInput>) => {
+  const r = makePlan({ ...base, ...over });
+  if (!r.ready) throw new Error('not ready');
+  return r.plan;
+};
+
+describe('makePlan', () => {
+  it('says what is missing', () => {
+    expect(makePlan({ ...base, profile: undefined, weights: [] })).toEqual({ ready: false, missing: ['profile', 'weight'] });
+  });
+  it('holds maintenance during the baseline, whatever the goal', () => {
+    const p = plan({});
+    expect(p.baseline).toEqual({ active: true, day: 1 });
+    expect(p.rate).toBe(0);
+    expect(p.weekTarget.dailyKcal).toBeCloseTo(p.estimate);
+  });
+  it('applies the goal after two weeks', () => {
+    const p = plan({ firstDay: addDays(base.today, -14) });
+    expect(p.baseline.active).toBe(false);
+    expect(p.weekTarget.dailyKcal).toBeCloseTo(p.calibration.maintenance - 550);
+  });
+  it('keeps the week target within the week, and replaces it for a new week or goal', () => {
+    const first = plan({ firstDay: '2026-11-01' });
+    const intake = new Map<LocalDay, DayIntake>([['2026-11-27', { kcal: 3000, complete: true }]]);
+    const later = { firstDay: '2026-11-01', today: '2026-11-28', intake, weights: [weight('2026-11-27'), weight('2026-11-28', 87)], savedWeekTarget: first.weekTarget };
+    expect(plan(later)).toMatchObject({ weekTarget: first.weekTarget, weekTargetChanged: false });
+    expect(plan({ ...later, goalRate: -0.25 }).weekTargetChanged).toBe(true);
+    expect(plan({ ...later, today: '2026-12-04' }).weekTargetChanged).toBe(true);
+  });
+  it('never applies a rate that is not allowed', () => {
+    expect(plan({ firstDay: '2026-11-01', goalRate: -1, weights: [weight('2026-11-27', 70)] }).rate).toBe(-0.5);
+  });
+});

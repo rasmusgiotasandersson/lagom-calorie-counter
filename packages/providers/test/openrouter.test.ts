@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OpenRouterModel, ProviderError, parseJsonContent, parseRecognition, recognitionSystemPrompt } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseJsonContent, parseLeftovers, parseRecognition, recognitionSystemPrompt } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -73,5 +73,32 @@ describe('prompts', () => {
   it('name the answer language', () => {
     expect(recognitionSystemPrompt('sv')).toContain('in Swedish');
     expect(recognitionSystemPrompt('en')).toContain('in English');
+  });
+});
+
+describe('recall', () => {
+  const reply = { choices: [{ message: { content: '{"items":[{"name":"äpple","grams":150,"amountFrom":"photo","confidence":0.9,"kind":"primitive"}]}' } }] };
+  it('sends the text and every image, and never takes a weight from a photo that was not sent', async () => {
+    const seen: { body?: any } = {};
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, reply, seen) });
+    const r = await model.recall({ text: '1 äpple', images: [], locale: 'sv', hints: [] });
+    expect(r.items[0]).toMatchObject({ grams: 150, amountFrom: 'text' });
+    const withPhotos = await model.recall({ text: '', images: [image, image], locale: 'sv', hints: [] });
+    expect(withPhotos.items[0]!.amountFrom).toBe('photo');
+    expect(seen.body.messages[1].content).toHaveLength(3);
+  });
+});
+
+describe('leftovers and activity parsing', () => {
+  it('maps shares by number, clamps, and counts unmentioned items as eaten', () => {
+    expect(parseLeftovers({ items: [{ number: 2, remaining: 1.4 }, { number: 9, remaining: 0.5 }, { number: 1, remaining: 'x' }] }, 3)).toEqual([0, 1, 0]);
+    expect(() => parseLeftovers({}, 1)).toThrow(ProviderError);
+  });
+  it('reads activity fields and drops unusable ones', () => {
+    expect(parseActivity({ stepsPerDay: 10000.4, work: 'seated', sessions: [] })).toEqual({ stepsPerDay: 10000, work: 'seated', sessions: [] });
+    expect(parseActivity({ stepsPerDay: null, work: '?', sessions: [{ label: 'gym', minutes: 60, timesPerWeek: 2, intensity: '?' }, { label: 'x' }] })).toEqual({
+      work: 'seated',
+      sessions: [{ label: 'gym', minutes: 60, timesPerWeek: 2, intensity: 'moderate', countedInSteps: false }],
+    });
   });
 });

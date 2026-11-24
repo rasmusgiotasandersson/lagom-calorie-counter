@@ -6,8 +6,19 @@
  */
 
 import type {
+  ActivityFields,
+  ActivityReader,
+  ActivityResult,
   DecompositionRequest,
   DecompositionResult,
+  ImageInput,
+  Intensity,
+  LeftoversEstimator,
+  LeftoversRequest,
+  LeftoversResult,
+  Locale,
+  RecallModel,
+  RecallRequest,
   RecipeDecomposer,
   RecognitionRequest,
   RecognitionResult,
@@ -16,9 +27,17 @@ import type {
   VisionModel,
 } from '@scc/core';
 import {
+  ACTIVITY_SCHEMA,
   DECOMPOSITION_SCHEMA,
+  LEFTOVERS_SCHEMA,
+  LEFTOVERS_SYSTEM_PROMPT,
+  RECALL_SCHEMA,
   RECOGNITION_SCHEMA,
+  activitySystemPrompt,
   decompositionSystemPrompt,
+  leftoversUserText,
+  recallSystemPrompt,
+  recallUserText,
   recognitionSystemPrompt,
   recognitionUserText,
 } from './prompts';
@@ -51,7 +70,9 @@ interface ChatResponse {
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
 }
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer {
+const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
+
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -69,7 +90,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer {
           role: 'user',
           content: [
             { type: 'text', text: recognitionUserText(hints) },
-            { type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } },
+            imagePart(image),
           ],
         },
       ],
@@ -87,6 +108,41 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer {
       DECOMPOSITION_SCHEMA,
     );
     return { ingredients: parseDecomposition(json), modelId, usage };
+  }
+
+  async recall(request: RecallRequest): Promise<RecognitionResult> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: recallSystemPrompt(request.locale) },
+        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints) }, ...request.images.map(imagePart)] },
+      ],
+      RECALL_SCHEMA,
+    );
+    // Without photos no weight can come from one, whatever the model says; and unmarked weights are the user's.
+    const items = parseRecognition(json).map((i) => ({ ...i, amountFrom: request.images.length && i.amountFrom === 'photo' ? ('photo' as const) : ('text' as const) }));
+    return { items, modelId, usage };
+  }
+
+  async estimateLeftovers(request: LeftoversRequest): Promise<LeftoversResult> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: LEFTOVERS_SYSTEM_PROMPT },
+        { role: 'user', content: [{ type: 'text', text: leftoversUserText(request.items) }, imagePart(request.image)] },
+      ],
+      LEFTOVERS_SCHEMA,
+    );
+    return { remaining: parseLeftovers(json, request.items.length), modelId, usage };
+  }
+
+  async readActivity(request: { readonly text: string; readonly locale: Locale }): Promise<ActivityResult> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: activitySystemPrompt(request.locale) },
+        { role: 'user', content: request.text },
+      ],
+      ACTIVITY_SCHEMA,
+    );
+    return { activity: parseActivity(json), modelId, usage };
   }
 
   private async chat(messages: unknown[], schema: { name: string; strict: boolean; schema: object }) {
@@ -155,6 +211,7 @@ export function parseRecognition(json: unknown): RecognizedItem[] {
       grams: it.grams,
       confidence: finite(it.confidence) ? Math.min(1, Math.max(0, it.confidence)) : 0.5,
       kind: it.kind === 'composite' ? 'composite' : 'primitive',
+      ...(it.amountFrom === 'photo' || it.amountFrom === 'text' ? { amountFrom: it.amountFrom } : {}),
     });
   }
   return out;
@@ -165,4 +222,40 @@ export function parseDecomposition(json: unknown): { name: string; grams: number
   return json.ingredients
     .filter((i): i is { name: string; grams: number } => isObj(i) && typeof i.name === 'string' && i.name.trim() !== '' && finite(i.grams) && i.grams > 0)
     .map((i) => ({ name: i.name.trim(), grams: i.grams }));
+}
+
+/** Shares by position; an item the model does not mention counts as eaten. */
+export function parseLeftovers(json: unknown, count: number): number[] {
+  if (!isObj(json) || !Array.isArray(json.items)) throw new ProviderError('Leftovers output has no items array');
+  const out = Array.from({ length: count }, () => 0);
+  for (const it of json.items) {
+    if (!isObj(it) || !finite(it.number) || !finite(it.remaining)) continue;
+    const i = it.number - 1;
+    if (Number.isInteger(i) && i >= 0 && i < count) out[i] = Math.min(1, Math.max(0, it.remaining));
+  }
+  return out;
+}
+
+/** Validate and clamp to plausible ranges; the user sees and corrects the fields anyway. */
+export function parseActivity(json: unknown): ActivityFields {
+  if (!isObj(json)) throw new ProviderError('Activity output is not an object');
+  const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+  const sessions = (Array.isArray(json.sessions) ? json.sessions : []).flatMap((s: unknown) =>
+    isObj(s) && typeof s.label === 'string' && finite(s.minutes) && finite(s.timesPerWeek) && s.minutes > 0 && s.timesPerWeek > 0
+      ? [
+          {
+            label: s.label.trim(),
+            minutes: clamp(s.minutes, 600),
+            timesPerWeek: clamp(s.timesPerWeek, 28),
+            intensity: (s.intensity === 'light' || s.intensity === 'vigorous' ? s.intensity : 'moderate') as Intensity,
+            countedInSteps: s.countedInSteps === true,
+          },
+        ]
+      : [],
+  );
+  return {
+    ...(finite(json.stepsPerDay) && json.stepsPerDay > 0 ? { stepsPerDay: Math.round(clamp(json.stepsPerDay, 60_000)) } : {}),
+    work: json.work === 'standing' || json.work === 'physical' ? json.work : 'seated',
+    sessions,
+  };
 }

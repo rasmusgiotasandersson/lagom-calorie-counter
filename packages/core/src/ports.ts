@@ -4,6 +4,7 @@
  */
 
 import type { Food, Locale } from './model';
+import type { ActivityFields } from './profile';
 
 /** One item the vision model sees in a photo. */
 export interface RecognizedItem {
@@ -14,6 +15,8 @@ export interface RecognizedItem {
   readonly confidence: number;
   /** Primitive foods are looked up directly; composite dishes go through recipe decomposition. */
   readonly kind: 'primitive' | 'composite';
+  /** Where the weight comes from. The gram correction was measured on photos, so it applies only there. Absent means photo. */
+  readonly amountFrom?: 'photo' | 'text';
 }
 
 export interface TokenUsage {
@@ -23,8 +26,13 @@ export interface TokenUsage {
   readonly costUsd?: number;
 }
 
+export interface ImageInput {
+  readonly base64: string;
+  readonly mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
 export interface RecognitionRequest {
-  readonly image: { readonly base64: string; readonly mimeType: 'image/jpeg' | 'image/png' | 'image/webp' };
+  readonly image: ImageInput;
   readonly locale: Locale;
   /** Recently and frequently logged item names, passed as hints the photo overrides (spec: Context hints). */
   readonly hints: readonly string[];
@@ -69,4 +77,44 @@ export interface FoodDatabase {
   search(query: string, locale: Locale, limit: number): Promise<readonly FoodMatch[]>;
   get(id: string): Promise<Food | undefined>;
   getMany(ids: readonly string[]): Promise<ReadonlyMap<string, Food>>;
+}
+
+/** Filling gaps: what the user remembers eating, in their own words and units, with optional photos. */
+export interface RecallRequest {
+  readonly text: string;
+  readonly images: readonly ImageInput[];
+  readonly locale: Locale;
+  readonly hints: readonly string[];
+}
+
+export interface RecallModel {
+  recall(request: RecallRequest): Promise<RecognitionResult>;
+}
+
+export interface LeftoversRequest {
+  readonly image: ImageInput;
+  readonly locale: Locale;
+  /** What was served, as the user confirmed it. The order identifies the items. */
+  readonly items: readonly { readonly name: string; readonly grams: number }[];
+}
+
+export interface LeftoversResult {
+  /** Share of each item that remains uneaten, 0..1, in the order of the request. */
+  readonly remaining: readonly number[];
+  readonly modelId: string;
+  readonly usage: TokenUsage;
+}
+
+export interface LeftoversEstimator {
+  estimateLeftovers(request: LeftoversRequest): Promise<LeftoversResult>;
+}
+
+export interface ActivityResult {
+  readonly activity: ActivityFields;
+  readonly modelId: string;
+  readonly usage: TokenUsage;
+}
+
+export interface ActivityReader {
+  readActivity(request: { readonly text: string; readonly locale: Locale }): Promise<ActivityResult>;
 }

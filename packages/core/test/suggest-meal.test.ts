@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameMatchScore, suggestMeal, type Food, type FoodDatabase, type SuggestDeps } from '../src';
+import { nameMatchScore, suggestFromRecall, suggestMeal, type Food, type FoodDatabase, type SuggestDeps } from '../src';
 
 const food = (id: string, sv: string): Food => ({ id, source: 'lmv', names: { sv }, per100g: { ENERC_KCAL: 100 } });
 const catalog = [food('lmv:1', 'Potatis kokt'), food('lmv:2', 'Köttbullar nöt stekta'), food('lmv:3', 'Gräddsås'), food('lmv:4', 'Lingonsylt'), food('lmv:5', 'Pasta kokt'), food('lmv:6', 'Köttfärssås')];
@@ -77,5 +77,16 @@ describe('suggestMeal', () => {
     );
     expect(s.items[2]!.item.ref).toBeUndefined();
     expect(s.recipes).toEqual([]);
+  });
+
+  it('turns a recall into the same kind of suggestion, with stated amounts untouched', async () => {
+    const recall = {
+      async recall() {
+        return { modelId: 'v', usage, items: [{ name: 'kokt potatis', grams: 100, confidence: 0.9, kind: 'primitive' as const, amountFrom: 'text' as const }] };
+      },
+    };
+    const s = await suggestFromRecall({ ...deps(), recall }, { text: 'två potatisar', images: [], locale: 'sv', hints: [] });
+    expect(s.items[0]!.item).toMatchObject({ grams: 100, via: 'recall', ref: { kind: 'food', foodId: 'lmv:1' } });
+    expect(s.calls[0]!.purpose).toBe('recall');
   });
 });

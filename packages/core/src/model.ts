@@ -3,6 +3,7 @@
  * a schema migration (spec: Architecture). Times are epoch milliseconds (UTC).
  */
 
+import type { LocalDay } from './days';
 import type { NutrientVector } from './nutrients';
 
 /** A BCP 47 language tag such as "sv" or "en". Core logic never assumes a particular one. */
@@ -53,11 +54,19 @@ export interface Recipe extends RecordMeta {
 /** What one logged item resolves to: a single food, or a recipe scaled to the item's weight. */
 export type ItemRef = { readonly kind: 'food'; readonly foodId: string } | { readonly kind: 'recipe'; readonly recipeId: string };
 
+/** How an item was logged: from a photo at the time, filled in afterwards in the user's words, or added by hand. */
+export type LoggedVia = 'photo' | 'recall' | 'manual';
+
 export interface MealItem {
   readonly id: string;
   /** Label shown to the user, in the language it was given. */
   readonly label: string;
+  /** Eaten. */
   readonly grams: number;
+  /** Set once leftovers are logged: what was on the plate. Undoing leftovers sets grams back to this. */
+  readonly servedGrams?: number;
+  readonly via: LoggedVia;
+  readonly loggedAt: number;
   /** Unresolved until the user or the matcher picks a food or recipe. */
   readonly ref?: ItemRef;
   /** The model's original suggestion, kept to measure how much the user corrects it. */
@@ -66,6 +75,8 @@ export interface MealItem {
 
 export interface Meal extends RecordMeta {
   readonly eatenAt: number;
+  /** The day it counts toward, decided when logged (spec: When a day starts and ends). */
+  readonly day: LocalDay;
   readonly items: readonly MealItem[];
   /** The model that produced the suggestion, if any. */
   readonly modelId?: string;
@@ -73,5 +84,22 @@ export interface Meal extends RecordMeta {
 
 export interface WeightEntry extends RecordMeta {
   readonly measuredAt: number;
+  readonly day: LocalDay;
+  /** Weighed before eating or drinking. */
+  readonly morning: boolean;
   readonly kg: number;
+}
+
+/** The user's statement that everything eaten and drunk on a day is logged. Absent means not complete. */
+export interface DayCompletion {
+  readonly day: LocalDay;
+  readonly completedAt: number;
+}
+
+/** The plain daily target a week is steered by, fixed when the week is first opened or its goal is changed. */
+export interface WeekTarget {
+  readonly weekStart: LocalDay;
+  readonly dailyKcal: number;
+  readonly maintenance: number;
+  readonly rateKgPerWeek: number;
 }

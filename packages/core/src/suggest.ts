@@ -3,7 +3,7 @@
  * correction (spec: Models). The raw estimate is kept in `suggested`, so the correction can be re-derived later.
  */
 
-import type { MealItem } from './model';
+import type { LoggedVia, MealItem } from './model';
 import type { RecognitionResult } from './ports';
 
 export interface ModelProfile {
@@ -12,12 +12,19 @@ export interface ModelProfile {
   readonly gramsFactor: number;
 }
 
-export function suggestedItems(result: RecognitionResult, profile: ModelProfile, newId: () => string): MealItem[] {
+export function suggestedItems(
+  result: RecognitionResult,
+  profile: ModelProfile,
+  newId: () => string,
+  logged: { readonly via: LoggedVia; readonly at: number },
+): MealItem[] {
   if (!(profile.gramsFactor > 0)) throw new RangeError(`gramsFactor must be positive, got ${profile.gramsFactor}`);
   return result.items.map((item) => ({
     id: newId(),
     label: item.name,
-    grams: Math.round(item.grams * profile.gramsFactor),
+    grams: Math.round(item.grams * (item.amountFrom === 'text' ? 1 : profile.gramsFactor)),
+    via: logged.via,
+    loggedAt: logged.at,
     suggested: { label: item.name, grams: item.grams, confidence: item.confidence },
   }));
 }

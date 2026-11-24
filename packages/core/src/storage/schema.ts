@@ -119,7 +119,7 @@ export const USER_MIGRATIONS: readonly string[] = [
     id TEXT PRIMARY KEY,
     at INTEGER NOT NULL,
     mode TEXT NOT NULL,               -- byok | hosted
-    purpose TEXT NOT NULL,            -- recognize | decompose | translate
+    purpose TEXT NOT NULL,            -- ModelCall purpose: recognize | decompose | recall | leftovers | activity
     model_id TEXT NOT NULL,
     input_tokens INTEGER NOT NULL,
     output_tokens INTEGER NOT NULL,
@@ -127,6 +127,32 @@ export const USER_MIGRATIONS: readonly string[] = [
   );
 
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- JSON values, e.g. locale
+  `,
+  `
+  -- The day a meal counts toward. Existing meals get theirs from the default 04:00 switch.
+  ALTER TABLE meals ADD COLUMN day TEXT NOT NULL DEFAULT '';
+  UPDATE meals SET day = strftime('%Y-%m-%d', eaten_at / 1000 - 14400, 'unixepoch', 'localtime');
+  CREATE INDEX meals_day ON meals (day);
+
+  ALTER TABLE meal_items ADD COLUMN served_grams REAL;             -- set once leftovers are logged; grams is what was eaten
+  ALTER TABLE meal_items ADD COLUMN via TEXT NOT NULL DEFAULT 'photo';  -- photo | recall | manual
+  ALTER TABLE meal_items ADD COLUMN logged_at INTEGER NOT NULL DEFAULT 0;
+  UPDATE meal_items SET logged_at = (SELECT created_at FROM meals WHERE meals.id = meal_items.meal_id);
+
+  ALTER TABLE weight_entries ADD COLUMN day TEXT NOT NULL DEFAULT '';
+  ALTER TABLE weight_entries ADD COLUMN morning INTEGER NOT NULL DEFAULT 1;  -- before eating
+  UPDATE weight_entries SET day = strftime('%Y-%m-%d', measured_at / 1000 - 14400, 'unixepoch', 'localtime');
+
+  -- Days marked complete; a missing row or a null completed_at means not complete.
+  CREATE TABLE days (day TEXT PRIMARY KEY, completed_at INTEGER, updated_at INTEGER NOT NULL);
+
+  CREATE TABLE week_targets (
+    week_start TEXT PRIMARY KEY,
+    daily_kcal REAL NOT NULL,
+    maintenance REAL NOT NULL,
+    rate_kg_per_week REAL NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
   `,
 ];
 

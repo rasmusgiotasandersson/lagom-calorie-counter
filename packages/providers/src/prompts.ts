@@ -65,6 +65,128 @@ export const RECOGNITION_SCHEMA = {
   },
 } as const;
 
+export function recallSystemPrompt(locale: Locale): string {
+  const language = languageName(locale);
+  return [
+    'You turn what a person remembers eating or drinking into a list of foods for a nutrition-tracking app. They write in their own words and units, possibly with photos.',
+    '',
+    'List each distinct food or drink. For each item give:',
+    `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition.`,
+    '- grams: the edible weight. When the person states an amount in any unit (pieces, cups, packs, decilitres, grams), convert exactly that amount, using the usual size of that food or the standard size of a named product. Never adjust a stated amount. When no amount is stated, estimate it from a photo if one shows it, otherwise use a typical portion.',
+    '- amountFrom: "photo" only if you judged the weight from a photo; otherwise "text".',
+    '- confidence: 0 to 1, how sure you are of both the food and the weight.',
+    '- kind: "primitive" for a single food that a food composition database lists directly; "composite" for a mixed dish that should be broken into ingredients.',
+    '',
+    'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
+    'Answer with JSON only, matching the schema.',
+  ].join('\n');
+}
+
+export function recallUserText(text: string, hints: readonly string[]): string {
+  return [
+    `What the person wrote:\n${text.trim() || '(no text, see the photos)'}`,
+    ...(hints.length ? [`For reference, the person often logs: ${hints.join('; ')}. These are hints for naming only.`] : []),
+  ].join('\n\n');
+}
+
+export const RECALL_SCHEMA = {
+  name: 'food_recall',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name', 'grams', 'amountFrom', 'confidence', 'kind'],
+          properties: {
+            name: { type: 'string' },
+            grams: { type: 'number' },
+            amountFrom: { type: 'string', enum: ['photo', 'text'] },
+            confidence: { type: 'number' },
+            kind: { type: 'string', enum: ['primitive', 'composite'] },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+export const LEFTOVERS_SYSTEM_PROMPT = [
+  'You estimate what a person left uneaten, for a nutrition-tracking app. You get the list of what was served, numbered, with weights, and a photo of what remains.',
+  'For every number in the list, give the share of the served amount that is still there, from 0 (all eaten) to 1 (untouched). Judge each food against its own served weight. Bones, peel, shells and packaging are not leftovers. A food you cannot see is 0.',
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+export function leftoversUserText(items: readonly { readonly name: string; readonly grams: number }[]): string {
+  return ['Served:', ...items.map((it, i) => `${i + 1}. ${it.name}, ${Math.round(it.grams)} g`), '', 'The photo shows what is left.'].join('\n');
+}
+
+export const LEFTOVERS_SCHEMA = {
+  name: 'leftovers',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['number', 'remaining'],
+          properties: { number: { type: 'integer' }, remaining: { type: 'number' } },
+        },
+      },
+    },
+  },
+} as const;
+
+export function activitySystemPrompt(locale: Locale): string {
+  return [
+    "You turn a person's description of their physical activity into structured fields. A fixed formula uses the fields; do not calculate energy yourself.",
+    '- stepsPerDay: average steps a day, or null if steps are not mentioned and cannot be taken directly from what is said.',
+    '- work: what most of their waking day is like, apart from steps and exercise: "seated" (desk work, studying, driving, or not said), "standing" (shop, teaching, kitchen), "physical" (construction, farm work, nursing on the move).',
+    `- sessions: regular exercise and active transport. label in ${languageName(locale)}, short; minutes per occasion; timesPerWeek (a commute both ways counts as two); intensity: "light" (easy walking, yoga), "moderate" (brisk cycling, strength training, swimming at ease), "vigorous" (running, hard intervals, competitive sport); countedInSteps: true for walking and running.`,
+    'Include only what the person says. "No regular exercise" means an empty list.',
+    'Answer with JSON only, matching the schema.',
+  ].join('\n');
+}
+
+export const ACTIVITY_SCHEMA = {
+  name: 'activity',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['stepsPerDay', 'work', 'sessions'],
+    properties: {
+      stepsPerDay: { type: ['number', 'null'] },
+      work: { type: 'string', enum: ['seated', 'standing', 'physical'] },
+      sessions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['label', 'minutes', 'timesPerWeek', 'intensity', 'countedInSteps'],
+          properties: {
+            label: { type: 'string' },
+            minutes: { type: 'number' },
+            timesPerWeek: { type: 'number' },
+            intensity: { type: 'string', enum: ['light', 'moderate', 'vigorous'] },
+            countedInSteps: { type: 'boolean' },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
 export function decompositionSystemPrompt(locale: Locale): string {
   const language = languageName(locale);
   return [

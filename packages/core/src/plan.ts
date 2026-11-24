@@ -1,0 +1,83 @@
+/**
+ * Everything the home screen needs to steer by, from stored records: the calibrated maintenance, this week's target,
+ * the budget and today's adapted target. Pure; the app loads the inputs and saves `weekTarget` when it changed.
+ */
+
+import { weeklyBudget, type Budget, type DayIntake } from './budget';
+import { calibrate, type Calibration } from './calibration';
+import { daysBetween, weekOf, type DayPrefs, type LocalDay } from './days';
+import type { WeekTarget, WeightEntry } from './model';
+import { allowedRates, calorieFloor, dailyTarget, maintenanceEstimate, type Profile } from './profile';
+
+/** Days of normal eating before a goal applies (spec: Baseline period). */
+export const BASELINE_DAYS = 14;
+
+export interface PlanInput {
+  readonly today: LocalDay;
+  readonly prefs: DayPrefs;
+  readonly profile: Profile | undefined;
+  /** kg/week; undefined until chosen. */
+  readonly goalRate: number | undefined;
+  /** Oldest first. */
+  readonly weights: readonly WeightEntry[];
+  readonly intake: ReadonlyMap<LocalDay, DayIntake>;
+  /** Earliest day with a meal or a weigh-in. */
+  readonly firstDay: LocalDay | undefined;
+  readonly savedWeekTarget: WeekTarget | undefined;
+}
+
+export interface Plan {
+  readonly calibration: Calibration;
+  readonly estimate: number;
+  readonly baseline: { readonly active: boolean; /** 1-based. */ readonly day: number };
+  /** The goal in effect: 0 during the baseline, and never one that is not allowed for this person. */
+  readonly rate: number;
+  readonly atFloor: boolean;
+  readonly weekTarget: WeekTarget;
+  /** weekTarget differs from the saved one and should be saved. */
+  readonly weekTargetChanged: boolean;
+  readonly budget: Budget;
+}
+
+export type PlanResult = { readonly ready: true; readonly plan: Plan } | { readonly ready: false; readonly missing: readonly ('profile' | 'weight')[] };
+
+export function makePlan(input: PlanInput): PlanResult {
+  const { today, prefs, profile, weights, intake } = input;
+  const weighed = weights.filter((w) => w.day <= today);
+  const missing = [...(profile ? [] : ['profile' as const]), ...(weighed.length ? [] : ['weight' as const])];
+  if (!profile || missing.length) return { ready: false, missing };
+
+  const year = Number(today.slice(0, 4));
+  const firstDay = input.firstDay !== undefined && input.firstDay < today ? input.firstDay : today;
+  // The formula is taken at the first weight, so that the prior does not itself follow the weight being explained.
+  const estimate = maintenanceEstimate(profile, weighed[0]!.kg, year);
+  const calibration = calibrate({ from: firstDay, today, intake, weighIns: weighed, priorMaintenance: estimate });
+
+  const day = daysBetween(firstDay, today) + 1;
+  const baseline = { active: day <= BASELINE_DAYS, day };
+  const kg = calibration.trend.at(-1)?.kg ?? weighed.at(-1)!.kg;
+  const wanted = baseline.active ? 0 : (input.goalRate ?? 0);
+  const rate = wanted < 0 ? Math.max(wanted, Math.min(...allowedRates(profile, kg, year))) : wanted;
+
+  const floor = calorieFloor(profile.sex);
+  const week = weekOf(today, prefs.weekStart);
+  const saved = input.savedWeekTarget;
+  const keep = saved !== undefined && saved.weekStart === week[0] && saved.rateKgPerWeek === rate;
+  const weekTarget: WeekTarget = keep
+    ? saved
+    : { weekStart: week[0]!, dailyKcal: dailyTarget(calibration.maintenance, rate, floor).kcal, maintenance: calibration.maintenance, rateKgPerWeek: rate };
+
+  return {
+    ready: true,
+    plan: {
+      calibration,
+      estimate,
+      baseline,
+      rate,
+      atFloor: dailyTarget(weekTarget.maintenance, rate, floor).atFloor,
+      weekTarget,
+      weekTargetChanged: !keep,
+      budget: weeklyBudget({ week, today, firstDay, intake, target: weekTarget.dailyKcal, floor }),
+    },
+  };
+}

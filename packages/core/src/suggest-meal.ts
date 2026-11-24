@@ -12,7 +12,7 @@
 
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import type { Locale, MealItem, Recipe } from './model';
-import type { FoodDatabase, FoodMatch, RecipeDecomposer, RecognitionRequest, TokenUsage, VisionModel } from './ports';
+import type { FoodDatabase, FoodMatch, RecallModel, RecallRequest, RecipeDecomposer, RecognitionRequest, RecognitionResult, TokenUsage, VisionModel } from './ports';
 import { suggestedItems, type ModelProfile } from './suggest';
 
 export interface SuggestDeps {
@@ -25,7 +25,7 @@ export interface SuggestDeps {
 }
 
 export interface ModelCall {
-  readonly purpose: 'recognize' | 'decompose';
+  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity';
   readonly modelId: string;
   readonly usage: TokenUsage;
 }
@@ -64,28 +64,38 @@ export async function findFoods(foods: FoodDatabase, name: string, locale: Local
     .slice(0, limit);
 }
 
+type ResolveDeps = Omit<SuggestDeps, 'vision'>;
+
 export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest): Promise<MealSuggestion> {
-  const recognition = await deps.vision.recognize(request);
-  const calls: ModelCall[] = [{ purpose: 'recognize', modelId: recognition.modelId, usage: recognition.usage }];
-  const base = suggestedItems(recognition, deps.profile, deps.newId);
+  return resolveSuggestion(deps, await deps.vision.recognize(request), request.locale, 'recognize');
+}
+
+/** The same suggestion from the user's own words (spec: Day completion, filling gaps). */
+export async function suggestFromRecall(deps: ResolveDeps & { readonly recall: RecallModel }, request: RecallRequest): Promise<MealSuggestion> {
+  return resolveSuggestion(deps, await deps.recall.recall(request), request.locale, 'recall');
+}
+
+async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall'): Promise<MealSuggestion> {
+  const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
+  const base = suggestedItems(recognition, deps.profile, deps.newId, { via: purpose === 'recall' ? 'recall' : 'photo', at: deps.now() });
   const recipes: Recipe[] = [];
   const unmatchedIngredients: string[] = [];
 
   const items = await Promise.all(
     base.map(async (item, i): Promise<SuggestedItem> => {
       const kind = recognition.items[i]!.kind;
-      const candidates = await findFoods(deps.foods, item.label, request.locale);
+      const candidates = await findFoods(deps.foods, item.label, locale);
       if (kind === 'primitive') {
         const top = candidates[0];
         const linked = top && top.score >= AUTO_MATCH_THRESHOLD ? { ...item, ref: { kind: 'food' as const, foodId: top.food.id } } : item;
         return { item: linked, kind, candidates };
       }
       try {
-        const d = await deps.decomposer.decompose({ dishName: item.label, grams: item.grams, locale: request.locale });
+        const d = await deps.decomposer.decompose({ dishName: item.label, grams: item.grams, locale });
         calls.push({ purpose: 'decompose', modelId: d.modelId, usage: d.usage });
         const ingredients: { foodId: string; grams: number }[] = [];
         for (const ing of d.ingredients) {
-          const top = (await findFoods(deps.foods, ing.name, request.locale, 1))[0];
+          const top = (await findFoods(deps.foods, ing.name, locale, 1))[0];
           if (top && top.score >= AUTO_MATCH_THRESHOLD) ingredients.push({ foodId: top.food.id, grams: ing.grams });
           else unmatchedIngredients.push(ing.name);
         }

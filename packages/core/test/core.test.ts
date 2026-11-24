@@ -14,6 +14,9 @@ import {
   type Food,
   type Meal,
   type Recipe,
+  withEatenShare,
+  eatenShare,
+  type MealItem,
 } from '../src';
 
 const oil: Food = { id: 'lmv:1', source: 'lmv', names: { sv: 'Olivolja', en: 'Olive oil' }, per100g: { ENERC_KCAL: 900, FAT: 100 } };
@@ -53,10 +56,11 @@ describe('recipes and meals', () => {
       id: 'm1',
       ...meta,
       eatenAt: 0,
+      day: '2026-11-27',
       items: [
-        { id: 'i1', label: 'Tzatziki', grams: 50, ref: { kind: 'recipe', recipeId: 'r1' } },
-        { id: 'i2', label: 'Olivolja', grams: 5, ref: { kind: 'food', foodId: 'lmv:1' } },
-        { id: 'i3', label: 'Bröd', grams: 40 },
+        { id: 'i1', label: 'Tzatziki', grams: 50, ref: { kind: 'recipe', recipeId: 'r1' }, via: 'photo', loggedAt: 1 },
+        { id: 'i2', label: 'Olivolja', grams: 5, ref: { kind: 'food', foodId: 'lmv:1' }, via: 'photo', loggedAt: 1 },
+        { id: 'i3', label: 'Bröd', grams: 40, via: 'photo', loggedAt: 1 },
       ],
     };
     const r = resolveMeal(meal, { foods, recipes: new Map([[tzatziki.id, tzatziki]]) });
@@ -94,11 +98,32 @@ describe('suggestedItems', () => {
       { modelId: 'm', usage: { inputTokens: 0, outputTokens: 0 }, items: [{ name: 'Rice', grams: 100, confidence: 0.7, kind: 'primitive' }] },
       { modelId: 'm', gramsFactor: 1.12 },
       () => `id${n++}`,
+      { via: 'photo', at: 7 },
     );
-    expect(items).toEqual([{ id: 'id0', label: 'Rice', grams: 112, suggested: { label: 'Rice', grams: 100, confidence: 0.7 } }]);
+    expect(items).toEqual([{ id: 'id0', label: 'Rice', grams: 112, via: 'photo', loggedAt: 7, suggested: { label: 'Rice', grams: 100, confidence: 0.7 } }]);
+  });
+
+  it('leaves amounts the user stated alone', () => {
+    const r = { modelId: 'm', usage: { inputTokens: 0, outputTokens: 0 }, items: [{ name: 'Apple', grams: 150, confidence: 0.9, kind: 'primitive' as const, amountFrom: 'text' as const }] };
+    expect(suggestedItems(r, { modelId: 'm', gramsFactor: 1.12 }, () => 'x', { via: 'recall', at: 7 })[0]).toMatchObject({ grams: 150, via: 'recall' });
   });
 
   it('rejects a non-positive factor', () => {
-    expect(() => suggestedItems({ modelId: 'm', usage: { inputTokens: 0, outputTokens: 0 }, items: [] }, { modelId: 'm', gramsFactor: 0 }, () => 'x')).toThrow(RangeError);
+    expect(() => suggestedItems({ modelId: 'm', usage: { inputTokens: 0, outputTokens: 0 }, items: [] }, { modelId: 'm', gramsFactor: 0 }, () => 'x', { via: 'photo', at: 1 })).toThrow(RangeError);
+  });
+});
+
+describe('leftovers', () => {
+  const item: MealItem = { id: 'i', label: 'Rice', grams: 200, via: 'photo', loggedAt: 1 };
+  it('sets what was eaten and can be changed or undone', () => {
+    const some = withEatenShare(item, 0.7);
+    expect(some).toMatchObject({ grams: 140, servedGrams: 200 });
+    expect(withEatenShare(some, 0.5)).toMatchObject({ grams: 100, servedGrams: 200 });
+    expect(withEatenShare(some, 1)).toEqual(item);
+    expect(eatenShare(some)).toBeCloseTo(0.7);
+  });
+  it('allows nothing eaten, and treats nonsense as eaten', () => {
+    expect(withEatenShare(item, 0)).toMatchObject({ grams: 0, servedGrams: 200 });
+    expect(withEatenShare(item, NaN)).toEqual(item);
   });
 });
