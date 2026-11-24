@@ -85,6 +85,15 @@ People log food in their native language, so localization is built in from the f
 - The first two weeks are for eating normally and logging everything, with the formula's estimate shown for reference and no goal applied. Intake near maintenance avoids the water and glycogen swings of the first weeks of a large deficit or surplus, which would otherwise be read as fat gained or lost, and it builds the logging habit before the user starts steering by it.
 - The same swing happens after any large change in intake, such as starting a deficit after the baseline, so the calibration down-weights the weight trend for about ten days after the daily intake changes by more than a few hundred kcal.
 
+### When a day starts and ends
+
+- A day runs from its switch time to the next one and carries the calendar date on which the user wakes up, so a late night still belongs to the day before. The switch time is a setting, 04:00 by default: late enough for most late nights to have ended, and early enough for almost any breakfast to land on the new day. Someone who works nights can move it to whenever they sleep.
+- A fixed time is occasionally wrong, so a meal can be moved to the day before or after. For a meal logged within two hours of the switch time, the review screen shows which day it goes to and switches it with one tap. The app does not guess from gaps in eating, since a day boundary that moves by itself is hard to follow.
+- Each meal stores its day (a date) as well as its time, set from the phone's local time when it is logged. Changing the switch time or travelling to another time zone therefore never moves meals already logged.
+- Weeks follow the same rule: a week that starts on Friday starts at Friday's switch time, so Thursday's late night counts towards the week that is ending.
+- A morning weigh-in belongs to the day that has just started, and reflects what was eaten up to the day before.
+- A day can be ticked as complete from its evening onwards, with no deadline. The morning after, the app offers to tick the day before if it is still unchecked.
+
 ### Day completion
 
 - Each day has a checkbox, "everything I ate and drank is logged", unchecked until the user ticks it. Only a checked day's total counts as that day's intake in the calibration. The rule is opt-in: silence never counts as a complete day.
@@ -215,7 +224,7 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 ## Open questions
 
 - Exact goal grid and calorie floor values.
-- When a day ends for day completion (midnight, or later for late evenings), and what form the progress for completed days takes.
+- What form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week (a cap above maintenance, or none).
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
