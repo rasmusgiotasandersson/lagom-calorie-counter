@@ -4,6 +4,27 @@ Nutrition5k official test split (depth_test_ids), seeded stratified sample: 80 d
 
 Charts, distributions, example dishes with photos and the raw data: [report/report.md](report/report.md).
 
+## Terms
+
+- **kcal**: Kilocalories, the unit food labels call "calories".
+- **Nutrition5k**: A public dataset from Google Research of about 5,000 real cafeteria dishes, each weighed ingredient by ingredient and photographed from above (the overhead photo) and from four side angles. The weighed values are the "truth" the models are scored against.
+- **Paper reference**: The accuracy reported by Nutrition5k's own paper for a model trained specifically on these photos (colour images only, no depth camera). It shows what a purpose-built model achieved, not a general-purpose one like those tested here.
+- **Stratified sample**: Dishes drawn so that small, medium and large meals are all represented, instead of purely at random.
+- **Seeded**: Random draws start from a fixed number, so running the benchmark again draws exactly the same dishes and gives the same numbers.
+- **Per-meal error**: How far a model's estimate for one dish is from the weighed truth, as a percentage of the truth. Over-estimating 500 kcal as 600 kcal is a +20% error.
+- **Signed error, bias**: The error with its sign kept: positive means the model over-estimated, negative under-estimated. Averaged over dishes (mean signed error), over- and under-estimates cancel, so what remains is the systematic lean, called the bias.
+- **MAPE**: Mean absolute percentage error: the per-meal error with the sign dropped (too high and too low both count), averaged over all dishes. A MAPE of 30% means an estimate is typically off by around 30% one way or the other. Lower is better. "kcal MAPE" is for calories, "mass MAPE" for grams.
+- **MAE**: Mean absolute error: the same as MAPE but in the units themselves (kcal or grams) instead of percent.
+- **Bias-corrected**: A score recomputed after removing the model's overall bias with its correction factor. It shows the error that is left once the systematic lean is taken out.
+- **Gram factor, correction factor**: The number a model's gram estimates are multiplied by to remove its systematic bias: the total true weight divided by the total estimated weight over all dishes. Above 1 the model under-estimates (1.12: the true weights add up to 12% more than its estimates); below 1 it over-estimates. The app stores one per model.
+- **Half-sample range**: How precisely the correction factor is measured: it is recomputed on 2,000 random halves of the dishes and the 5th to 95th percentile of those values is given. A narrow range means the factor is well pinned down.
+- **Weekly error**: How far a week's total is off, as opposed to a single meal. 21 meals are drawn at random from the dishes (three a day for a week), their estimates and their true values are each added up, and the two totals compared; this is repeated 4,000 times and the mean and p90 are reported. Raw means without correction, corrected means with the correction factor applied. Over- and under-estimates within a week partly cancel, so the weekly error is much smaller than the per-meal error.
+- **Percentile, p90**: The value below which a given share of results falls. The 90th percentile (p90) of the weekly error is the error that 9 weeks in 10 stay under; 1 week in 10 is worse. The 5th to 95th percentile range leaves out the most extreme 5% at each end.
+- **In-sample**: Measured on the same dishes the correction factor was computed from. Results corrected this way are somewhat optimistic, because the factor fits these dishes better than it will fit new ones.
+- **CV over views**: Coefficient of variation: the standard deviation of a model's estimates for the same dish across its five photos (overhead and four side angles), divided by their average. It measures consistency: 15% means the estimates typically differ by about 15% depending only on the camera angle. Lower is steadier.
+- **Name matching**: Models are asked for food names and grams, not calories. Each name is matched to a Nutrition5k ingredient by comparing words, and priced at that ingredient's calories per gram. The kcal scores therefore measure the model and the matching together, as in the app.
+- **Failed, empty**: A failed call returned an error or an unreadable answer; an empty result was a valid answer listing no food.
+
 ## Ranking
 
 | # | Model | kcal MAPE | Weekly kcal error, corrected (mean / p90) | Mass CV (views) | Failures | Cost / 1,000 photos |

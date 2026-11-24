@@ -1,6 +1,7 @@
 /** Markdown rendering of the scores. Pure. */
 
 import type { Manifest } from './manifest';
+import { termsSection } from './terms';
 import type { ModelScore, QuantityScore } from './scoring';
 
 export const PAPER = {
@@ -33,6 +34,12 @@ export function renderReport(ranked: readonly ModelScore[], manifest: Manifest):
     '',
   );
 
+  out.push(
+    termsSection('## Terms', [
+      'kcal', 'nutrition5k', 'paper', 'stratified', 'seeded', 'error', 'signed', 'mape', 'mae', 'corrected', 'factor', 'halfsample',
+      'weekly', 'percentile', 'insample', 'cv', 'matching', 'failed',
+    ]),
+  );
   out.push('## Ranking', '');
   out.push(
     table(

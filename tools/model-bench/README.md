@@ -4,6 +4,8 @@ Benchmarks vision models through OpenRouter on the public [Nutrition5k](https://
 
 ## What it measures, and why
 
+Terms used below: **MAPE** (mean absolute percentage error) is how far an estimate is from the truth as a percentage, with over- and under-estimates both counted as error, averaged over dishes; **MAE** (mean absolute error) is the same in grams or kcal (kilocalories, the "calories" on food labels). **Bias** is the average error with its sign kept, so it shows a systematic lean. A **percentile** is the value a given share of results stays under: the 90th percentile (p90) is beaten by 9 in 10. A **bootstrap** redraws the sample of dishes at random thousands of times to see how much a number depends on which dishes happened to be picked; **seeded** means the random draws are repeatable. The generated documents ([results.md](bench/results.md), [the report](bench/report/report.md)) each define every term they use, in `src/terms.ts`.
+
 The app calibrates its calorie target against the owner's weight trend, so a model that is consistently 20% low is nearly as useful as an accurate one. Calibration and the app's correction act on totals over many meals, so the correction factor is a ratio of sums, k = sum(true) / sum(predicted) over the overhead photos (the multiplier applied to grams); "bias-corrected" metrics divide predictions by the sum ratio sum(pred) / sum(true). The per-dish median ratio is no longer used. Models are ranked by raw per-dish kcal MAPE (what the user sees on each meal; correction barely changes per-meal scatter), with the corrected weekly kcal error shown alongside.
 
 Beyond per-dish error the report gives, for mass and kcal:
