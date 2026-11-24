@@ -95,12 +95,12 @@ export interface LeftoversRequest {
   readonly image: ImageInput;
   readonly locale: Locale;
   /** What was served, as the user confirmed it. The order identifies the items. */
-  readonly items: readonly { readonly name: string; readonly grams: number }[];
+  readonly names: readonly string[];
 }
 
 export interface LeftoversResult {
-  /** Share of each item that remains uneaten, 0..1, in the order of the request. */
-  readonly remaining: readonly number[];
+  /** Weight of each item still there, in the order of the request; the model's raw estimate. */
+  readonly grams: readonly number[];
   readonly modelId: string;
   readonly usage: TokenUsage;
 }

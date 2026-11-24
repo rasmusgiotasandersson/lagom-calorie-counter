@@ -127,11 +127,11 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: LEFTOVERS_SYSTEM_PROMPT },
-        { role: 'user', content: [{ type: 'text', text: leftoversUserText(request.items) }, imagePart(request.image)] },
+        { role: 'user', content: [{ type: 'text', text: leftoversUserText(request.names) }, imagePart(request.image)] },
       ],
       LEFTOVERS_SCHEMA,
     );
-    return { remaining: parseLeftovers(json, request.items.length), modelId, usage };
+    return { grams: parseLeftovers(json, request.names.length), modelId, usage };
   }
 
   async readActivity(request: { readonly text: string; readonly locale: Locale }): Promise<ActivityResult> {
@@ -224,14 +224,14 @@ export function parseDecomposition(json: unknown): { name: string; grams: number
     .map((i) => ({ name: i.name.trim(), grams: i.grams }));
 }
 
-/** Shares by position; an item the model does not mention counts as eaten. */
+/** Grams left by position; an item the model does not mention counts as eaten. */
 export function parseLeftovers(json: unknown, count: number): number[] {
   if (!isObj(json) || !Array.isArray(json.items)) throw new ProviderError('Leftovers output has no items array');
   const out = Array.from({ length: count }, () => 0);
   for (const it of json.items) {
-    if (!isObj(it) || !finite(it.number) || !finite(it.remaining)) continue;
+    if (!isObj(it) || !finite(it.number) || !finite(it.grams)) continue;
     const i = it.number - 1;
-    if (Number.isInteger(i) && i >= 0 && i < count) out[i] = Math.min(1, Math.max(0, it.remaining));
+    if (Number.isInteger(i) && i >= 0 && i < count) out[i] = Math.max(0, it.grams);
   }
   return out;
 }

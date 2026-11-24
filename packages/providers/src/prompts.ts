@@ -116,14 +116,18 @@ export const RECALL_SCHEMA = {
   },
 } as const;
 
+/**
+ * Grams, not shares, and without the served weights: asked for the share of a stated weight, the model overstates what
+ * is left when most was eaten (tested 2026-11-24 on 25 benchmark photos with known weights).
+ */
 export const LEFTOVERS_SYSTEM_PROMPT = [
-  'You estimate what a person left uneaten, for a nutrition-tracking app. You get the list of what was served, numbered, with weights, and a photo of what remains.',
-  'For every number in the list, give the share of the served amount that is still there, from 0 (all eaten) to 1 (untouched). Judge each food against its own served weight. Bones, peel, shells and packaging are not leftovers. A food you cannot see is 0.',
+  'You estimate what a person left uneaten, for a nutrition-tracking app. You get a numbered list of the foods that were served and a photo of what remains.',
+  'For every number in the list, give the weight in grams of that food still on the plate. Judge the weight from the photo alone, from the plate, cutlery and typical sizes. Bones, peel, shells and packaging are not leftovers. A food you cannot see is 0.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
 
-export function leftoversUserText(items: readonly { readonly name: string; readonly grams: number }[]): string {
-  return ['Served:', ...items.map((it, i) => `${i + 1}. ${it.name}, ${Math.round(it.grams)} g`), '', 'The photo shows what is left.'].join('\n');
+export function leftoversUserText(names: readonly string[]): string {
+  return ['Served:', ...names.map((n, i) => `${i + 1}. ${n}`), '', 'The photo shows what is left.'].join('\n');
 }
 
 export const LEFTOVERS_SCHEMA = {
@@ -139,8 +143,8 @@ export const LEFTOVERS_SCHEMA = {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['number', 'remaining'],
-          properties: { number: { type: 'integer' }, remaining: { type: 'number' } },
+          required: ['number', 'grams'],
+          properties: { number: { type: 'integer' }, grams: { type: 'number' } },
         },
       },
     },

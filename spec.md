@@ -22,12 +22,12 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 ### Leftovers
 
 - The user photographs the plate when it is served and logs it as usual. If some is left uneaten, they open the meal, tap "Leftovers" and photograph what remains. Until then, the meal counts as eaten in full, and nothing has to be done for a plate that was finished.
-- The model gets the leftovers photo and, as text, the meal's items with the served grams, including the user's corrections. It answers with the share of each item that remains. The first photo is not needed, so it is still discarded after its own call.
-- The share is asked for rather than grams because the plate's own items are the yardstick: subtracting two separate gram estimates would add up the errors of both, and the two lists might not name the same foods. A share also needs no gram correction, since the correction is already in the served grams. Bones, peel and other inedible remains do not count as leftovers.
+- The model gets the leftovers photo and, as text, the names of the meal's items, including the user's corrections. It answers with the grams of each item that remain, which the app corrects and divides by the served grams to get the share. The first photo is not needed, so it is still discarded after its own call.
+- The item list ties the second photo to the first, so the foods match. The model is asked for grams and is not told the served weights. Tested on 25 benchmark photos with known weights (2026-11-24), where the photo stood in for the leftovers of a larger serving: asked for shares of the stated weights, the model overstated what was left and the eaten amount came out at 77% of the truth (71% on the 13 photos not used to notice this); asked for grams it came out at 111% (109%). The error for a single item was about the same either way. Bones, peel and other inedible remains do not count as leftovers.
 - The user sees one control per item with the eaten share, filled in by the model and editable. The same controls work without a photo, for a quick "ate about three quarters".
 - Each item keeps both the served and the eaten grams, so a leftovers entry can be changed or undone. Nutrient totals use the eaten grams. For a mixed dish the share applies to the whole recipe.
 - A leftovers photo covers everything logged in that meal, including second helpings added to it.
-- It costs about as much as one recognition call. How accurate it is has not been measured: the model benchmark has no before-and-after photos of meals.
+- It costs about as much as one recognition call. The test above did not use real leftovers, which are smeared and partly hidden: the model benchmark has no before-and-after photos of meals.
 
 ## Nutrition model
 

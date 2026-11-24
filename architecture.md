@@ -157,7 +157,7 @@ All of it is pure functions in core, so it is tested without a phone. Nothing de
 
 **Calibration** is a Kalman filter: a running estimate that trusts each observation according to how certain it is. It tracks three unknowns: trend weight, maintenance, and how much more is eaten on days that are not complete. The third is there because giving those days a typical intake plus noise would let the noise average out, and the filter would grow confident from days it knows nothing about. Two more safeguards: the trend weight is allowed to move freely for ten days after a large change in intake, since water shifts then, and an implausible weigh-in barely counts. Each is covered by a test on simulated people that fails if the safeguard is removed.
 
-**Model calls only read, never calculate.** Activity text becomes structured fields that a fixed formula uses. A gap filled in words becomes foods with grams, and stated amounts are exempt from the photo gram correction. Leftovers come back as the share of each served item that remains, so the first photo need not be kept.
+**Model calls only read, never calculate.** Activity text becomes structured fields that a fixed formula uses. A gap filled in words becomes foods with grams, and stated amounts are exempt from the photo gram correction. Leftovers come back as grams of each named item still on the plate, which core corrects and compares with what was served, so the first photo need not be kept.
 
 ## Data: two databases
 

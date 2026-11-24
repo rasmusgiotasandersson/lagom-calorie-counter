@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { servedGrams, type Meal } from '@scc/core';
+import { remainingShares, servedGrams, type Meal } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { useData, useSecrets, type UsageEntry } from '../data';
 import { Button } from '../components/Button';
@@ -71,13 +71,13 @@ export default function Leftovers() {
       const result = await model.estimateLeftovers({
         image: { base64: image.base64, mimeType: image.mimeType },
         locale: currentLocale(),
-        items: meal.items.map((i) => ({ name: i.label, grams: servedGrams(i) })),
+        names: meal.items.map((i) => i.label),
       });
       photo.current = null; // the call is done: drop the photo
       setCanRetry(false);
       const entry: UsageEntry = { purpose: 'leftovers', modelId: result.modelId, usage: result.usage, at: Date.now(), mode: 'byok' };
       data.logUsage([entry]).catch(() => undefined);
-      setShares(sharesFromRemaining(meal.items, result.remaining));
+      setShares(sharesFromRemaining(meal.items, remainingShares(meal.items, result.grams, DEFAULT_MODEL)));
       setFilled(true);
     } catch (e) {
       setError(classifyError(e));

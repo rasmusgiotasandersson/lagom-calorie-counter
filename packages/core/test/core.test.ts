@@ -16,6 +16,7 @@ import {
   type Recipe,
   withEatenShare,
   eatenShare,
+  remainingShares,
   type MealItem,
 } from '../src';
 
@@ -125,5 +126,9 @@ describe('leftovers', () => {
   it('allows nothing eaten, and treats nonsense as eaten', () => {
     expect(withEatenShare(item, 0)).toMatchObject({ grams: 0, servedGrams: 200 });
     expect(withEatenShare(item, NaN)).toEqual(item);
+  });
+  it('turns grams left into shares of what was served, with the gram correction, at most all of it', () => {
+    const other = withEatenShare({ ...item, id: 'j' }, 0.5);
+    expect(remainingShares([item, other, item], [50, 500], { modelId: 'm', gramsFactor: 1.12 })).toEqual([0.28, 1, 0]);
   });
 });

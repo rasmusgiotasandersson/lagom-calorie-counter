@@ -90,8 +90,8 @@ describe('recall', () => {
 });
 
 describe('leftovers and activity parsing', () => {
-  it('maps shares by number, clamps, and counts unmentioned items as eaten', () => {
-    expect(parseLeftovers({ items: [{ number: 2, remaining: 1.4 }, { number: 9, remaining: 0.5 }, { number: 1, remaining: 'x' }] }, 3)).toEqual([0, 1, 0]);
+  it('maps grams by number and counts unmentioned items as eaten', () => {
+    expect(parseLeftovers({ items: [{ number: 2, grams: 140 }, { number: 3, grams: -5 }, { number: 9, grams: 5 }, { number: 1, grams: 'x' }] }, 3)).toEqual([0, 140, 0]);
     expect(() => parseLeftovers({}, 1)).toThrow(ProviderError);
   });
   it('reads activity fields and drops unusable ones', () => {
