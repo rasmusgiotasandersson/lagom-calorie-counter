@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addDays,
+  allowedRates,
+  alternativeDay,
+  calibrate,
+  dailyTarget,
+  dayOf,
+  daysBetween,
+  maintenanceEstimate,
+  restingKcal,
+  weekdayOf,
+  weeklyBudget,
+  weekOf,
+  type ActivityFields,
+  type BudgetInput,
+  type DayIntake,
+  type LocalDay,
+  type WeighIn,
+} from '../src';
+
+const at = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).getTime();
+
+describe('days', () => {
+  it('gives late nights to the day before and carries the date of waking up', () => {
+    expect(dayOf(at(2026, 11, 29, 2), 240)).toBe('2026-11-28');
+    expect(dayOf(at(2026, 11, 29, 3, 59), 240)).toBe('2026-11-28');
+    expect(dayOf(at(2026, 11, 29, 4), 240)).toBe('2026-11-29');
+    expect(dayOf(at(2026, 1, 1, 1), 240)).toBe('2025-12-31');
+  });
+  it('offers the other day only near the switch', () => {
+    expect(alternativeDay(at(2026, 11, 29, 3), 240)).toBe('2026-11-29');
+    expect(alternativeDay(at(2026, 11, 29, 5), 240)).toBe('2026-11-28');
+    expect(alternativeDay(at(2026, 11, 29, 12), 240)).toBeUndefined();
+    expect(alternativeDay(at(2026, 11, 28, 23, 30), 0)).toBe('2026-11-29');
+  });
+  it('does date arithmetic across month ends and daylight saving', () => {
+    expect(addDays('2026-10-31', 1)).toBe('2026-11-01');
+    expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
+  });
+  it('builds weeks from Friday to Thursday', () => {
+    expect(weekdayOf('2026-11-27')).toBe(5);
+    expect(weekOf('2026-11-26', 5)).toEqual(['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26']);
+    expect(weekOf('2026-11-27', 5)[0]).toBe('2026-11-27');
+  });
+});
+
+describe('profile', () => {
+  const activity = (over: Partial<ActivityFields> = {}): ActivityFields => ({ work: 'seated', sessions: [], ...over });
+  const person = (a: ActivityFields) => ({ sex: 'male' as const, birthYear: 1986, heightCm: 180, activity: a });
+  it('uses Mifflin-St Jeor', () => {
+    expect(restingKcal('male', 40, 180, 80)).toBe(1730);
+    expect(restingKcal('female', 40, 180, 80)).toBe(1564);
+  });
+  it('puts 10k steps with a desk job and no exercise at a low-active level', () => {
+    const pal = maintenanceEstimate(person(activity({ stepsPerDay: 10000 })), 80, 2026) / 1730;
+    expect(pal).toBeGreaterThan(1.38);
+    expect(pal).toBeLessThan(1.5);
+  });
+  it('does not count walking twice', () => {
+    const walk = { label: 'walk', minutes: 60, timesPerWeek: 7, intensity: 'light' as const, countedInSteps: true };
+    const base = maintenanceEstimate(person(activity({ stepsPerDay: 10000 })), 80, 2026);
+    expect(maintenanceEstimate(person(activity({ stepsPerDay: 10000, sessions: [walk] })), 80, 2026)).toBe(base);
+    expect(maintenanceEstimate(person(activity({ stepsPerDay: 10000, sessions: [{ ...walk, countedInSteps: false }] })), 80, 2026)).toBeGreaterThan(base);
+  });
+  it('offers no weight loss to minors or the underweight, and at most 1% a week', () => {
+    expect(allowedRates({ birthYear: 1986, heightCm: 180 }, 80, 2026)[0]).toBe(-0.75);
+    expect(allowedRates({ birthYear: 1986, heightCm: 180 }, 58, 2026)[0]).toBe(0);
+    expect(allowedRates({ birthYear: 2012, heightCm: 170 }, 80, 2026)[0]).toBe(0);
+  });
+  it('never sets a target below the floor, and says so', () => {
+    expect(dailyTarget(2400, -0.5, 1500)).toEqual({ kcal: 1850, atFloor: false });
+    expect(dailyTarget(1900, -1, 1500)).toEqual({ kcal: 1500, atFloor: true });
+  });
+});
+
+describe('weekly budget', () => {
+  const week = weekOf('2026-11-27', 5);
+  const input = (over: Partial<BudgetInput>, days: DayIntake[]): BudgetInput => ({
+    week,
+    today: week[days.length]!,
+    firstDay: '2026-11-01',
+    intake: new Map(days.map((d, i) => [week[i]!, d])),
+    target: 2000,
+    floor: 1500,
+    ...over,
+  });
+  const done = (kcal: number): DayIntake => ({ kcal, complete: true });
+
+  it('spreads a feast over the rest of the week', () => {
+    const b = weeklyBudget(input({}, [done(2600), done(2600), done(2400)]));
+    expect(b.todayTarget).toBeCloseTo((14000 - 7600) / 4);
+    expect(b.overBudget).toBe(false);
+  });
+  it('stops at the floor and says the week ends over budget', () => {
+    const b = weeklyBudget(input({}, [done(4000), done(4000), done(3000)]));
+    expect(b.todayTarget).toBe(1500);
+    expect(b.overBudget).toBe(true);
+  });
+  it('does not raise later targets because a day was not logged', () => {
+    const b = weeklyBudget(input({}, [{ kcal: 300, complete: false }]));
+    expect(b.todayTarget).toBeCloseTo(2000);
+    expect(b.weekIsMinimum).toBe(true);
+    expect(b.weekEaten).toBe(300);
+  });
+  it('raises targets after light complete days, up to the cap', () => {
+    expect(weeklyBudget(input({}, [done(1500)])).todayTarget).toBeCloseTo(12500 / 6);
+    expect(weeklyBudget(input({}, [1, 2, 3, 4, 5, 6].map(() => done(1500)))).todayTarget).toBe(2600);
+  });
+  it('covers only the days since the first use', () => {
+    const b = weeklyBudget(input({ firstDay: week[4]!, today: week[4]! }, []));
+    expect(b.weekBudget).toBe(6000);
+    expect(b.todayTarget).toBeCloseTo(2000);
+    expect(b.weekIsMinimum).toBe(false);
+  });
+});
+
+describe('calibration', () => {
+  function rng(seed: number) {
+    let a = seed;
+    const u = () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    return (sd: number) => sd * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+  }
+  interface Sim {
+    days: number;
+    truth: number;
+    prior: number;
+    eat?: (i: number) => number;
+    complete?: (i: number) => boolean;
+    weigh?: (i: number) => boolean;
+    water?: (i: number) => number;
+  }
+  /** A person with a known maintenance, eating, logging and weighing with realistic noise. */
+  function simulate(s: Sim, seed: number) {
+    const gauss = rng(seed);
+    const from: LocalDay = '2026-11-27';
+    const intake = new Map<LocalDay, DayIntake>();
+    const weighIns: WeighIn[] = [];
+    let w = 85;
+    for (let i = 0; i <= s.days; i++) {
+      const day = addDays(from, i);
+      if (s.weigh?.(i) ?? true) weighIns.push({ day, kg: w + (s.water?.(i) ?? 0) + gauss(0.7), morning: true });
+      const eaten = (s.eat?.(i) ?? s.truth) + gauss(350);
+      const complete = s.complete?.(i) ?? true;
+      intake.set(day, { kcal: complete ? eaten + gauss(200) : eaten * 0.4, complete });
+      w += (eaten - s.truth) / 7700;
+    }
+    return calibrate({ from, today: addDays(from, s.days), intake, weighIns, priorMaintenance: s.prior });
+  }
+  const runs = (s: Sim, n = 200) => Array.from({ length: n }, (_, i) => simulate(s, i + 1));
+  const mean = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length;
+  const rmse = (rs: { maintenance: number }[], truth: number) => Math.sqrt(mean(rs.map((r) => (r.maintenance - truth) ** 2)));
+
+  it('returns the formula with no weigh-ins', () => {
+    const r = simulate({ days: 20, truth: 2500, prior: 2300, weigh: () => false }, 1);
+    expect(r).toMatchObject({ maintenance: 2300, dataShare: 0, trend: [] });
+  });
+
+  it('moves from a wrong formula toward the truth as weeks pass, and knows how sure it is', () => {
+    const errs = [14, 28, 56].map((days) => rmse(runs({ days, truth: 2500, prior: 2200 }), 2500));
+    expect(errs[0]!).toBeLessThan(300);
+    expect(errs[1]!).toBeLessThan(errs[0]!);
+    expect(errs[2]!).toBeLessThan(120);
+    const r = runs({ days: 28, truth: 2500, prior: 2300 });
+    const inside = r.filter((x) => Math.abs(x.maintenance - 2500) < 2 * x.sd).length / r.length;
+    expect(inside).toBeGreaterThan(0.9);
+    expect(mean(r.map((x) => x.sd))).toBeLessThan(180);
+  });
+
+  it('learns more slowly from fewer weigh-ins', () => {
+    const sd = (every: number) => mean(runs({ days: 28, truth: 2500, prior: 2300, weigh: (i) => i % every === 0 }, 20).map((x) => x.sd));
+    expect(sd(1)).toBeLessThan(sd(3));
+    expect(sd(3)).toBeLessThan(sd(7));
+  });
+
+  it('learns almost nothing from days that are not complete', () => {
+    const r = runs({ days: 60, truth: 2500, prior: 2500, complete: () => false }, 50);
+    expect(mean(r.map((x) => x.dataShare))).toBeLessThan(0.3);
+  });
+
+  it('is not fooled when the incomplete days are the big ones', () => {
+    const feast = (i: number) => i % 7 === 1;
+    const s: Sim = { days: 56, truth: 2500, prior: 2500, eat: (i) => (feast(i) ? 3500 : 2300), complete: (i) => !feast(i) };
+    const r = runs(s);
+    const inside = r.filter((x) => Math.abs(x.maintenance - 2500) < 2 * x.sd).length / r.length;
+    expect(inside).toBeGreaterThan(0.9);
+  });
+
+  it('is not fooled by the water lost at the start of a diet', () => {
+    const s: Sim = {
+      days: 35,
+      truth: 2500,
+      prior: 2500,
+      eat: (i) => (i < 14 ? 2500 : 1900),
+      water: (i) => (i < 14 ? 0 : -Math.min(1.5, (i - 14) * 0.25)),
+    };
+    expect(Math.abs(mean(runs(s).map((x) => x.maintenance)) - 2500)).toBeLessThan(100);
+  });
+
+  it('barely reacts to a mistyped weight', () => {
+    const base = { from: '2026-11-27', today: '2026-12-11', intake: new Map<LocalDay, DayIntake>(), priorMaintenance: 2300 };
+    const days = Array.from({ length: 15 }, (_, i) => ({ day: addDays('2026-11-27', i), kg: 85, morning: true }));
+    const typo = days.map((w, i) => (i === 7 ? { ...w, kg: 58 } : w));
+    expect(calibrate({ ...base, weighIns: typo }).trend.at(-1)!.kg).toBeCloseTo(calibrate({ ...base, weighIns: days }).trend.at(-1)!.kg, 0);
+  });
+});
