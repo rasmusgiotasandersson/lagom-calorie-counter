@@ -20,6 +20,12 @@ describe('makePlan', () => {
     expect(p.rate).toBe(0);
     expect(p.weekTarget.dailyKcal).toBeCloseTo(p.estimate);
   });
+  it('does not start the baseline at a weigh-in from before the first meal', () => {
+    const p = plan({ firstDay: '2026-11-27', weights: [weight('2026-06-01', 120), weight('2026-11-25'), weight('2026-11-27')] });
+    expect(p.baseline).toMatchObject({ active: true, day: 1 });
+    expect(p.calibration.trend[0]!.day).toBe('2026-11-25');
+    expect(p.estimate).toBeCloseTo(plan({}).estimate);
+  });
   it('ends the baseline at a week start, at least two weeks in', () => {
     const b = (firstDay: LocalDay, today: LocalDay) => plan({ firstDay, today }).baseline;
     expect(b('2026-11-25', '2026-12-10')).toMatchObject({ active: true, endsOn: '2026-12-11' });

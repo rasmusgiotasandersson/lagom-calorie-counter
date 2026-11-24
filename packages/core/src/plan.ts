@@ -21,7 +21,7 @@ export interface PlanInput {
   /** Oldest first. */
   readonly weights: readonly WeightEntry[];
   readonly intake: ReadonlyMap<LocalDay, DayIntake>;
-  /** Earliest day with a meal or a weigh-in. */
+  /** Earliest day with a meal. */
   readonly firstDay: LocalDay | undefined;
   readonly savedWeekTarget: WeekTarget | undefined;
 }
@@ -49,9 +49,12 @@ export function makePlan(input: PlanInput): PlanResult {
 
   const year = Number(today.slice(0, 4));
   const firstDay = input.firstDay !== undefined && input.firstDay < today ? input.firstDay : today;
+  // Weigh-ins from long before the logging say nothing about maintenance now; a couple of weeks give the trend a start.
+  const recent = weighed.filter((w) => w.day >= addDays(firstDay, -BASELINE_DAYS));
   // The formula is taken at the first weight, so that the prior does not itself follow the weight being explained.
-  const estimate = maintenanceEstimate(profile, weighed[0]!.kg, year);
-  const calibration = calibrate({ from: firstDay, today, intake, weighIns: weighed, priorMaintenance: estimate });
+  const estimate = maintenanceEstimate(profile, (recent[0] ?? weighed.at(-1)!).kg, year);
+  const from = recent[0] !== undefined && recent[0].day < firstDay ? recent[0].day : firstDay;
+  const calibration = calibrate({ from, today, intake, weighIns: recent, priorMaintenance: estimate });
 
   const day = daysBetween(firstDay, today) + 1;
   const week = weekOf(today, prefs.weekStart);
