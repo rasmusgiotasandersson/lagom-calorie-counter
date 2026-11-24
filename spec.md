@@ -19,6 +19,16 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 5. The meal is logged locally. Edits recompute locally with no further model call.
 6. The photo is discarded after the call.
 
+### Leftovers
+
+- The user photographs the plate when it is served and logs it as usual. If some is left uneaten, they open the meal, tap "Leftovers" and photograph what remains. Until then, the meal counts as eaten in full, and nothing has to be done for a plate that was finished.
+- The model gets the leftovers photo and, as text, the meal's items with the served grams, including the user's corrections. It answers with the share of each item that remains. The first photo is not needed, so it is still discarded after its own call.
+- The share is asked for rather than grams because the plate's own items are the yardstick: subtracting two separate gram estimates would add up the errors of both, and the two lists might not name the same foods. A share also needs no gram correction, since the correction is already in the served grams. Bones, peel and other inedible remains do not count as leftovers.
+- The user sees one control per item with the eaten share, filled in by the model and editable. The same controls work without a photo, for a quick "ate about three quarters".
+- Each item keeps both the served and the eaten grams, so a leftovers entry can be changed or undone. Nutrient totals use the eaten grams. For a mixed dish the share applies to the whole recipe.
+- A leftovers photo covers everything logged in that meal, including second helpings added to it.
+- It costs about as much as one recognition call. How accurate it is has not been measured: the model benchmark has no before-and-after photos of meals.
+
 ## Nutrition model
 
 - Store the full nutrient vector per ingredient: energy, macros and detailed micronutrients (vitamins, minerals, fibre, fatty-acid classes where the source has them).
