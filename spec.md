@@ -97,7 +97,7 @@ Assumptions, leaning towards more photos and more tokens:
   - 15% extra photos for retakes and failed shots.
   - About one mixed dish per meal photo, one snack in five, and one drink in three.
 - **Light logger:** 3 meals, 1 snack and 1 drink a day, with few retakes.
-- **Photo tokens in:** 1,530 per photo as measured in the benchmark, prompt included, plus 150 in the heavy case for the context hints. Gemini charges a fixed number of tokens per image whatever its size: the benchmark's 1920×1080 side frames cost the same as its 640×480 overhead photos. So photo size does not change the cost. The app sends photos at 640 pixels on the long side, the size the benchmark and its gram correction were measured at.
+- **Photo tokens in:** 1,530 per photo as measured in the benchmark, prompt included, plus 150 in the heavy case for the context hints. Gemini charges a fixed number of tokens per image whatever its size: the benchmark's 1920×1080 side frames cost the same as its 640×480 overhead photos. So photo size does not change the cost. The app sends photos at 640 pixels on the long side, the size the benchmark and its gram correction were measured at. Resolution does not change the estimates either: the same 80 side-view frames sent at 640 and at 1920 pixels got the same grams (median ratio 1.00) and the same calorie error (46.8% against 46.7%).
 - **Tokens out:** 150 per answer. The benchmark averaged 110 for recognition and peaked at 276.
 - **Breakdown tokens:** estimated, since the benchmark did not run breakdowns.
 - **Fee:** OpenRouter's fee on buying credits, taken as about 5.5% (×1.055).

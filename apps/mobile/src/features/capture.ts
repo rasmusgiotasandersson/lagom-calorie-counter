@@ -13,7 +13,8 @@ export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
 /**
  * The size the model benchmark measured, and its gram correction with it: Nutrition5k's overhead photos are 640×480,
  * the same 4:3 shape as a phone photo. Gemini charges the same per image at any size, so this is not about cost; it
- * keeps the app's photos like the benchmarked ones and the upload small.
+ * keeps the app's photos like the benchmarked ones and the upload small. A test of the same frames at 640 and 1920 px
+ * gave the same estimates, so nothing is lost.
  */
 const MAX_SIDE = 640;
 const JPEG_QUALITY = 0.7;
