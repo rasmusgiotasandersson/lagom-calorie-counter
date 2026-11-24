@@ -150,6 +150,7 @@
   #front pre { margin:8px 0 0; font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; }
   .raw { margin:1.1em 0; }
   .raw-table table { margin:0; }
+  .tbl-scroll { overflow-x:auto; max-width:100%; }
   .raw-note { color:var(--muted); font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; padding:2px 0; }
   .raw-html { padding:2px 10px; border-left:2px solid var(--line); }
   .raw { cursor:default; border-radius:8px; } .raw.ProseMirror-selectednode { outline:2px solid var(--accent-soft); }
@@ -573,7 +574,7 @@ function makeRawView(initial, getPos, editor) {
         });
         table.append(tr);
       });
-      dom.append(table);
+      const scroll = el('div'); scroll.className = 'tbl-scroll'; scroll.append(table); dom.append(scroll);   // a table wider than the page scrolls sideways instead of overflowing it
       if (error) dom.append(el('div', 'Could not calculate: ' + error, 'raw-error'));
       const rest = P.rest.trim(); if (rest) dom.append(el('div', rest, 'raw-note'));
     } else {
