@@ -70,6 +70,11 @@ People log food in their native language, so localization is built in from the f
 - The adapted daily target never goes below the calorie floor. When the rest of the week cannot absorb an overshoot above the floor, the week ends over budget and the next week starts fresh: no debt is carried over, since compensating across weeks invites a spiral of ever-stricter days. Calibration still sees every calorie, so the weight trend is not fooled.
 - The home screen shows two things: today's intake against today's target, and the week's intake against the weekly budget with what is left per remaining day. Neither is judged by time of day, since meal timing varies and an afternoon with little logged is not a problem.
 
+### Baseline period
+
+- The first two weeks are for eating normally and logging everything, with the formula's estimate shown for reference and no goal applied. Intake near maintenance avoids the water and glycogen swings of the first weeks of a large deficit or surplus, which would otherwise be read as fat gained or lost, and it builds the logging habit before the user starts steering by it.
+- The same swing happens after any large change in intake, such as starting a deficit after the baseline, so the calibration down-weights the weight trend for about ten days after the daily intake changes by more than a few hundred kcal.
+
 ## Context hints for the model
 
 - Pass the user's recent and frequently logged items as a text list instead of storing photos or embeddings.
