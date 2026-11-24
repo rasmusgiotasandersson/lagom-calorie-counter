@@ -85,6 +85,51 @@ People log food in their native language, so localization is built in from the f
 - A provider-side hard limit as a backstop (e.g. a prepaid credit ceiling).
 - Build order: BYOK first, hosted proxy second.
 
+### Model cost per user
+
+What the chosen model costs for one person who logs everything they eat. Each photo gets one recognition call, which reads the image and returns the foods with grams. Each mixed dish in it (a stew, a sandwich, a latte) gets one more call, a breakdown, which is text only and lists the dish's ingredients. The model charges per token (a chunk of text or image, read as input or written as output), at the per-million-token prices below. Those prices were derived from the 160 billed calls of the model benchmark (2026-11-24), so they change when the provider's prices do.
+
+Assumptions, leaning towards more photos and more tokens:
+
+- **Heavy logger:**
+  - 3 main meals a day, with 1.3 photos each for second helpings and side plates.
+  - 4 snacks from grazing, and 3 caloric drinks.
+  - 15% extra photos for retakes and failed shots.
+  - About one mixed dish per meal photo, one snack in five, and one drink in three.
+- **Light logger:** 3 meals, 1 snack and 1 drink a day, with few retakes.
+- **Photo tokens in:**
+  - The benchmark measured 1,530 input tokens per photo, prompt included, on 640×480 photos.
+  - The app sends up to 1024 pixels on the long side. The heavy case assumes that doubles the image's share of the tokens, adding 1,080. It also adds 150 tokens for the context hints.
+  - This is the largest uncertainty. With benchmark-sized image costs, the heavy case is about a third cheaper.
+- **Tokens out:** 150 per answer. The benchmark averaged 110 for recognition and peaked at 276.
+- **Breakdown tokens:** estimated, since the benchmark did not run breakdowns.
+- **Fee:** OpenRouter's fee on buying credits, taken as about 5.5% (×1.055).
+
+Column abbreviations:
+
+- **Photos/meal:** photos per main meal.
+- **Retakes:** the multiplier on all photos.
+- **Mixed/…:** breakdowns per photo of that kind.
+- **Photo/Dish tokens:** the recognition call and the breakdown call.
+- **$/M in, $/M out:** US dollars per million input and output tokens.
+- **$/1k:** US dollars per 1,000 calls.
+
+| Scenario     | Meals | Photos/meal | Snacks | Drinks | Retakes | Mixed/meal | Mixed/snack | Mixed/drink | Photo tokens in | Photo tokens out | Dish tokens in | Dish tokens out | $/M in | $/M out | Fee   | Photos/day | Breakdowns/day | $/1k photos | $/1k breakdowns | $/month | $/year |
+| ------------ | ----- | ----------- | ------ | ------ | ------- | ---------- | ----------- | ----------- | --------------- | ---------------- | -------------- | --------------- | ------ | ------- | ----- | ---------- | -------------- | ----------- | --------------- | ------- | ------ |
+| Heavy logger | 3     | 1.3         | 4      | 3      | 1.15    | 1          | 0.2         | 0.3         | 2760            | 150              | 350            | 150             | 0.25   | 1.5     | 1.055 | 12.54      | 6.44           | 0.92        | 0.31            | 0.43    | 5.19   |
+| Light logger | 3     | 1           | 1      | 1      | 1.05    | 1          | 0.2         | 0.3         | 1680            | 110              | 350            | 150             | 0.25   | 1.5     | 1.055 | 5.25       | 3.68           | 0.58        | 0.31            | 0.14    | 1.62   |
+
+<!-- FORMULAS:
+Photos/day = (`Meals` * `Photos/meal` + `Snacks` + `Drinks`) * `Retakes`
+Breakdowns/day = (`Meals` * `Photos/meal` * `Mixed/meal` + `Snacks` * `Mixed/snack` + `Drinks` * `Mixed/drink`) * `Retakes`
+$/1k photos = (`Photo tokens in` * `$/M in` + `Photo tokens out` * `$/M out`) / 1000
+$/1k breakdowns = (`Dish tokens in` * `$/M in` + `Dish tokens out` * `$/M out`) / 1000
+$/month = (`Photos/day` * `$/1k photos` + `Breakdowns/day` * `$/1k breakdowns`) / 1000 * 30.4 * `Fee`
+$/year = `$/month` * 12
+-->
+
+The model's cost is well under a dollar a month even for a heavy logger. It matters for the hosted mode at scale, and as the basis for sizing the per-user daily quota, not for a single user.
+
 ## Monetization readiness
 
 - Every model call writes to a usage ledger and checks an entitlement, i.e. what the user is allowed to use (free/BYOK now, paid quota later).
