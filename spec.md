@@ -75,11 +75,21 @@ People log food in their native language, so localization is built in from the f
 - The first two weeks are for eating normally and logging everything, with the formula's estimate shown for reference and no goal applied. Intake near maintenance avoids the water and glycogen swings of the first weeks of a large deficit or surplus, which would otherwise be read as fat gained or lost, and it builds the logging habit before the user starts steering by it.
 - The same swing happens after any large change in intake, such as starting a deficit after the baseline, so the calibration down-weights the weight trend for about ten days after the daily intake changes by more than a few hundred kcal.
 
+### Day completion
+
+- Each day has a checkbox, "everything I ate and drank is logged", unchecked until the user ticks it. Only a checked day's total counts as that day's intake in the calibration. The rule is opt-in: silence never counts as a complete day.
+- **Filling gaps.** A day that is not complete offers a text box, with optional images, for adding what was missed, then or later. The user writes amounts in whatever unit they judge best ("1 apple and one small standard Snickers"). A model turns the text into items with grams, shown as the same editable suggestion as for a photo and matched to foods the same way. Images are discarded after the call, like any photo.
+- Amounts the user states are taken as stated. The model's gram correction (see Models) was measured on portions judged from photos, so it applies only to portions the model judges from an image, not to typed amounts.
+- Every item records how it was logged (photo at the time, or filled in afterwards) and when. A day can therefore be told apart later as complete from photos, complete with gaps filled, or not complete. Filled gaps are probably less accurate, and the calibration may give those days less weight once there is data to judge by.
+- **An unchecked day is unknown, not absent.** The weight trend includes what was eaten on it, so the calibration cannot just skip it: that would assume the user ate as on a typical logged day, and days with poor logging are often the bigger ones. Its intake is estimated from the user's checked days, with a wide uncertainty that is never below what was logged, and the more such days a period has, the less the calibration learns from it.
+- The weekly budget counts whatever is logged on every day, checked or not, and shows that the week's total is a minimum while any past day is unchecked.
+- **Reward.** The app shows progress for completed days. A day completed by filling gaps counts as much as one logged in full, and an honest "not complete" costs nothing already earned, since the reward must never make it attractive to tick the box untruthfully.
+
 ### Weighing
 
 - Recommended: weigh daily, in the morning after the toilet and before eating or drinking. The user decides; the app uses whatever entries it gets, at any frequency and with gaps.
 - What calibration needs, frankly: day-to-day weight scatters by roughly 0.5-1 kg around the trend (water, salt, gut content), so the trend needs many points over several weeks before it says much. The table shows how precisely the weight trend alone pins maintenance, as one standard error in kcal/day (the true value is within about twice that, 19 times in 20). With two weeks of daily weigh-ins it is still about as uncertain as the formula's estimate (a formula is typically within about 10%, a couple of hundred kcal), which is why calibration blends rather than switches. Three weigh-ins a week is the practical minimum; once a week works but takes about twice as long.
-- Complete logging matters more than frequent weighing: a missed snack makes maintenance look lower than it is, and nothing in the weight trend can reveal it. The user can mark a day as not fully logged, and such days are left out of the calibration.
+- Complete logging matters more than frequent weighing: a missed snack makes maintenance look lower than it is, and nothing in the weight trend can reveal it. Day completion, below, is how the app knows.
 
 | Schedule          | Days | Weigh-ins/week | Scatter (kg) | kcal per kg | Weigh-ins | Uncertainty (kcal/day) |
 | ----------------- | ---- | -------------- | ------------ | ----------- | --------- | ---------------------- |
@@ -195,6 +205,7 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 ## Open questions
 
 - Exact goal grid and calorie floor values.
+- When a day ends for day completion (midnight, or later for late evenings), and what form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week (a cap above maintenance, or none).
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
