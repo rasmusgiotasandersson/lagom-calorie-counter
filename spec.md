@@ -56,8 +56,12 @@ People log food in their native language, so localization is built in from the f
 - The goal is a target rate of weight change applied as an offset to effective maintenance.
 - Goal selector: a slider that snaps to a grid in kg/week, including 0 (maintain). Initial grid: -1.0 to +0.5 in 0.25 steps (to be confirmed).
 - Guardrails: a cap on rate of loss, a minimum calorie floor, conservative defaults. This is not a medical app, and aggressive targets are not the easy path.
-- Cold start: a standard estimate (from sex, age, height, weight, activity) until enough data exists, then blend toward the calibrated value.
 - Calibration starts from bias-corrected intake (see Models), so it only has to absorb what the benchmark could not measure: the user's own food, portions and habits.
+
+### Profile and starting estimate
+
+- Before any data exists, maintenance comes from a standard formula: sex, age, height and weight, times an activity factor. The profile only matters for this starting guess; calibration takes over as data comes in, blending from the formula toward the measured value as the measurement gets more precise.
+- Activity is entered in the user's own words, e.g. "about 10k steps a day, no regular hard exercise" or "cycle 20 minutes to work, gym twice a week". A model call turns the text into structured fields (steps per day, exercise sessions with type and duration), which the user sees and can correct, and a fixed formula turns those fields into the activity factor. The model only reads the text; the arithmetic stays deterministic and testable. Reading steps directly from the phone's health data is a possible later addition.
 
 ## Context hints for the model
 
@@ -158,5 +162,4 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 
 - Exact goal grid and calorie floor values.
 - Weight entry UX: how and how often, and handling noisy day-to-day readings.
-- Activity: ignore it and let calibration absorb it (simplest), or add steps later.
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
