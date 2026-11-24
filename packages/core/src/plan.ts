@@ -5,11 +5,11 @@
 
 import { weeklyBudget, type Budget, type DayIntake } from './budget';
 import { calibrate, type Calibration } from './calibration';
-import { daysBetween, weekOf, type DayPrefs, type LocalDay } from './days';
+import { addDays, daysBetween, weekOf, type DayPrefs, type LocalDay } from './days';
 import type { WeekTarget, WeightEntry } from './model';
 import { allowedRates, calorieFloor, dailyTarget, maintenanceEstimate, type Profile } from './profile';
 
-/** Days of normal eating before a goal applies (spec: Baseline period). */
+/** At least this many days of normal eating before a goal applies, at the next week start (spec: Baseline period). */
 export const BASELINE_DAYS = 14;
 
 export interface PlanInput {
@@ -29,8 +29,8 @@ export interface PlanInput {
 export interface Plan {
   readonly calibration: Calibration;
   readonly estimate: number;
-  readonly baseline: { readonly active: boolean; /** 1-based. */ readonly day: number };
-  /** The goal in effect: 0 during the baseline, and never one that is not allowed for this person. */
+  readonly baseline: { readonly active: boolean; /** 1-based. */ readonly day: number; /** First day with a goal. */ readonly endsOn: LocalDay };
+  /** The goal in effect this week: 0 during the baseline, and never one that is not allowed for this person. */
   readonly rate: number;
   readonly atFloor: boolean;
   readonly weekTarget: WeekTarget;
@@ -54,15 +54,21 @@ export function makePlan(input: PlanInput): PlanResult {
   const calibration = calibrate({ from: firstDay, today, intake, weighIns: weighed, priorMaintenance: estimate });
 
   const day = daysBetween(firstDay, today) + 1;
-  const baseline = { active: day <= BASELINE_DAYS, day };
+  const week = weekOf(today, prefs.weekStart);
+  const minEnd = addDays(firstDay, BASELINE_DAYS);
+  const endWeek = weekOf(minEnd, prefs.weekStart)[0]!;
+  const endsOn = endWeek === minEnd ? minEnd : addDays(endWeek, 7);
+  const baseline = { active: today < endsOn, day, endsOn };
   const kg = calibration.trend.at(-1)?.kg ?? weighed.at(-1)!.kg;
   const wanted = baseline.active ? 0 : (input.goalRate ?? 0);
   const rate = wanted < 0 ? Math.max(wanted, Math.min(...allowedRates(profile, kg, year))) : wanted;
 
   const floor = calorieFloor(profile.sex);
-  const week = weekOf(today, prefs.weekStart);
   const saved = input.savedWeekTarget;
-  const keep = saved !== undefined && saved.weekStart === week[0] && saved.rateKgPerWeek === rate;
+  // A week keeps its target, so a changed goal starts with the next week: applied now, it would judge the days already
+  // eaten by the new target and squeeze the rest. During the baseline there is nothing to squeeze, and a corrected
+  // profile should show at once.
+  const keep = saved !== undefined && saved.weekStart === week[0] && !baseline.active;
   const weekTarget: WeekTarget = keep
     ? saved
     : { weekStart: week[0]!, dailyKcal: dailyTarget(calibration.maintenance, rate, floor).kcal, maintenance: calibration.maintenance, rateKgPerWeek: rate };
@@ -73,8 +79,8 @@ export function makePlan(input: PlanInput): PlanResult {
       calibration,
       estimate,
       baseline,
-      rate,
-      atFloor: dailyTarget(weekTarget.maintenance, rate, floor).atFloor,
+      rate: weekTarget.rateKgPerWeek,
+      atFloor: dailyTarget(weekTarget.maintenance, weekTarget.rateKgPerWeek, floor).atFloor,
       weekTarget,
       weekTargetChanged: !keep,
       budget: weeklyBudget({ week, today, firstDay, intake, target: weekTarget.dailyKcal, floor }),

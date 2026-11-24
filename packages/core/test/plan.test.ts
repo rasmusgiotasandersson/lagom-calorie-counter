@@ -16,22 +16,27 @@ describe('makePlan', () => {
   });
   it('holds maintenance during the baseline, whatever the goal', () => {
     const p = plan({});
-    expect(p.baseline).toEqual({ active: true, day: 1 });
+    expect(p.baseline).toEqual({ active: true, day: 1, endsOn: '2026-12-11' });
     expect(p.rate).toBe(0);
     expect(p.weekTarget.dailyKcal).toBeCloseTo(p.estimate);
   });
-  it('applies the goal after two weeks', () => {
+  it('ends the baseline at a week start, at least two weeks in', () => {
+    const b = (firstDay: LocalDay, today: LocalDay) => plan({ firstDay, today }).baseline;
+    expect(b('2026-11-25', '2026-12-10')).toMatchObject({ active: true, endsOn: '2026-12-11' });
+    expect(b('2026-11-25', '2026-12-11').active).toBe(false);
+  });
+  it('applies the goal after the baseline', () => {
     const p = plan({ firstDay: addDays(base.today, -14) });
     expect(p.baseline.active).toBe(false);
     expect(p.weekTarget.dailyKcal).toBeCloseTo(p.calibration.maintenance - 550);
   });
-  it('keeps the week target within the week, and replaces it for a new week or goal', () => {
+  it('keeps the week target within the week, and applies a changed goal from the next one', () => {
     const first = plan({ firstDay: '2026-11-01' });
     const intake = new Map<LocalDay, DayIntake>([['2026-11-27', { kcal: 3000, complete: true }]]);
     const later = { firstDay: '2026-11-01', today: '2026-11-28', intake, weights: [weight('2026-11-27'), weight('2026-11-28', 87)], savedWeekTarget: first.weekTarget };
     expect(plan(later)).toMatchObject({ weekTarget: first.weekTarget, weekTargetChanged: false });
-    expect(plan({ ...later, goalRate: -0.25 }).weekTargetChanged).toBe(true);
-    expect(plan({ ...later, today: '2026-12-04' }).weekTargetChanged).toBe(true);
+    expect(plan({ ...later, goalRate: -0.25 }).rate).toBe(-0.5);
+    expect(plan({ ...later, goalRate: -0.25, today: '2026-12-04' })).toMatchObject({ rate: -0.25, weekTargetChanged: true });
   });
   it('never applies a rate that is not allowed', () => {
     expect(plan({ firstDay: '2026-11-01', goalRate: -1, weights: [weight('2026-11-27', 70)] }).rate).toBe(-0.5);
