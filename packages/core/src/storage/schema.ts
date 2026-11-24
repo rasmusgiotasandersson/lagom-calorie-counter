@@ -131,7 +131,7 @@ export const USER_MIGRATIONS: readonly string[] = [
   `
   -- The day a meal counts toward. Existing meals get theirs from the default 04:00 switch.
   ALTER TABLE meals ADD COLUMN day TEXT NOT NULL DEFAULT '';
-  UPDATE meals SET day = strftime('%Y-%m-%d', eaten_at / 1000 - 14400, 'unixepoch', 'localtime');
+  UPDATE meals SET day = strftime('%Y-%m-%d', eaten_at / 1000, 'unixepoch', 'localtime', '-4 hours');
   CREATE INDEX meals_day ON meals (day);
 
   ALTER TABLE meal_items ADD COLUMN served_grams REAL;             -- set once leftovers are logged; grams is what was eaten
@@ -141,7 +141,7 @@ export const USER_MIGRATIONS: readonly string[] = [
 
   ALTER TABLE weight_entries ADD COLUMN day TEXT NOT NULL DEFAULT '';
   ALTER TABLE weight_entries ADD COLUMN morning INTEGER NOT NULL DEFAULT 1;  -- before eating
-  UPDATE weight_entries SET day = strftime('%Y-%m-%d', measured_at / 1000 - 14400, 'unixepoch', 'localtime');
+  UPDATE weight_entries SET day = strftime('%Y-%m-%d', measured_at / 1000, 'unixepoch', 'localtime', '-4 hours');
 
   -- Days marked complete; a missing row or a null completed_at means not complete.
   CREATE TABLE days (day TEXT PRIMARY KEY, completed_at INTEGER, updated_at INTEGER NOT NULL);
