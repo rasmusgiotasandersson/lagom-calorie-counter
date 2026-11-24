@@ -63,6 +63,13 @@ People log food in their native language, so localization is built in from the f
 - Before any data exists, maintenance comes from a standard formula: sex, age, height and weight, times an activity factor. The profile only matters for this starting guess; calibration takes over as data comes in, blending from the formula toward the measured value as the measurement gets more precise.
 - Activity is entered in the user's own words, e.g. "about 10k steps a day, no regular hard exercise" or "cycle 20 minutes to work, gym twice a week". A model call turns the text into structured fields (steps per day, exercise sessions with type and duration), which the user sees and can correct, and a fixed formula turns those fields into the activity factor. The model only reads the text; the arithmetic stays deterministic and testable. Reading steps directly from the phone's health data is a possible later addition.
 
+### Weekly budget
+
+- The user steers by a weekly calorie total: daily target × 7. The week starts on Friday by default and the start day is a setting, so the social days come first and the rest of the week shares the job of compensating for them.
+- Today's target adapts: what is left of the week's budget divided by the days left, including today. Eating more early in the week lowers the remaining days' targets; eating less raises them.
+- The adapted daily target never goes below the calorie floor. When the rest of the week cannot absorb an overshoot above the floor, the week ends over budget and the next week starts fresh: no debt is carried over, since compensating across weeks invites a spiral of ever-stricter days. Calibration still sees every calorie, so the weight trend is not fooled.
+- The home screen shows two things: today's intake against today's target, and the week's intake against the weekly budget with what is left per remaining day. Neither is judged by time of day, since meal timing varies and an afternoon with little logged is not a problem.
+
 ## Context hints for the model
 
 - Pass the user's recent and frequently logged items as a text list instead of storing photos or embeddings.
@@ -162,4 +169,5 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 
 - Exact goal grid and calorie floor values.
 - Weight entry UX: how and how often, and handling noisy day-to-day readings.
+- How far the adapted daily target may rise when the user has eaten little early in the week (a cap above maintenance, or none).
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
