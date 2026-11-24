@@ -40,6 +40,15 @@
     "scheme": "simplecaloriecounter",
     "runtimeVersion": {
       "policy": "fingerprint"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "edb70267-c86a-4d3b-9c37-3c6fd80b39c1"
+      }
+    },
+    "owner": "rasmusgbg",
+    "updates": {
+      "url": "https://u.expo.dev/edb70267-c86a-4d3b-9c37-3c6fd80b39c1"
     }
   }
 }
