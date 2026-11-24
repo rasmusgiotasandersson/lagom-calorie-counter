@@ -55,7 +55,8 @@ simple-calorie-counter/
 │   └── model-bench/         Benchmarks vision models through OpenRouter on Nutrition5k
 │       ├── bench/models.json   The candidate models
 │       ├── bench/manifest.json The sampled dishes and their weighed truth (seeded, reproducible)
-│       ├── bench/results.md    The scored report, once a run has happened
+│       ├── bench/results.md    The scored summary, once a run has happened
+│       ├── bench/report/       The full technical report: charts (SVG), example photos, per-call and per-dish CSVs
 │       └── src/             Pure logic (sampling, name matching, metrics, budget) apart from downloads and the CLI
 ├── spec.md, PROJECT.md      What and why (product)
 ├── architecture.md          How (this file)
@@ -157,7 +158,8 @@ Food names don't go through these files: they come from the food database in the
 
 - `bench:prepare` draws a seeded sample of 80 test dishes, balanced across calorie levels and ingredient counts, and extracts one frame from each of four side cameras for 20 of them.
 - `bench:run` calls each model, caching every answer so an interrupted run resumes without paying twice.
-- `bench:score` writes `bench/results.md`.
+- `bench:score` writes `bench/results.md`, a compact summary.
+- `bench:report` writes `bench/report/report.md`, the full technical report: method with the exact prompt, charts drawn as SVG by the tool's own code (no chart library), a photo gallery of easy and hard dishes, and CSVs of every call and every dish for your own analysis. It works from cached results, so regenerating it costs nothing.
 
 Models are ranked on calorie error per meal, the number a user sees on each plate. Each model also gets a **correction factor**: total true weight over total predicted weight across all dishes. It is a ratio of sums because the calorie target is set from intake totals, not from a typical dish. The report then shows how wrong a week's total of 21 meals would be, before and after correction, since that error is what drives the target. It also shows whether the bias changes with portion size (a slope on a log scale; 1 means one factor fits all sizes), how precisely 80 dishes pin the factor down, consistency across the five views of the same plate, ingredient recall, failure rate, latency and cost per 1,000 photos.
 
