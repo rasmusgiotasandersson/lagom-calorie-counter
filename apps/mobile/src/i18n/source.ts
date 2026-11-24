@@ -11,6 +11,10 @@ export const source = {
     text: 'Simple Calorie Counter',
     note: 'The app name, shown as the title at the top of the home screen. A product name: keep short and recognisable; translating it is optional. Max about 25 characters.',
   },
+  'app.startupFailed': {
+    text: 'The app could not start. Details:',
+    note: 'Shown on an otherwise empty screen when the app fails to open its local databases at launch; the technical error message follows below it, untranslated. Plain and calm, no blame on the user. Max about 50 characters.',
+  },
   'capture.button': {
     text: 'Take photo',
     note: 'Label of the main button on the home screen that opens the camera to photograph a meal before eating it. Imperative, short (max 16 characters). The photo is only used for analysis and is not saved.',

@@ -37,6 +37,21 @@ function Loading() {
   );
 }
 
+/** Shown when the databases fail to open, instead of a blank screen; the error also goes to the dev server's log. */
+function StartupError({ error }: { error: Error }) {
+  const { t } = useTranslation();
+  const c = useTheme();
+  useEffect(() => {
+    console.error('Startup failed:', error);
+  }, [error]);
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: c.bg }}>
+      <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>{t('app.startupFailed')}</Text>
+      <Text selectable style={{ color: c.muted, fontSize: 14 }}>{error.message}</Text>
+    </View>
+  );
+}
+
 function Screens() {
   const { t } = useTranslation();
   const c = useTheme();
@@ -71,7 +86,7 @@ function Screens() {
 
 export default function RootLayout() {
   return (
-    <DataProvider fallback={<Loading />}>
+    <DataProvider fallback={<Loading />} renderError={(e) => <StartupError error={e} />}>
       <LocaleGate>
         <Screens />
       </LocaleGate>

@@ -1,5 +1,6 @@
 {
   "app.title": "Enkel kalorieräknare",
+  "app.startupFailed": "Appen kunde inte starta. Detaljer:",
   "capture.button": "Ta foto",
   "capture.analyzing": "Analyserar foto…",
   "items.heading": "Livsmedel",
