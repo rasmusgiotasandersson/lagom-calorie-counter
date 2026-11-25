@@ -14,8 +14,22 @@ export function languageName(locale: Locale): string {
   }
 }
 
+/**
+ * Flat fields with empty values rather than a nullable object, which models fill in more reliably. Packages are read
+ * with the same rules from a photo and from words.
+ */
+const PACKAGE_RULES = [
+  '',
+  'Packaged products (a branded bar, can, tub, bottle, bag or ready meal, whether or not it is opened) are looked up in a product database, so identify them precisely and list each as one item. For a packaged product fill in:',
+  '- packageProduct: product name and variant as printed or stated, without the brand (e.g. "Körsbär", "Coca-Cola Zero Sugar", "Mjölkchoklad"). Keep the language of the package. Use only what you can read, recognize or are told; never guess a variant.',
+  '- packageBrand: the brand, or "" if unknown.',
+  '- packageSize: the net content of one package exactly as printed or stated (e.g. "330 ml", "50 g"), or "" if you cannot read it. Do not guess.',
+  '- packageCount: how many packages are eaten, 0.5 for half of one. Use 1 for a single-portion package when nothing else is said. Use 0 when you cannot tell, as for a litre of milk, a big bag or a loaf of which only part is eaten.',
+  'For everything else, including food served on a plate, packageProduct, packageBrand and packageSize are "" and packageCount is 0.',
+];
+
 /** With a note the prompt gains rules for using it; without one it is exactly the prompt the benchmark measured. */
-export function recognitionSystemPrompt(locale: Locale, withNote = false): string {
+export function recognitionSystemPrompt(locale: Locale, withNote = false, withPackages = false): string {
   const language = languageName(locale);
   return [
     'You estimate the food in a photo for a nutrition-tracking app. The person is about to eat what is shown.',
@@ -34,6 +48,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false): strin
           '- amountFrom: "text" if the note states an amount of that food (in any unit) and you converted exactly that amount, without adjusting it; otherwise "photo".',
         ]
       : []),
+    ...(withPackages ? PACKAGE_RULES : []),
     'Answer with JSON only, matching the schema.',
   ].join('\n');
 }
@@ -87,6 +102,7 @@ export function recallSystemPrompt(locale: Locale): string {
     '- kind: "primitive" for a single food that a food composition database lists directly; "composite" for a mixed dish that should be broken into ingredients.',
     '',
     'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
+    ...PACKAGE_RULES,
     'Answer with JSON only, matching the schema.',
   ].join('\n');
 }
@@ -98,35 +114,61 @@ export function recallUserText(text: string, hints: readonly string[]): string {
   ].join('\n\n');
 }
 
-export const RECALL_SCHEMA = {
-  name: 'food_recall',
+const PACKAGE_FIELDS = {
+  packageProduct: { type: 'string' },
+  packageBrand: { type: 'string' },
+  packageSize: { type: 'string' },
+  packageCount: { type: 'number' },
+};
+
+/** A list of items with more fields per item than the plain recognition. */
+export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean }) {
+  const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
+  const properties = {
+    ...base,
+    ...(add.amountFrom ? { amountFrom: { type: 'string', enum: ['photo', 'text'] } } : {}),
+    ...(add.packages ? PACKAGE_FIELDS : {}),
+  };
+  return {
+    name,
+    strict: true,
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['items'],
+      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } },
+    },
+  };
+}
+
+export const LABEL_SYSTEM_PROMPT = [
+  'You read a photo of a food package for a nutrition-tracking app: its nutrition table, its barcode, its front, or several of these. Copy what is printed. Never estimate or calculate a value, and never fill in a value from memory.',
+  '- product: product name and variant without the brand, "" if not visible. Keep the language of the package. brand: "" if not visible.',
+  '- size: net content of the whole package as printed (e.g. "200 g"), "" if not visible.',
+  '- barcode: the digits printed under the barcode, all of them, "" if not fully readable.',
+  '- per: what the numbers you copy refer to. Use the column per 100 g or per 100 ml when there is one; otherwise "portion", with the portion as printed in portion (e.g. "30 g"), else "".',
+  '- kcal, proteinG, fatG, saturatedFatG, carbohydrateG, sugarsG, fibreG, saltG: the printed numbers, null for any that is not readable. kcal is the number marked kcal, not kJ. "<0.5" counts as 0.5, and "0" or "traces" as 0.',
+  '- alcoholPercent: alcohol by volume in percent, null if not printed.',
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+const LABEL_TEXTS = ['product', 'brand', 'size', 'barcode', 'portion'] as const;
+const LABEL_NUMBERS = ['kcal', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG', 'alcoholPercent'] as const;
+
+export const LABEL_SCHEMA = {
+  name: 'package_label',
   strict: true,
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['items'],
+    required: ['per', ...LABEL_TEXTS, ...LABEL_NUMBERS],
     properties: {
-      items: {
-        type: 'array',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['name', 'grams', 'amountFrom', 'confidence', 'kind'],
-          properties: {
-            name: { type: 'string' },
-            grams: { type: 'number' },
-            amountFrom: { type: 'string', enum: ['photo', 'text'] },
-            confidence: { type: 'number' },
-            kind: { type: 'string', enum: ['primitive', 'composite'] },
-          },
-        },
-      },
+      per: { type: 'string', enum: ['100g', '100ml', 'portion'] },
+      ...Object.fromEntries(LABEL_TEXTS.map((k) => [k, { type: 'string' }])),
+      ...Object.fromEntries(LABEL_NUMBERS.map((k) => [k, { type: ['number', 'null'] }])),
     },
   },
-} as const;
-
-/** Recognition with a note: the items also say which amounts the note states. */
-export const NOTED_RECOGNITION_SCHEMA = { ...RECALL_SCHEMA, name: 'noted_food_recognition' } as const;
+};
 
 /**
  * Grams, not shares, and without the served weights: asked for the share of a stated weight, the model overstates what

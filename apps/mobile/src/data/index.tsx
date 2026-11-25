@@ -6,6 +6,7 @@ import { openFoodsDb, openUserDb } from './expo-sqlite';
 import { SqlFoodDatabase } from './foods';
 import { newId } from './id';
 import { secureStoreSecrets } from './secrets';
+import { FoodsWithProducts } from './products';
 import { SqlAppData } from './sqlite';
 
 export type { AppData, Secrets, Settings, UsageEntry } from './contract';
@@ -34,7 +35,7 @@ export function DataProvider({ children, fallback = null, renderError }: DataPro
       const [userDb, foodsDb] = await Promise.all([openUserDb(), openFoodsDb()]);
       opened.push(userDb, foodsDb);
       const foods = await SqlFoodDatabase.open(foodsDb);
-      if (!cancelled) setState({ status: 'ready', data: new SqlAppData(userDb, foods, newId) });
+      if (!cancelled) setState({ status: 'ready', data: new SqlAppData(userDb, new FoodsWithProducts(foods, userDb), newId) });
     })().catch((e: unknown) => {
       if (!cancelled) setState({ status: 'failed', error: e instanceof Error ? e : new Error(String(e)) });
     });

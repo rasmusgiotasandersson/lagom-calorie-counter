@@ -101,6 +101,8 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
  Save ──▶ AppData.saveMeal: meal + items + new recipes, one transaction, user.db
 ```
 
+**Packages.** An item the model marks as a package skips the correction and the breakdown. `findProducts` (core/suggest-meal.ts) looks in the user's own products, then in `ProductSource`; `core/products.ts` holds the rules for ranking, sizes, plausibility and when a match is sure enough to link. Automatic linking demands word-for-word agreement because variants differ by one word and a whole can of calories (Coca-Cola, Coca-Cola Zero). A chosen product is stored in `user.db` (`products` table) with the meal: a private copy, so old meals never change when the online database does, and the next time works offline. It remembers what the model called it (aliases), which is how the app's own product database grows. A product is turned into an ordinary `Food` (`productFood`), so totals, leftovers and saving needed no special case; `FoodsWithProducts` adds them to the bundled foods. Automatic matching of plate food and recipe ingredients excludes products, so cherries on a plate never become a cherry yoghurt. The package rules are a switch in the recognition request (`packages`), so the benchmark still measures the plain one. The barcode is read as printed digits by the label call, checked by its check digit, rather than scanned, which avoids a camera library; scanning can be added behind the same lookup.
+
 The note is asked for before the call rather than after, at the price of one extra tap, so that one call sees both photo and words and the photo can still be dropped when it returns. The note adds its own rules to the prompt only when there is one; without it the request is exactly what the benchmark measured. The note also goes to the breakdown of mixed dishes. With words only, the meal goes through the same path as filling gaps.
 
 Only steps 1 and 3's decomposition call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
@@ -117,9 +119,10 @@ Only steps 1 and 3's decomposition call a model. Everything after is local and i
 
 **Core is pure.** `packages/core` contains logic and types only: no screens, no network, no file access. Anything that talks to the outside world is behind an interface in `ports.ts`, and the app or a tool supplies the implementation. This is the classic "ports and adapters" layout. It pays off three ways here: the spec requires swappable models and food databases; the nutrient and calibration math is where bugs would silently distort the numbers, so it must be easy to test; and the code stays platform-independent as the spec asks.
 
-**Three interfaces are the swap points.**
+**A few interfaces are the swap points.**
 - `VisionModel`: photo in, recognized items out. One implementation per provider (OpenRouter first, via BYOK). The model id is configuration.
 - `FoodDatabase`: search names in a language, fetch foods by id. Implemented over SQLite in the app.
+- `ProductSource`: package reading or barcode in, products out. Open Food Facts first. `LabelReader`: label photo in, printed values out, backed by a model call.
 - `RecipeDecomposer`: dish name in, ingredient list out. Backed by a model call.
 
 The adapters live in `packages/providers`, apart from core because they talk to the network, and apart from the app because the benchmark uses them too. The prompts sit beside the adapters and are shared by all of them, so swapping models never changes the question asked, and the benchmark measures exactly what the app sends. Calls use JSON-schema output so the reply can be parsed reliably, and temperature 0, because the same photo should give the same answer.
@@ -207,6 +210,7 @@ Calories in the benchmark come from Nutrition5k's own ingredient table, matched 
 |---|---|---|---|
 | Expo EAS | Builds the APK, keeps its signing key, serves over-the-air updates | Build time; the installed app checks for updates | The owner's Expo account, signed in on the Mac |
 | Livsmedelsverket open API | Source of `foods.db` | Build time only, never from the phone | None |
+| Open Food Facts | Looking up packaged products by name or barcode; sends only those and a generic client name | At runtime, when a package is not among the user's products | None |
 | Nutrition5k (Google Cloud Storage) | Benchmark photos and weighed truth | Benchmark preparation only | None |
 | OpenRouter | Recognizing photos, decomposing dishes; the benchmark | At runtime, per photo; benchmark runs | The user's own key (BYOK), in secure device storage on the phone; `OPENROUTER_API_KEY` in the git-ignored root `.env` for the benchmark |
 | Supabase | Hosted proxy and anonymous auth | Later, after BYOK works | Not built yet |

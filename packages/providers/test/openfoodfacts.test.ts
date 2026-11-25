@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { OpenFoodFacts, OpenRouterModel, parseLabel, parseOffProduct, parseRecognition, recognitionSystemPrompt } from '../src';
+
+const barry = { code: '7311443210509', product_name: 'Körsbär', brands: 'Bärry, Arla', quantity: '250 g', countries_tags: ['en:sweden'], nutriments: { 'energy-kcal_100g': 90, proteins_100g: 3, fat_100g: 2.6, carbohydrates_100g: 13, salt_100g: '0.1' } };
+
+describe('Open Food Facts', () => {
+  it('reads a product and leaves what it does not state unknown', () => {
+    const p = parseOffProduct(barry, 'sv', 5)!;
+    expect(p).toMatchObject({ id: 'product:7311443210509', brand: 'Bärry', name: 'Körsbär', basis: 'g', packageAmount: 250, local: true });
+    expect(p.per100g).toMatchObject({ ENERC_KCAL: 90, NACL: 0.1, NA: 40 });
+    expect(p.per100g.SUGAR).toBeUndefined();
+    expect(parseOffProduct({ ...barry, nutriments: { fat_100g: 1 } }, 'sv', 5)).toBeUndefined();
+    expect(parseOffProduct({ ...barry, nutriments: { 'energy-kj_100g': 418.4 } }, 'sv', 5)!.per100g.ENERC_KCAL).toBe(100);
+  });
+  it('retries with fewer words, then reads the best hits', async () => {
+    const urls: string[] = [];
+    const fetch = (async (url: string) => {
+      urls.push(url);
+      if (url.includes('/product/')) return Response.json({ product: barry });
+      const q = new URL(url).searchParams.get('q');
+      return Response.json({ hits: q === 'Körsbär' ? [{ code: barry.code, product_name: 'Körsbär', brands: ['xx:Bärry'] }, { code: 'bad', product_name: 'x' }] : [] });
+    }) as unknown as typeof globalThis.fetch;
+    const found = await new OpenFoodFacts({ fetch }).search({ brand: 'Barry!"', product: 'Körsbär' }, 'sv');
+    expect(found.map((p) => p.barcode)).toEqual(['7311443210509']);
+    expect(urls).toHaveLength(3);
+    expect(decodeURIComponent(urls[0]!)).not.toContain('"');
+  });
+  it('treats a missing barcode as not found and a failure as an error', async () => {
+    const status = (s: number) => (async () => new Response('{}', { status: s })) as unknown as typeof globalThis.fetch;
+    expect(await new OpenFoodFacts({ fetch: status(404) }).byBarcode('1', 'sv')).toBeUndefined();
+    await expect(new OpenFoodFacts({ fetch: status(500) }).byBarcode('1', 'sv')).rejects.toThrow('500');
+  });
+});
+
+describe('packages from the model', () => {
+  it('parses a package and ignores the empty fields of other food', () => {
+    const base = { name: 'n', grams: 10, confidence: 1, kind: 'primitive' };
+    const [a, b] = parseRecognition({ items: [{ ...base, packageProduct: 'Körsbär', packageBrand: 'Bärry', packageSize: '', packageCount: 1 }, { ...base, packageProduct: '', packageBrand: '', packageSize: '', packageCount: 0 }] });
+    expect(a!.pack).toEqual({ product: 'Körsbär', brand: 'Bärry', count: 1 });
+    expect(b!.pack).toBeUndefined();
+  });
+  it('asks for packages only when told to', async () => {
+    let body: any;
+    const fetch = (async (_: string, i: RequestInit) => ((body = JSON.parse(String(i.body))), Response.json({ choices: [{ message: { content: '{"items":[]}' } }] }))) as unknown as typeof globalThis.fetch;
+    const m = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch });
+    const req = { image: { base64: '', mimeType: 'image/jpeg' as const }, locale: 'sv', hints: [] };
+    await m.recognize({ ...req, packages: true });
+    expect(body.messages[0].content).toContain('packageProduct');
+    const item = body.response_format.json_schema.schema.properties.items.items;
+    expect(item.required).toContain('packageCount');
+    expect(item.required).not.toContain('amountFrom');
+    await m.recognize(req);
+    expect(body.messages[0].content).toBe(recognitionSystemPrompt('sv'));
+  });
+  it('reads a label, dropping a misread barcode and unreadable numbers', () => {
+    expect(parseLabel({ product: 'Öl', brand: '', size: '33 cl', barcode: '7311443210508', per: '100ml', portion: '', kcal: 43, proteinG: null, fatG: 0, alcoholPercent: 5 })).toEqual({ product: 'Öl', size: '33 cl', per: '100ml', nutrients: { ENERC_KCAL: 43, FAT: 0, ALC: expect.closeTo(3.945) } });
+  });
+});

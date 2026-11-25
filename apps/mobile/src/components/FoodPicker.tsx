@@ -35,7 +35,7 @@ function PickerBody({ initialQuery, foods, onPick, onClose }: Omit<Props, 'visib
     if (!q) return;
     let stale = false;
     const timer = setTimeout(() => {
-      findFoods(foods, q, currentLocale(), 15)
+      findFoods(foods, q, currentLocale(), 15, true)
         .then((r) => {
           if (!stale) setFound({ query: q, results: r });
         })

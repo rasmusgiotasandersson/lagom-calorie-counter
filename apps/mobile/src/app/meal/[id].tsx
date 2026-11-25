@@ -13,6 +13,7 @@ import { formatDay } from '../../i18n';
 import { stepDay } from '../../features/days';
 import { loadLookup } from '../../features/lookup';
 import { EMPTY_LOOKUP } from '../../features/totals';
+import { useProducts } from '../../features/use-products';
 
 export default function MealDetail() {
   const { t } = useTranslation();
@@ -27,6 +28,9 @@ export default function MealDetail() {
   const [today, setToday] = useState<LocalDay>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+
+  const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
+  const products = useProducts(dispatch, onFoodPicked);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,8 +60,6 @@ export default function MealDetail() {
     );
   }
 
-  const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
-
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(false);
@@ -76,7 +78,7 @@ export default function MealDetail() {
     setBusy(true);
     setError(false);
     try {
-      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), []);
+      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), [], products.toSave(state));
       router.replace({ pathname: '/leftovers', params: { id: meal.id } });
     } catch {
       setError(true);
@@ -84,7 +86,7 @@ export default function MealDetail() {
     }
   };
 
-  const save = () => run(() => data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), []));
+  const save = () => run(() => data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), [], products.toSave(state)));
   const remove = () =>
     Alert.alert(t('meal.delete.title'), t('meal.delete.body'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -101,7 +103,7 @@ export default function MealDetail() {
         </View>
         <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={() => void openLeftovers()} />
       </View>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} products={products.tools}>
         {error ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={busy} disabled={state.items.length === 0} onPress={() => void save()} />
         <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} />

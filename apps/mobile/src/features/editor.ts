@@ -24,6 +24,7 @@ export type EditorAction =
   | { type: 'setLabel'; id: string; label: string }
   | { type: 'setGrams'; id: string; grams: number }
   | { type: 'multiply'; id: string; factor: number }
+  | { type: 'setBase'; id: string; grams: number }
   | { type: 'remove'; id: string }
   | { type: 'add'; item: MealItem }
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
@@ -64,6 +65,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return update(state, action.id, (e) => ({ ...e, item: withAmount(e.item, action.grams, e.share) }));
     case 'multiply':
       return update(state, action.id, (e) => ({ ...e, item: withAmount(e.item, Math.round(e.baseGrams * action.factor), e.share) }));
+    case 'setBase': // the amount the quick multipliers scale, e.g. a whole package
+      return update(state, action.id, (e) => ({ ...e, baseGrams: sanitizeGrams(action.grams), item: withAmount(e.item, action.grams, e.share) }));
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };
     case 'add':

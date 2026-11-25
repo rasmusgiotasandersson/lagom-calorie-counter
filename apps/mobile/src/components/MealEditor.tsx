@@ -1,10 +1,12 @@
 import { useState, type Dispatch, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { pickText, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup } from '@scc/core';
+import { pickText, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup } from '@scc/core';
 import { currentLocale, formatNumber } from '../i18n';
 import { manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
 import { parseDecimal } from '../features/number';
+import { amountFor } from '../features/products';
+import type { ProductTools } from '../features/use-products';
 import { Button } from './Button';
 import { FoodPicker } from './FoodPicker';
 import { radius, spacing, TOUCH, useTheme } from './theme';
@@ -21,10 +23,11 @@ interface Props {
   newId: () => string;
   /** A food chosen in the picker, so the parent can add it to the lookup used for totals. */
   onFoodPicked: (food: Food) => void;
+  products: ProductTools;
   children?: ReactNode;
 }
 
-export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, children }: Props) {
+export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, products, children }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   /** Which item the picker is choosing for; null when closed. */
@@ -58,6 +61,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
           edit={e}
           lookup={lookup}
           dispatch={dispatch}
+          products={products}
           onChoose={() => setPicking({ id: e.item.id, query: e.item.label })}
         />
       ))}
@@ -74,13 +78,20 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
   );
 }
 
-function ItemRow({ edit, lookup, dispatch, onChoose }: { edit: EditItem; lookup: Lookup; dispatch: Dispatch<EditorAction>; onChoose: () => void }) {
+function ItemRow({ edit, lookup, dispatch, products, onChoose }: { edit: EditItem; lookup: Lookup; dispatch: Dispatch<EditorAction>; products: ProductTools; onChoose: () => void }) {
   const { t } = useTranslation();
   const c = useTheme();
   const [open, setOpen] = useState(false);
   const { item } = edit;
   const ref = item.ref;
   const locale = currentLocale();
+
+  const product = ref?.kind === 'food' ? products.known.get(ref.foodId) : undefined;
+  const choice = products.choices.get(item.id);
+  const others = (choice?.options ?? []).filter((p) => p.id !== product?.id);
+  // Offered where it can make the entry exact: for packages, and for anything not matched to a food.
+  const canReadLabel = !!choice || !!product || !ref;
+  const whole = product?.packageAmount;
 
   const recipe = ref?.kind === 'recipe' ? lookup.recipes.get(ref.recipeId) : undefined;
   const food = ref?.kind === 'food' ? lookup.foods.get(ref.foodId) : undefined;
@@ -110,7 +121,7 @@ function ItemRow({ edit, lookup, dispatch, onChoose }: { edit: EditItem; lookup:
 
       <View style={styles.rowTop}>
         <GramsField grams={shown} onChange={(g) => dispatch({ type: 'setGrams', id: item.id, grams: g })} />
-        <Text style={{ color: c.muted }}>{t(leftover ? 'item.grams.served' : 'portion.grams')}</Text>
+        <Text style={{ color: c.muted }}>{t(leftover ? 'item.grams.served' : product?.basis === 'ml' ? 'portion.millilitres' : 'portion.grams')}</Text>
         <View style={styles.factors}>
           {FACTORS.map((f) => (
             <Pressable
@@ -146,6 +157,40 @@ function ItemRow({ edit, lookup, dispatch, onChoose }: { edit: EditItem; lookup:
         )}
         {kcal !== undefined ? <Text style={{ color: c.muted, fontWeight: '600' }}>{t('kcal.value', { kcal: fmtKcal(kcal) })}</Text> : null}
       </View>
+
+      {product ? (
+        <View style={styles.recipeRow}>
+          <Text style={[styles.badge, { color: c.primary, borderColor: c.primary }]}>{t('product.badge')}</Text>
+          <Text style={{ color: c.muted, flex: 1 }}>
+            {t(product.source === 'label' ? 'product.source.label' : 'product.source.off', { kcal: fmtKcal(product.per100g.ENERC_KCAL ?? 0), unit: product.basis })}
+          </Text>
+        </View>
+      ) : null}
+      {whole !== undefined && edit.baseGrams !== whole ? (
+        <Button title={t('product.whole', { amount: fmtGrams(whole), unit: product!.basis })} variant="ghost" onPress={() => dispatch({ type: 'setBase', id: item.id, grams: whole })} />
+      ) : null}
+      {others.length > 0 ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ color: product ? c.muted : c.warn }}>{t(product ? 'product.others' : 'product.which')}</Text>
+          {others.map((p) => {
+            const amount = amountFor(choice, p) ?? p.packageAmount;
+            return (
+              <Pressable key={p.id} accessibilityRole="button" onPress={() => products.choose(edit, p)} style={[styles.option, { borderColor: c.border }]}>
+                <Text style={{ color: c.text }} numberOfLines={2}>
+                  {productName(p)}
+                </Text>
+                <Text style={{ color: c.muted }}>
+                  {t(amount === undefined ? 'product.option' : 'product.option.sized', { kcal: fmtKcal(p.per100g.ENERC_KCAL ?? 0), unit: p.basis, amount: amount === undefined ? '' : fmtGrams(amount) })}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {choice && choice.options.length === 0 && !product ? <Text style={{ color: c.warn }}>{t('product.notFound')}</Text> : null}
+      {canReadLabel ? (
+        <Button title={t('label.photo')} variant="ghost" busy={products.reading === item.id} disabled={products.reading !== null} onPress={() => products.readLabel(edit)} />
+      ) : null}
 
       {recipe ? (
         <View style={{ gap: spacing.xs }}>
@@ -209,6 +254,7 @@ const styles = StyleSheet.create({
   factors: { flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto' },
   factor: { minHeight: 40, minWidth: 44, borderWidth: 1, borderRadius: radius, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
   match: { flex: 1, minHeight: 40, justifyContent: 'center' },
+  option: { borderWidth: 1, borderRadius: radius, padding: spacing.sm, minHeight: TOUCH, justifyContent: 'center' },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },
   badge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: spacing.sm, paddingVertical: 2, fontSize: 12, overflow: 'hidden' },
   ingredient: { flexDirection: 'row', gap: spacing.sm, paddingLeft: spacing.md },

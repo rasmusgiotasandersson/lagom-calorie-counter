@@ -17,7 +17,9 @@ import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem }
 import { classifyError, isRetryable, NoApiKeyError, type SuggestErrorKind } from '../features/errors';
 import { loadLookup } from '../features/lookup';
 import type { PendingPhoto } from '../features/pending-photo';
+import { allOptions, choicesOf } from '../features/products';
 import { EMPTY_LOOKUP } from '../features/totals';
+import { productSource, useProducts } from '../features/use-products';
 
 const MAX_IMAGES = 4;
 
@@ -42,6 +44,9 @@ export default function Recall() {
   const base = useRef<Meal | null>(null);
   const [day, setDay] = useState(() => (isLocalDay(dayParam) ? dayParam : ''));
 
+  const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
+  const products = useProducts(dispatch, onFoodPicked);
+
   const suggest = async () => {
     setPhase('loading');
     setError(null);
@@ -55,7 +60,7 @@ export default function Recall() {
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const hints = await data.recentItemNames(20);
       const suggestion = await suggestFromRecall(
-        { recall: model, decomposer: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now },
+        { recall: model, decomposer: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource } },
         { text: text.trim(), images: images.map((i) => ({ base64: i.base64, mimeType: i.mimeType })), locale: currentLocale(), hints },
       );
       setImages([]); // the call is done: drop the photos
@@ -66,7 +71,8 @@ export default function Recall() {
       const meal: Meal = { id: newId(), createdAt: at, updatedAt: at, eatenAt: mealTimeForDay(mealDay, today, at), day: mealDay, items: suggestion.items.map((s) => s.item), modelId: suggestion.modelId };
       base.current = meal;
       setDay(mealDay);
-      setLookup(await loadLookup(data, [meal], suggestion.recipes));
+      setLookup(await loadLookup(data, [meal], suggestion.recipes, allOptions(choicesOf(suggestion))));
+      products.load(suggestion);
       dispatch({ type: 'reset', state: initialState(suggestion.items.map((s) => toEditItem(s.item, s.kind))) });
       setRecognisedNothing(suggestion.items.length === 0);
       setPhase('ready');
@@ -90,15 +96,13 @@ export default function Recall() {
     try {
       const meal = buildMeal(base.current, state, Date.now(), t('item.name'));
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
-      await data.saveMeal(meal, recipes);
+      await data.saveMeal(meal, recipes, products.toSave(state));
       router.back();
     } catch {
       setSaveError(true);
       setSaving(false);
     }
   };
-
-  const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
 
   const pad = { padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl };
 
@@ -121,7 +125,7 @@ export default function Recall() {
           </View>
         ) : null}
         {day ? <Text style={{ color: c.muted }}>{t('meal.day', { date: formatDay(day) })}</Text> : null}
-        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked}>
+        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} products={products.tools}>
           {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
           <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
           <Button title={t('recall.editText')} variant="ghost" disabled={saving} onPress={() => setPhase('input')} />

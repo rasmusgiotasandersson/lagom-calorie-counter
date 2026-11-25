@@ -16,7 +16,9 @@ import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem }
 import { classifyError, isRetryable, NoApiKeyError, type SuggestErrorKind } from '../features/errors';
 import { loadLookup } from '../features/lookup';
 import { clearPendingPhoto, getPendingPhoto, type PendingPhoto } from '../features/pending-photo';
+import { allOptions, choicesOf } from '../features/products';
 import { EMPTY_LOOKUP } from '../features/totals';
+import { productSource, useProducts } from '../features/use-products';
 
 type Phase = { name: 'compose' } | { name: 'loading' } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
 
@@ -53,6 +55,11 @@ export default function Review() {
   // model call returns; leaving the screen drops it with the component.
   const photoRef = useRef<PendingPhoto | null | undefined>(undefined);
 
+  const onFoodPicked = (food: Food) =>
+    setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
+  const products = useProducts(dispatch, onFoodPicked);
+  const loadProducts = products.load;
+
   const analyze = useCallback(async () => {
     const photo = photoRef.current;
     const words = note.trim();
@@ -63,10 +70,10 @@ export default function Review() {
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const hints = await data.recentItemNames(20);
-      const deps = { decomposer: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now };
+      const deps = { decomposer: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource } };
       const locale = currentLocale();
       const suggestion = photo
-        ? await suggestMeal({ ...deps, vision: model }, { image: { base64: photo.base64, mimeType: photo.mimeType }, locale, hints, ...(words ? { note: words } : {}) })
+        ? await suggestMeal({ ...deps, vision: model }, { image: { base64: photo.base64, mimeType: photo.mimeType }, locale, hints, packages: true, ...(words ? { note: words } : {}) })
         : await suggestFromRecall({ ...deps, recall: model }, { text: words, images: [], locale, hints });
       // The call is done: drop the photo.
       photoRef.current = null;
@@ -86,13 +93,14 @@ export default function Review() {
       setAlt(mealDay === today && !isLocalDay(dayParam) ? alternativeDay(now, prefs.switchMinutes) : undefined);
       const meal: Meal = { id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, today, now), day: mealDay, items: suggestion.items.map((s) => s.item), modelId: suggestion.modelId };
       base.current = meal;
-      setLookup(await loadLookup(data, [meal], suggestion.recipes));
+      setLookup(await loadLookup(data, [meal], suggestion.recipes, allOptions(choicesOf(suggestion))));
+      loadProducts(suggestion);
       dispatch({ type: 'reset', state: initialState(suggestion.items.map((s) => toEditItem(s.item, s.kind))) });
       setPhase({ name: 'ready', recognisedNothing: suggestion.items.length === 0 });
     } catch (e) {
       setPhase({ name: 'error', kind: classifyError(e) });
     }
-  }, [data, secrets, dayParam, note]);
+  }, [data, secrets, dayParam, note, loadProducts]);
 
   useEffect(() => {
     if (started.current) return;
@@ -101,9 +109,6 @@ export default function Review() {
     clearPendingPhoto();
   }, []);
 
-  const onFoodPicked = (food: Food) =>
-    setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
-
   const save = async () => {
     if (!base.current) return;
     setSaving(true);
@@ -111,7 +116,7 @@ export default function Review() {
     try {
       const meal = buildMeal({ ...base.current, day: day ?? base.current.day }, state, Date.now(), t('item.name'));
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
-      await data.saveMeal(meal, recipes);
+      await data.saveMeal(meal, recipes, products.toSave(state));
       router.replace('/');
     } catch {
       setSaveError(true);
@@ -175,7 +180,7 @@ export default function Review() {
           {alt && logDay ? <Button title={t('review.day.switch', { date: formatDay(day === logDay ? alt : logDay) })} variant="secondary" onPress={() => setDay(day === logDay ? alt : logDay)} /> : null}
         </View>
       ) : null}
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} products={products.tools}>
         {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
       </MealEditor>

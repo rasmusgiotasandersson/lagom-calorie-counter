@@ -24,7 +24,7 @@ export interface RecordMeta {
 }
 
 /** Data sources for foods. Bundled sources are prefixed into the id, e.g. "lmv:123", so ids survive data updates. */
-export type FoodSource = 'lmv' | 'usda' | 'user';
+export type FoodSource = 'lmv' | 'usda' | 'user' | 'product';
 
 export interface Food {
   /** `${source}:${sourceId}` for bundled foods; a generated id for user foods. */

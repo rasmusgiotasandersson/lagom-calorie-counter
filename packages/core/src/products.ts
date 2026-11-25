@@ -1,0 +1,213 @@
+/**
+ * Packaged goods (spec: Packaged goods). A package is identified and looked up, not estimated: its label gives the
+ * nutrients and its printed size gives the amount. Pure functions; the product sources live behind ports.
+ *
+ * Products measured by volume are kept per 100 ml and their amounts in ml, carried in the same fields as grams. The
+ * nutrients come out exact without knowing the drink's density.
+ */
+
+import { nameMatchScore } from './match';
+import type { Food, RecordMeta } from './model';
+import type { NutrientVector } from './nutrients';
+
+export type ProductBasis = 'g' | 'ml';
+
+export interface Product extends RecordMeta {
+  readonly name: string;
+  readonly brand?: string;
+  /** GTIN digits, as normalizeBarcode returns them. */
+  readonly barcode?: string;
+  readonly basis: ProductBasis;
+  /** Net content of one package, in `basis` units. */
+  readonly packageAmount?: number;
+  /** Per 100 g or 100 ml. Only what the label states; the rest is unknown, not zero. */
+  readonly per100g: NutrientVector;
+  readonly source: 'off' | 'label';
+  /** What the model called it when the user confirmed it, so the same package is found again. */
+  readonly aliases: readonly string[];
+  /** Sold in the user's country, when the source says. Used for ranking only. */
+  readonly local?: boolean;
+}
+
+/** What the model read on a package. */
+export interface PackageReading {
+  readonly brand?: string;
+  /** Product and variant as printed, without the brand. */
+  readonly product: string;
+  /** Net content as printed, e.g. "33 cl". */
+  readonly size?: string;
+  /** How many packages were eaten (0.5 is half of one). Absent when the model cannot tell. */
+  readonly count?: number;
+}
+
+export const packageLabel = (p: { readonly brand?: string | undefined; readonly product: string }): string => {
+  const brand = p.brand?.trim();
+  const product = p.product.trim();
+  return brand && !product.toLowerCase().startsWith(brand.toLowerCase()) ? `${brand} ${product}` : product;
+};
+
+export const productName = (p: Product): string => packageLabel({ brand: p.brand, product: p.name });
+
+/** A product as a food, so it resolves like any other. "und" (undetermined) because a brand name has no language. */
+export const productFood = (p: Product): Food => ({ id: p.id, source: 'product', names: { und: productName(p) }, per100g: p.per100g });
+
+/** "33 cl", "6 x 330 ml", "50,5 g", "1 L ℮" → amount in g or ml. Undefined when it states no weight or volume. */
+export function parseQuantity(text: string): { amount: number; basis: ProductBasis } | undefined {
+  const m = /(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|hg|g|gram|grams|cl|dl|ml|l|liter|litre)(?![\p{L}\d])/iu.exec(text);
+  if (!m) return undefined;
+  const factors: Record<string, [number, ProductBasis]> = {
+    kg: [1000, 'g'], hg: [100, 'g'], g: [1, 'g'], gram: [1, 'g'], grams: [1, 'g'],
+    l: [1000, 'ml'], liter: [1000, 'ml'], litre: [1000, 'ml'], dl: [100, 'ml'], cl: [10, 'ml'], ml: [1, 'ml'],
+  };
+  const [factor, basis] = factors[m[3]!.toLowerCase()]!;
+  const amount = Number(m[1] ?? 1) * Number(m[2]!.replace(',', '.')) * factor;
+  return amount > 0 && amount <= 20_000 ? { amount: Math.round(amount * 100) / 100, basis } : undefined;
+}
+
+/** Digits of a GTIN (the number under a barcode) if its check digit is right, so a misread number is not looked up. */
+export function normalizeBarcode(text: string): string | undefined {
+  const d = text.replace(/[\s-]/g, '');
+  if (!/^(\d{8}|\d{12,14})$/.test(d)) return undefined;
+  const digits = [...d].map(Number);
+  const check = digits.pop()!;
+  const sum = digits.reverse().reduce((s, n, i) => s + n * (i % 2 === 0 ? 3 : 1), 0);
+  if ((10 - (sum % 10)) % 10 !== check) return undefined;
+  return d.length === 12 ? `0${d}` : d;
+}
+
+/**
+ * Whether label values hang together: calories near what the macronutrients give (4 kcal per gram of protein and
+ * carbohydrate, 9 of fat, 2 of fibre, 7 of alcohol). Catches misread digits and kJ taken for kcal. Organic acids and
+ * rounding make real labels deviate somewhat, hence the tolerance. Sugar alcohols count as carbohydrate at about half
+ * the calories, so carbohydrate that is not sugar may give as little as 2 kcal per gram.
+ */
+export function labelIsPlausible(n: NutrientVector): boolean {
+  const kcal = n.ENERC_KCAL;
+  if (kcal === undefined || !(kcal >= 0) || kcal > 905) return false;
+  if (Object.values(n).some((v) => v !== undefined && v < 0)) return false;
+  const { PROT, FAT, CHO } = n;
+  if (PROT === undefined || FAT === undefined || CHO === undefined) return true;
+  if (PROT + FAT + CHO > 105) return false;
+  const expected = 4 * PROT + 9 * FAT + 4 * CHO + 2 * (n.FIBT ?? 0) + 7 * (n.ALC ?? 0);
+  const lowest = n.SUGAR === undefined ? expected : expected - 2 * Math.max(0, CHO - n.SUGAR);
+  const tolerance = Math.max(20, 0.2 * Math.max(kcal, expected));
+  return kcal >= lowest - tolerance && kcal <= expected + tolerance;
+}
+
+export interface ProductMatch {
+  readonly product: Product;
+  readonly score: number;
+  /** The user chose it before for the same reading. */
+  readonly confirmed: boolean;
+}
+
+/** Shown as an option from here up. */
+const OPTION_SCORE = 0.55;
+/**
+ * Linked without asking from here up, if nothing as good disagrees. Close to 1 so that every word must agree both ways:
+ * a variant differs by one word (Coca-Cola, Coca-Cola Zero). What is asked once is remembered as an alias.
+ */
+const SURE_SCORE = 0.97;
+/** Products this close in calories per 100 are the same for logging; which one was meant does not matter. */
+const SAME_KCAL = 0.05;
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+function match(reading: PackageReading, product: Product): ProductMatch {
+  const label = packageLabel(reading);
+  if (product.aliases.some((a) => norm(a) === norm(label))) return { product, score: 1, confirmed: true };
+  // Repeated words (a brand inside the product name) would weigh the brand twice.
+  const unique = (s: string) => [...new Set(norm(s).split(/\s+/))].join(' ');
+  return { product, score: nameMatchScore(unique(label), unique(productName(product))), confirmed: false };
+}
+
+/** Candidates, best first: by name, then by the printed size, then products sold locally, then the latest used. */
+export function rankProducts(reading: PackageReading, products: readonly Product[], limit = 4): ProductMatch[] {
+  const size = reading.size ? parseQuantity(reading.size) : undefined;
+  const tie = (p: Product) => (size && p.packageAmount === size.amount && p.basis === size.basis ? 2 : 0) + (p.local ? 1 : 0);
+  return products
+    .filter((p) => p.per100g.ENERC_KCAL !== undefined && labelIsPlausible(p.per100g))
+    .map((p) => match(reading, p))
+    .filter((m) => m.score >= OPTION_SCORE)
+    .sort((a, b) => Number(b.confirmed) - Number(a.confirmed) || Math.round(b.score * 20) - Math.round(a.score * 20) || tie(b.product) - tie(a.product) || b.product.updatedAt - a.product.updatedAt)
+    .slice(0, limit);
+}
+
+/** The product to link without asking, or undefined when the user should choose. */
+export function sureProduct(matches: readonly ProductMatch[]): Product | undefined {
+  const sure = matches.filter((m) => m.score >= SURE_SCORE);
+  const top = sure[0];
+  if (!top) return undefined;
+  if (top.confirmed) return top.product;
+  const kcal = top.product.per100g.ENERC_KCAL!;
+  const agree = sure.every((m) => Math.abs(m.product.per100g.ENERC_KCAL! - kcal) <= Math.max(2, SAME_KCAL * kcal));
+  return agree ? top.product : undefined;
+}
+
+/**
+ * Amount eaten: packages times the package's size. The size printed on the photographed package wins over the
+ * product's, since the same product comes in several sizes. Undefined when the count or size is unknown.
+ */
+export function packageAmountEaten(reading: PackageReading, product: Product | undefined): number | undefined {
+  if (reading.count === undefined) return undefined;
+  const printed = reading.size ? parseQuantity(reading.size) : undefined;
+  const size = printed && (!product || printed.basis === product.basis) ? printed.amount : product?.packageAmount;
+  return size === undefined ? undefined : Math.round(size * reading.count * 10) / 10;
+}
+
+export interface LabelReading {
+  readonly brand?: string;
+  readonly product?: string;
+  readonly size?: string;
+  readonly barcode?: string;
+  /** What the table's numbers refer to. */
+  readonly per: '100g' | '100ml' | 'portion';
+  /** The portion as printed, e.g. "30 g", when the numbers are per portion. */
+  readonly portion?: string;
+  readonly nutrients: NutrientVector;
+}
+
+/** Salt on labels is sodium × 2.5 by definition (EU regulation 1169/2011). */
+export const withSodium = (n: NutrientVector): NutrientVector => (n.NACL !== undefined && n.NA === undefined ? { ...n, NA: n.NACL * 400 } : n);
+
+/** The label's nutrients per 100 g or ml; undefined when it states no usable calories. */
+export function labelPer100(r: LabelReading): { per100g: NutrientVector; basis: ProductBasis } | undefined {
+  let scale = 1;
+  let basis: ProductBasis = r.per === '100ml' ? 'ml' : 'g';
+  if (r.per === 'portion') {
+    const portion = r.portion ? parseQuantity(r.portion) : undefined;
+    if (!portion) return undefined;
+    scale = 100 / portion.amount;
+    basis = portion.basis;
+  }
+  if (r.nutrients.ENERC_KCAL === undefined) return undefined;
+  const per100g = Object.fromEntries(Object.entries(r.nutrients).map(([k, v]) => [k, Math.round(v! * scale * 1000) / 1000])) as NutrientVector;
+  return labelIsPlausible(per100g) ? { per100g: withSodium(per100g), basis } : undefined;
+}
+
+/**
+ * A product from a label photo and, when its barcode was found, the database's record. The label in hand wins: it is
+ * the current recipe of this very package. Undefined when neither gives usable nutrients.
+ */
+export function productFromLabel(r: LabelReading, known: Product | undefined, fallbackName: string, newId: () => string, now: number): Product | undefined {
+  const label = labelPer100(r);
+  if (!label) return known;
+  const size = r.size ? parseQuantity(r.size) : undefined;
+  const packageAmount = size && size.basis === label.basis ? size.amount : known?.basis === label.basis ? known.packageAmount : undefined;
+  const name = r.product?.trim() || known?.name || fallbackName;
+  const brand = r.product?.trim() ? r.brand?.trim() : known?.brand;
+  const barcode = r.barcode ?? known?.barcode;
+  return {
+    id: known?.id ?? (barcode ? `product:${barcode}` : `product:${newId()}`),
+    name,
+    ...(brand ? { brand } : {}),
+    ...(barcode ? { barcode } : {}),
+    basis: label.basis,
+    ...(packageAmount !== undefined ? { packageAmount } : {}),
+    per100g: label.per100g,
+    source: 'label',
+    aliases: known?.aliases ?? [],
+    createdAt: known?.createdAt ?? now,
+    updatedAt: now,
+  };
+}

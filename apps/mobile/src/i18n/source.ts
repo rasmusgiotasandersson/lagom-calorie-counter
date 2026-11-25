@@ -87,6 +87,58 @@ export const source = {
     text: 'Estimate',
     note: 'Main button that sends the photo and/or text to the AI model, which estimates the foods and amounts. Imperative, max 18 characters.',
   },
+  'portion.millilitres': {
+    text: 'ml',
+    note: 'Unit label beside the amount field for a packaged drink, which is measured in millilitres. The usual abbreviation, max 8 characters.',
+  },
+  'product.badge': {
+    text: 'Product',
+    note: 'Small badge on a food item that is a packaged product (a specific branded article) whose nutrition values come from its label. One word, max 12 characters.',
+  },
+  'product.source.label': {
+    text: 'From its label · {{kcal}} kcal per 100 {{unit}}',
+    note: 'Where the nutrition values of a packaged product come from: the user photographed its label. kcal is calories; unit is g or ml.',
+  },
+  'product.source.off': {
+    text: 'From Open Food Facts · {{kcal}} kcal per 100 {{unit}}',
+    note: 'Where the nutrition values of a packaged product come from: the product database Open Food Facts (a name, do not translate). kcal is calories; unit is g or ml.',
+  },
+  'product.whole': {
+    text: 'Whole package ({{amount}} {{unit}})',
+    note: 'Button that sets the eaten amount of a packaged product to the whole package. amount is a number; unit is g or ml.',
+  },
+  'product.which': {
+    text: 'Which one is it?',
+    note: 'Question above a list of packaged products the photographed package may be; the user taps the right one. Max 40 characters.',
+  },
+  'product.others': {
+    text: 'Not right? It may be:',
+    note: 'Text above a list of alternative packaged products, shown when one was already chosen automatically. Max 40 characters.',
+  },
+  'product.option': {
+    text: '{{kcal}} kcal per 100 {{unit}}',
+    note: 'Second line of a packaged product in a list, when its package size is unknown. kcal is calories; unit is g or ml.',
+  },
+  'product.option.sized': {
+    text: '{{kcal}} kcal per 100 {{unit}} · {{amount}} {{unit}}',
+    note: 'Second line of a packaged product in a list, with the package size. kcal is calories; unit is g or ml; amount is the size of the package.',
+  },
+  'product.notFound': {
+    text: 'This product was not found, so the values are estimates. A photo of its label makes them exact.',
+    note: 'Notice on a packaged product that no product database knew. The next button lets the user photograph its nutrition table or barcode. Up to three lines.',
+  },
+  'label.photo': {
+    text: 'Photo of label or barcode',
+    note: 'Button on a packaged product that opens the camera to photograph the nutrition table and/or the barcode on the package. Imperative or noun phrase, max 32 characters.',
+  },
+  'label.unreadable.title': {
+    text: 'Could not read the label',
+    note: 'Title of a message shown when a photo of a food package gave no usable nutrition values. Max 40 characters.',
+  },
+  'label.unreadable.body': {
+    text: 'Try a closer photo of the nutrition table in good light, with the whole table in view.',
+    note: 'Advice in a message shown when a photo of a food package gave no usable nutrition values. Friendly, up to three lines.',
+  },
   'capture.permissionDenied': {
     text: 'Camera access is needed to take a photo. You can allow it in the system settings.',
     note: 'Message shown when the user has denied the camera permission and tries to take a photo. Calm, helpful tone; tells where to fix it. Up to two lines.',

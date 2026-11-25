@@ -1,0 +1,74 @@
+/** The user's packaged goods in user.db, and the food database the app uses: bundled foods plus these. Platform-free. */
+
+import { productFood, productName, nameMatchScore, type Food, type FoodDatabase, type FoodMatch, type Locale, type NutrientVector, type Product, type ProductBasis } from '@scc/core';
+import type { Db } from './db';
+
+interface ProductRow {
+  id: string;
+  name: string;
+  brand: string | null;
+  barcode: string | null;
+  basis: ProductBasis;
+  package_amount: number | null;
+  per100g: string;
+  source: Product['source'];
+  aliases: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export async function loadProducts(db: Db): Promise<Product[]> {
+  const rows = await db.all<ProductRow>('SELECT * FROM products WHERE deleted_at IS NULL ORDER BY updated_at DESC, id');
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    ...(r.brand !== null ? { brand: r.brand } : {}),
+    ...(r.barcode !== null ? { barcode: r.barcode } : {}),
+    basis: r.basis,
+    ...(r.package_amount !== null ? { packageAmount: r.package_amount } : {}),
+    per100g: JSON.parse(r.per100g) as NutrientVector,
+    source: r.source,
+    aliases: JSON.parse(r.aliases) as string[],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+}
+
+export async function upsertProduct(db: Db, p: Product): Promise<void> {
+  await db.run(
+    `INSERT INTO products (id, name, brand, barcode, basis, package_amount, per100g, source, aliases, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name = excluded.name, brand = excluded.brand, barcode = excluded.barcode, basis = excluded.basis,
+       package_amount = excluded.package_amount, per100g = excluded.per100g, source = excluded.source, aliases = excluded.aliases,
+       updated_at = excluded.updated_at, deleted_at = NULL`,
+    [p.id, p.name, p.brand ?? null, p.barcode ?? null, p.basis, p.packageAmount ?? null, JSON.stringify(p.per100g), p.source, JSON.stringify(p.aliases), p.createdAt, p.updatedAt],
+  );
+}
+
+/** Bundled foods plus the user's products. The products are few, so they are read and scored whole. */
+export class FoodsWithProducts implements FoodDatabase {
+  constructor(
+    private readonly foods: FoodDatabase,
+    private readonly userDb: Db,
+  ) {}
+
+  async search(query: string, locale: Locale, limit: number): Promise<readonly FoodMatch[]> {
+    const [bundled, products] = await Promise.all([this.foods.search(query, locale, limit), loadProducts(this.userDb)]);
+    const own = products.flatMap((p) => {
+      const score = nameMatchScore(query, productName(p));
+      return score > 0 ? [{ food: productFood(p), score }] : [];
+    });
+    return [...own, ...bundled];
+  }
+
+  async get(id: string): Promise<Food | undefined> {
+    return (await this.getMany([id])).get(id);
+  }
+
+  async getMany(ids: readonly string[]): Promise<ReadonlyMap<string, Food>> {
+    const out = new Map(await this.foods.getMany(ids.filter((id) => !id.startsWith('product:'))));
+    if (ids.some((id) => id.startsWith('product:'))) {
+      for (const p of await loadProducts(this.userDb)) if (ids.includes(p.id)) out.set(p.id, productFood(p));
+    }
+    return out;
+  }
+}

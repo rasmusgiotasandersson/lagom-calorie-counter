@@ -20,6 +20,17 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 5. The meal is logged locally. Edits recompute locally with no further model call.
 6. The photo is discarded after the call.
 
+### Packaged goods
+
+- A package is identified and looked up rather than estimated. The same photo or text as for any meal is used; the model marks packaged products and reads brand, product, variant, printed size and how many packages are eaten.
+- Lookup order: products the user has logged before (stored on the device with their values), then Open Food Facts by name. A product is linked without asking only when its name agrees word for word and equally good candidates agree on calories. Otherwise the user picks from up to four candidates. The choice is remembered, so the same package is found at once the next time.
+- If nothing fits, the item falls back to a generic food with the model's weight, and the app says so. A photo of the nutrition table, the barcode or both makes it exact: the model copies the table and the digits under the barcode, whose check digit (a built-in control number) must be right. The label in hand outranks the database.
+- Amount: packages eaten times the size, where the printed size outranks the stored one. No photo gram correction. Drinks are kept in millilitres, so their density does not matter.
+- Values are rejected when calories do not fit fat, protein and carbohydrate, which catches misread digits and kJ taken for kcal.
+- Labels state few vitamins and minerals. What is not stated is unknown, never zero.
+- Tested on 20 typed-in Swedish products (2026-11-25, live lookups, no photos): 12 were linked without asking, 7 offered candidates (not always including the right variant) and 1 was not found. How well the model reads packages in photos is not tested. The request is also longer than the benchmarked one, and whether that changes the estimates for plates has not been measured.
+- Next, if many products fall through: live barcode scanning, then web search by the model.
+
 ### Leftovers
 
 - The user photographs the plate when it is served and logs it as usual. If some is left uneaten, they open the meal, tap "Leftovers" and photograph what remains. Until then, the meal counts as eaten in full, and nothing has to be done for a plate that was finished.
@@ -42,7 +53,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 
 - Primary: Livsmedelsverket's Livsmedelsdatabasen. About 2,600 generic Swedish foods and dishes, each with 59 nutrient values including vitamins, minerals, fibre and individual fatty acids. Names come in Swedish and English. A public JSON API with no key is at `https://dataportal.livsmedelsverket.se/livsmedel/api/v1/livsmedel`. The licence is CC BY 4.0, so commercial use and an on-device copy are allowed if the app credits the Swedish Food Agency. The set is small enough to crawl once and bundle into the app's SQLite database for offline lookup.
 - Fallback for foods it lacks: USDA FoodData Central, Foundation and SR Legacy datasets. These are CC0 public domain, offered as small JSON bulk downloads and rich in nutrients, but their names are English only and their foods mostly American.
-- Not used for nutrients: Open Food Facts. Its data covers branded products and is mostly label-based, so micronutrients are sparse. Its ODbL share-alike licence is a risk for a bundled copy in a commercial app. It is relevant only if barcode scanning is ever added.
+- Packaged goods: Open Food Facts, a free, crowd-sourced database, queried online one product at a time. It is mostly label-based, so micronutrients are sparse. Its licence (ODbL, which requires databases built on it to be shared on the same terms) is a risk for a bundled or shared copy in a commercial app, so only the user's own products are stored, on the device. This needs a proper look before any business.
 
 ## Localization
 
@@ -223,7 +234,7 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 
 ## Out of scope for v1
 
-Languages beyond Swedish and English, barcode scanning, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
+Languages beyond Swedish and English, live barcode scanning, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
 
 ## Open questions
 
@@ -231,6 +242,5 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 - What form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week. Provisional: 30% above the plain target.
-- Packaged goods: logging them must be near-exact with minimal effort, ideally from one photo of the front of the pack, with the product's label values and package size in place of an estimate. Where the product data comes from, and the part played by label photos, barcodes and web search, is undecided. A check on 2026-11-25: Open Food Facts (a free, crowd-sourced product database) lists 29,057 products for Sweden; of 100 sampled, 99 had calories and 91 a package size. Its nutrition data was found by barcode for Bärry Körsbär, Snickers and Coca-Cola, though without a size for Bärry.
 - Whether web search for recipes makes the breakdown of mixed dishes more accurate than what the model already knows.
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.

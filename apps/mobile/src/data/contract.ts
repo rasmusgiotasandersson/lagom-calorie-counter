@@ -3,7 +3,7 @@
  * sqlite.ts and the key store in secrets.ts. Records are core's types, so screens and core speak the same language.
  */
 
-import type { DayCompletion, DayPrefs, FoodDatabase, LocalDay, Meal, ModelCall, Profile, Recipe, WeekTarget, WeightEntry } from '@scc/core';
+import type { DayCompletion, DayPrefs, FoodDatabase, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekTarget, WeightEntry } from '@scc/core';
 
 export interface UsageEntry extends ModelCall {
   readonly at: number;
@@ -20,11 +20,13 @@ export interface Settings {
 }
 
 export interface AppData {
-  /** Bundled foods (foods.db), searchable by name in a locale. */
+  /** Bundled foods (foods.db) and the user's products, searchable by name. */
   readonly foods: FoodDatabase;
 
-  /** Save a meal with any new recipes it refers to, in one transaction. Saving an existing id replaces it. */
-  saveMeal(meal: Meal, newRecipes: readonly Recipe[]): Promise<void>;
+  /** Save a meal with any new recipes and products it refers to, in one transaction. Saving an existing id replaces it. */
+  saveMeal(meal: Meal, newRecipes: readonly Recipe[], products?: readonly Product[]): Promise<void>;
+  /** Every product the user has logged, latest first. */
+  products(): Promise<Product[]>;
   /** Meals counting toward days from..to inclusive, newest first, excluding soft-deleted ones. */
   mealsInDays(from: LocalDay, to: LocalDay): Promise<Meal[]>;
   /** Earliest day with a meal. Weigh-ins may go further back; they do not start the baseline. */

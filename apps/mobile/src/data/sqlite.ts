@@ -1,8 +1,9 @@
 /** AppData over user.db (plus the bundled foods). Platform-free: takes a Db, an id generator and a clock. */
 
-import type { DayCompletion, FoodDatabase, ItemRef, LocalDay, LoggedVia, Meal, MealItem, Recipe, WeekTarget, WeightEntry } from '@scc/core';
+import type { DayCompletion, FoodDatabase, ItemRef, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekTarget, WeightEntry } from '@scc/core';
 import type { AppData, Settings, UsageEntry } from './contract';
 import type { Db, SqlValue } from './db';
+import { loadProducts, upsertProduct } from './products';
 
 interface MealRow {
   id: string;
@@ -115,7 +116,11 @@ export class SqlAppData implements AppData {
     private readonly now: () => number = Date.now,
   ) {}
 
-  async saveMeal(meal: Meal, newRecipes: readonly Recipe[]): Promise<void> {
+  async products(): Promise<Product[]> {
+    return loadProducts(this.db);
+  }
+
+  async saveMeal(meal: Meal, newRecipes: readonly Recipe[], products: readonly Product[] = []): Promise<void> {
     await this.db.transaction(async (tx) => {
       // Recipes may point at each other (basedOnRecipeId) in any order within the batch.
       await tx.exec('PRAGMA defer_foreign_keys = ON');
@@ -132,6 +137,8 @@ export class SqlAppData implements AppData {
           await tx.run('INSERT INTO recipe_ingredients (recipe_id, position, food_id, grams) VALUES (?, ?, ?, ?)', [r.id, position++, ing.foodId, ing.grams]);
         }
       }
+
+      for (const p of products) await upsertProduct(tx, p);
 
       await tx.run(
         `INSERT INTO meals (id, eaten_at, day, model_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)

@@ -17,6 +17,8 @@ export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
  * gave the same estimates, so nothing is lost.
  */
 const MAX_SIDE = 640;
+/** Small print on a label needs more pixels than a plate does. */
+const LABEL_MAX_SIDE = 1600;
 const JPEG_QUALITY = 0.7;
 
 function discard(uri: string | undefined): void {
@@ -31,13 +33,13 @@ function discard(uri: string | undefined): void {
 export type ImagesResult = { status: 'ok'; images: PendingPhoto[] } | { status: 'canceled' | 'denied' | 'failed' };
 
 /** Shrink one picked asset to a base64 JPEG and delete the cache files it and the manipulator wrote. */
-async function shrink(asset: ImagePicker.ImagePickerAsset, deleteSource: boolean): Promise<PendingPhoto | null> {
+async function shrink(asset: ImagePicker.ImagePickerAsset, deleteSource: boolean, maxSide: number): Promise<PendingPhoto | null> {
   let outUri: string | undefined;
   try {
     const context = ImageManipulator.manipulate(asset.uri);
     try {
-      if (Math.max(asset.width, asset.height) > MAX_SIDE) {
-        context.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+      if (Math.max(asset.width, asset.height) > maxSide) {
+        context.resize(asset.width >= asset.height ? { width: maxSide } : { height: maxSide });
       }
       const rendered = await context.renderAsync();
       const result = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY, base64: true });
@@ -55,7 +57,7 @@ async function shrink(asset: ImagePicker.ImagePickerAsset, deleteSource: boolean
 }
 
 /** One or several photos, in memory only. Several are possible from the library. */
-export async function captureImages(source: 'camera' | 'library', multiple = false, limit = 4): Promise<ImagesResult> {
+export async function captureImages(source: 'camera' | 'library', multiple = false, limit = 4, maxSide = MAX_SIDE): Promise<ImagesResult> {
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return { status: 'denied' };
@@ -67,11 +69,14 @@ export async function captureImages(source: 'camera' | 'library', multiple = fal
   if (picked.canceled || picked.assets.length === 0) return { status: 'canceled' };
   const images: PendingPhoto[] = [];
   for (const asset of picked.assets.slice(0, limit)) {
-    const img = await shrink(asset, source === 'camera');
+    const img = await shrink(asset, source === 'camera', maxSide);
     if (img) images.push(img);
   }
   return images.length ? { status: 'ok', images } : { status: 'failed' };
 }
+
+/** A package's nutrition table or barcode. */
+export const captureLabel = (): Promise<ImagesResult> => captureImages('camera', false, 1, LABEL_MAX_SIDE);
 
 export async function capturePhoto(source: 'camera' | 'library'): Promise<CaptureResult> {
   const r = await captureImages(source);

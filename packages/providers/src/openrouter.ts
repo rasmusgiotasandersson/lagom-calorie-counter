@@ -13,10 +13,15 @@ import type {
   DecompositionResult,
   ImageInput,
   Intensity,
+  LabelReader,
+  LabelReading,
+  LabelResult,
   LeftoversEstimator,
   LeftoversRequest,
   LeftoversResult,
   Locale,
+  NutrientVector,
+  PackageReading,
   RecallModel,
   RecallRequest,
   RecipeDecomposer,
@@ -26,17 +31,19 @@ import type {
   TokenUsage,
   VisionModel,
 } from '@scc/core';
+import { normalizeBarcode } from '@scc/core';
 import {
   ACTIVITY_SCHEMA,
   DECOMPOSITION_SCHEMA,
   LEFTOVERS_SCHEMA,
   LEFTOVERS_SYSTEM_PROMPT,
-  NOTED_RECOGNITION_SCHEMA,
-  RECALL_SCHEMA,
+  LABEL_SCHEMA,
+  LABEL_SYSTEM_PROMPT,
   RECOGNITION_SCHEMA,
   activitySystemPrompt,
   decompositionSystemPrompt,
   decompositionUserText,
+  itemSchema,
   leftoversUserText,
   recallSystemPrompt,
   recallUserText,
@@ -74,7 +81,7 @@ interface ChatResponse {
 
 const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -88,7 +95,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
     const note = request.note?.trim() || undefined;
     const { json, modelId, usage } = await this.chat(
       [
-        { role: 'system', content: recognitionSystemPrompt(locale, note !== undefined) },
+        { role: 'system', content: recognitionSystemPrompt(locale, note !== undefined, request.packages) },
         {
           role: 'user',
           content: [
@@ -97,7 +104,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
           ],
         },
       ],
-      note ? NOTED_RECOGNITION_SCHEMA : RECOGNITION_SCHEMA,
+      note || request.packages ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true }) : RECOGNITION_SCHEMA,
     );
     return { items: parseRecognition(json), modelId, usage };
   }
@@ -119,11 +126,22 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
         { role: 'system', content: recallSystemPrompt(request.locale) },
         { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints) }, ...request.images.map(imagePart)] },
       ],
-      RECALL_SCHEMA,
+      itemSchema('food_recall', { amountFrom: true, packages: true }),
     );
     // Without photos no weight can come from one, whatever the model says; and unmarked weights are the user's.
     const items = parseRecognition(json).map((i) => ({ ...i, amountFrom: request.images.length && i.amountFrom === 'photo' ? ('photo' as const) : ('text' as const) }));
     return { items, modelId, usage };
+  }
+
+  async readLabel(request: { readonly image: ImageInput; readonly locale: Locale }): Promise<LabelResult> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: LABEL_SYSTEM_PROMPT },
+        { role: 'user', content: [{ type: 'text', text: 'Read this package.' }, imagePart(request.image)] },
+      ],
+      LABEL_SCHEMA,
+    );
+    return { label: parseLabel(json), modelId, usage };
   }
 
   async estimateLeftovers(request: LeftoversRequest): Promise<LeftoversResult> {
@@ -215,9 +233,37 @@ export function parseRecognition(json: unknown): RecognizedItem[] {
       confidence: finite(it.confidence) ? Math.min(1, Math.max(0, it.confidence)) : 0.5,
       kind: it.kind === 'composite' ? 'composite' : 'primitive',
       ...(it.amountFrom === 'photo' || it.amountFrom === 'text' ? { amountFrom: it.amountFrom } : {}),
+      ...parsePackage(it),
     });
   }
   return out;
+}
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+
+function parsePackage(it: Record<string, unknown>): { pack: PackageReading } | object {
+  const product = str(it.packageProduct);
+  if (!product) return {};
+  const brand = str(it.packageBrand);
+  const size = str(it.packageSize);
+  const count = finite(it.packageCount) && it.packageCount > 0 ? Math.min(50, it.packageCount) : undefined;
+  return { pack: { product, ...(brand ? { brand } : {}), ...(size ? { size } : {}), ...(count !== undefined ? { count } : {}) } };
+}
+
+/** A barcode with a wrong check digit was misread and is dropped. */
+export function parseLabel(json: unknown): LabelReading {
+  if (!isObj(json)) throw new ProviderError('Label output is not an object');
+  const n: Record<string, number> = {};
+  for (const [key, id] of [['kcal', 'ENERC_KCAL'], ['proteinG', 'PROT'], ['fatG', 'FAT'], ['saturatedFatG', 'FASAT'], ['carbohydrateG', 'CHO'], ['sugarsG', 'SUGAR'], ['fibreG', 'FIBT'], ['saltG', 'NACL']] as const) {
+    const v = json[key];
+    if (finite(v) && v >= 0) n[id] = v;
+  }
+  const texts = Object.fromEntries((['product', 'brand', 'size', 'portion'] as const).flatMap((k) => (str(json[k]) ? [[k, str(json[k])!]] : [])));
+  const barcode = str(json.barcode) ? normalizeBarcode(str(json.barcode)!) : undefined;
+  const per = json.per === '100ml' || json.per === 'portion' ? json.per : '100g';
+  // Alcohol by volume applies per 100 ml; a ml of alcohol weighs 0.789 g.
+  if (per === '100ml' && finite(json.alcoholPercent) && json.alcoholPercent > 0) n.ALC = json.alcoholPercent * 0.789;
+  return { ...texts, ...(barcode ? { barcode } : {}), per, nutrients: n as NutrientVector };
 }
 
 export function parseDecomposition(json: unknown): { name: string; grams: number }[] {

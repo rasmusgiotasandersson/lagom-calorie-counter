@@ -4,6 +4,7 @@
  */
 
 import type { Food, Locale } from './model';
+import type { LabelReading, PackageReading, Product } from './products';
 import type { ActivityFields } from './profile';
 
 /** One item the vision model sees in a photo. */
@@ -17,6 +18,8 @@ export interface RecognizedItem {
   readonly kind: 'primitive' | 'composite';
   /** Where the weight comes from. The gram correction was measured on photos, so it applies only there. Absent means photo. */
   readonly amountFrom?: 'photo' | 'text';
+  /** Set when it is a packaged product, which is looked up rather than estimated. */
+  readonly pack?: PackageReading;
 }
 
 export interface TokenUsage {
@@ -36,6 +39,8 @@ export interface RecognitionRequest {
   readonly locale: Locale;
   /** What the user wrote about the photo, e.g. the dish's name. Authoritative about what the food is. */
   readonly note?: string;
+  /** Also read the packages in the photo. Off in the benchmark, whose photos have none. */
+  readonly packages?: boolean;
   /** Recently and frequently logged item names, passed as hints the photo overrides (spec: Context hints). */
   readonly hints: readonly string[];
 }
@@ -93,6 +98,23 @@ export interface RecallRequest {
 
 export interface RecallModel {
   recall(request: RecallRequest): Promise<RecognitionResult>;
+}
+
+/** A database of packaged goods. */
+export interface ProductSource {
+  search(reading: PackageReading, locale: Locale): Promise<readonly Product[]>;
+  byBarcode(barcode: string, locale: Locale): Promise<Product | undefined>;
+}
+
+export interface LabelResult {
+  readonly label: LabelReading;
+  readonly modelId: string;
+  readonly usage: TokenUsage;
+}
+
+/** Reads a photo of a package's nutrition table, barcode or both. */
+export interface LabelReader {
+  readLabel(request: { readonly image: ImageInput; readonly locale: Locale }): Promise<LabelResult>;
 }
 
 export interface LeftoversRequest {

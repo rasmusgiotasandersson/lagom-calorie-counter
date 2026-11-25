@@ -154,6 +154,23 @@ export const USER_MIGRATIONS: readonly string[] = [
     updated_at INTEGER NOT NULL
   );
   `,
+  `
+  -- Packaged goods the user has logged: their own copy, so old meals never change and the product is found offline.
+  CREATE TABLE products (
+    id TEXT PRIMARY KEY,              -- "product:<barcode>" or "product:<generated>"
+    name TEXT NOT NULL,
+    brand TEXT,
+    barcode TEXT,
+    basis TEXT NOT NULL,              -- g | ml: what per100g and amounts are measured in
+    package_amount REAL,
+    per100g TEXT NOT NULL,            -- JSON NutrientVector
+    source TEXT NOT NULL,             -- off | label
+    aliases TEXT NOT NULL,            -- JSON array of names the model has used for it
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */
