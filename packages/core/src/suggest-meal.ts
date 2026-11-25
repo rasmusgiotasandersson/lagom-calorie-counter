@@ -14,6 +14,7 @@
  * Every model call's usage is returned, for the usage ledger.
  */
 
+import { foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Locale, MealItem, Recipe } from './model';
@@ -66,7 +67,8 @@ const CANDIDATES = 5;
 
 /**
  * Search the food database and re-rank with the core matcher, so ranking is the same on every platform. Products are
- * left out unless asked for: a plate's cherries or a recipe's chocolate must not become a branded product by name.
+ * left out unless asked for: a plate's cherries or a recipe's chocolate must not become a branded product by name. Asking
+ * for them is the user searching, who may have typed half a word, so any resemblance counts then.
  */
 export async function findFoods(foods: FoodDatabase, name: string, locale: Locale, limit = CANDIDATES, withProducts = false): Promise<FoodMatch[]> {
   const raw = await foods.search(name, locale, 50);
@@ -75,7 +77,8 @@ export async function findFoods(foods: FoodDatabase, name: string, locale: Local
     .map((m) => {
       const names = Object.values(m.food.names);
       const own = m.food.names[locale];
-      const score = own !== undefined ? nameMatchScore(name, own) : Math.max(0, ...names.map((n) => nameMatchScore(name, n)));
+      const rate = (n: string) => (withProducts ? Math.max(nameMatchScore(name, n), foodMatchScore(name, n)) : foodMatchScore(name, n));
+      const score = own !== undefined ? rate(own) : Math.max(0, ...names.map(rate));
       return { food: m.food, score };
     })
     .filter((m) => m.score > 0)

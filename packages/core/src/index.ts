@@ -4,6 +4,7 @@ export * from './ports';
 export * from './resolve';
 export * from './storage/schema';
 export * from './suggest';
+export * from './food-match';
 export * from './match';
 export * from './products';
 export * from './recipe-edit';

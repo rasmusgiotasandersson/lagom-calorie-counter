@@ -43,7 +43,8 @@ simple-calorie-counter/
 │       ├── src/ports.ts     The swappable interfaces: vision model, food database, recipe decomposer
 │       ├── src/resolve.ts   Turning logged items into nutrients
 │       ├── src/suggest.ts   Turning a model's answer into editable items, with the gram correction
-│       ├── src/match.ts     Scoring a model's food name against a database name
+│       ├── src/match.ts     How alike two names are (products, search)
+│       ├── src/food-match.ts  Which food a name means; food-words.ts holds its word lists
 │       ├── src/suggest-meal.ts Photo → suggestion: recognize, correct, match, decompose
 │       ├── src/storage/     SQLite schemas and migrations
 │       └── test/            Unit tests (vitest)
@@ -110,9 +111,9 @@ The note is asked for before the call rather than after, at the price of one ext
 
 Only steps 1 and 3's decomposition call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
 
-**Why weak matches aren't linked automatically.** A wrong food silently attached to an item gives wrong nutrients with no visible sign. An unresolved item is visible: its row asks you to choose a food. So the matcher links an item only above a confidence threshold (`AUTO_MATCH_THRESHOLD` in `match.ts`), and otherwise offers its best candidates.
+**What is linked automatically.** An ingredient left out is as wrong as a wrong one, because the dish is then scaled up from the rest. So `food-match.ts` first asks what the food *is* (the noun of the name's first part: "nötkött, högrev" is nöt, "gul lök" is lök). A candidate that is that food is always linkable, and the other words (cut, preparation, fat content) pick among those candidates: a cut the database lacks becomes the animal's plain meat. A candidate that is another food is never linked, however many words agree. An item with no such candidate is left for the user, visibly, on its own row.
 
-**How names are matched.** The model's name ("kokt potatis", "boiled potatoes") and Livsmedelsverket's ("Potatis kokt u. salt") rarely agree word for word, so `match.ts` compares words, not strings. It knows the database's conventions: the main food comes first, "m."/"w/" introduces accompaniments, and "u."/"w/o" introduces exclusions. It also knows that a Swedish compound names what it is at the end ("mjölkchoklad" is chocolate), and it splits a compound against the candidate's words ("kycklingfilé" covers "Kyckling bröstfilé"). It ignores how food is cut ("diced", "skivad"). The prompt asks the model for names as a food database would list them, which narrows the gap from the other side.
+**How names are matched.** The database puts the main food first, then preparation; "m."/"w/" introduces accompaniments and "u."/"w/o" exclusions. Swedish compounds are split: cutting off a part leaves the food ("fläskfilé" is fläsk), cutting off a base leaves only a description ("rödlök" is lök, "smördeg" is not smör). Cooking words count little, except that dry is never linked for cooked. Some nouns are too varied to stand for each other (sås, olja): there the front of the compound must match too. The word lists, and the database's words for what others call something else (zucchini, squash; one dried spice stands for all), are data in `food-words.ts`. They are mostly Swedish; English gets the structure but a thin list. `match.ts` still compares names as equals, for products and for what the user types in search. `SqlFoodDatabase.search` fills half its places with `food-match` results, since the right food may share no word with the name.
 
 **How the screens and storage are kept apart.** Screens know only `src/data/contract.ts`. The SQLite code sits behind it, and its queries go through a small `Db` interface. On the phone that interface is expo-sqlite; in tests it is Node's built-in SQLite, so the tests run the real migrations and search the real `foods.db`. Screen logic that doesn't need React Native (the editing reducer, totals, error mapping) lives in `src/features/` and is tested the same way.
 

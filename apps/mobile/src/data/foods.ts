@@ -4,7 +4,7 @@
  * names is instant. Nutrient JSON is read from SQLite on demand. Core's findFoods re-ranks what search returns.
  */
 
-import { parseName, wordMatch, type Food, type FoodDatabase, type FoodMatch, type FoodSource, type Locale, type NutrientVector } from '@scc/core';
+import { foodMatchScore, parseName, wordMatch, type Food, type FoodDatabase, type FoodMatch, type FoodSource, type Locale, type NutrientVector } from '@scc/core';
 import type { Db } from './db';
 
 interface NameRow {
@@ -23,6 +23,7 @@ interface FoodRow {
 
 interface Entry {
   readonly foodId: string;
+  readonly name: string;
   /** Main-food and accompaniment words, as core's matcher sees them. */
   readonly words: readonly string[];
 }
@@ -57,7 +58,7 @@ export class SqlFoodDatabase implements FoodDatabase {
       perFood.set(r.locale, r);
       const parsed = parseName(r.name);
       const entries = byLocale.get(r.locale) ?? [];
-      entries.push({ foodId: r.food_id, words: [...parsed.head, ...parsed.side] });
+      entries.push({ foodId: r.food_id, name: r.name, words: [...parsed.head, ...parsed.side] });
       byLocale.set(r.locale, entries);
     }
     return new SqlFoodDatabase(db, names, byLocale);
@@ -67,7 +68,7 @@ export class SqlFoodDatabase implements FoodDatabase {
     const parsed = parseName(query);
     const words = [...parsed.head, ...parsed.side].filter((w) => w.length >= MIN_WORD);
     const entries = this.byLocale.get(locale);
-    if (words.length === 0 || !entries) return [];
+    if (!entries) return [];
 
     const scored: { foodId: string; score: number; size: number }[] = [];
     for (const e of entries) {
@@ -81,7 +82,15 @@ export class SqlFoodDatabase implements FoodDatabase {
     }
     // Most query words covered first, then the shortest (least specific) name; core re-ranks properly.
     scored.sort((a, b) => b.score - a.score || a.size - b.size);
-    const top = scored.slice(0, limit);
+    // Half the places go to foods of the same kind, which may share no word with the query (zucchini, squash).
+    const half = Math.ceil(limit / 2);
+    const kind = entries
+      .map((e) => ({ foodId: e.foodId, score: foodMatchScore(query, e.name), size: e.words.length }))
+      .filter((e) => e.score > 0)
+      .sort((a, b) => b.score - a.score || a.size - b.size)
+      .slice(0, half);
+    const seen = new Set(kind.map((k) => k.foodId));
+    const top = [...kind, ...scored.filter((s) => !seen.has(s.foodId))].slice(0, limit);
     const foods = await this.getMany(top.map((t) => t.foodId));
     const out: FoodMatch[] = [];
     for (const t of top) {
