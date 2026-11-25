@@ -115,3 +115,42 @@ describe('suggestMeal', () => {
     expect(s.calls[0]!.purpose).toBe('recall');
   });
 });
+
+describe('linking with a model', () => {
+  const asked: { name: string; options: readonly string[] }[][] = [];
+  const linker = (pick: (name: string, options: readonly string[]) => number | undefined, plainer?: string): SuggestDeps['linker'] => ({
+    async link(r) {
+      asked.push([...r.items]);
+      return { picks: r.items.map((i) => { const option = pick(i.name, i.options); return option === undefined ? (plainer ? { plainer } : {}) : { option }; }), modelId: 'l', usage };
+    },
+  });
+  const request = { image: { base64: '', mimeType: 'image/jpeg' as const }, locale: 'sv', hints: [] };
+  const one = (name: string): Partial<SuggestDeps> => ({ vision: { modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ name, grams: 100, confidence: 1, kind: 'primitive' }] }; } } });
+
+  it('takes the model\'s pick, and asks once per meal and not about exact names', async () => {
+    asked.length = 0;
+    const s = await suggestMeal(deps({ ...one('köttbullar, kalla'), linker: linker((_, o) => o.indexOf('Köttbullar nöt stekta')) }), request);
+    expect(asked.map((a) => a.map((i) => i.name))).toEqual([['köttbullar, kalla']]);
+    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:2' });
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'link']);
+    await suggestMeal(deps({ ...one('kokt potatis'), linker: linker(() => 0) }), request);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('ignores a pick of another kind when the kind is known', async () => {
+    const s = await suggestMeal(deps({ ...one('stekta köttbullar med lingonsylt'), linker: linker((_, o) => o.indexOf('Lingonsylt')) }), request);
+    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:2' });
+  });
+
+  it('looks up the plainer name when nothing listed fits', async () => {
+    const s = await suggestMeal(deps({ ...one('tyttebær'), linker: linker(() => undefined, 'lingonsylt') }), request);
+    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
+  });
+
+  it('falls back to the matcher when the call fails or picks nothing', async () => {
+    for (const l of [linker(() => undefined), { link: async () => { throw new Error('offline'); } }]) {
+      const s = await suggestMeal(deps({ ...one('färsk lingonsylt'), linker: l! }), request);
+      expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
+    }
+  });
+});

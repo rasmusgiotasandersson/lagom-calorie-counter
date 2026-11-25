@@ -81,6 +81,19 @@ export interface RecipeDecomposer {
   decompose(request: DecompositionRequest): Promise<DecompositionResult>;
 }
 
+/** Chooses, for each name, the food that is nearest to it in nutrition. */
+export interface FoodLinker {
+  link(request: {
+    readonly items: readonly { readonly name: string; readonly options: readonly string[] }[];
+    readonly locale: Locale;
+  }): Promise<{
+    /** By position of the item: an index into its options, or, when none is close, a plainer name to look up. */
+    readonly picks: readonly { readonly option?: number; readonly plainer?: string }[];
+    readonly modelId: string;
+    readonly usage: TokenUsage;
+  }>;
+}
+
 export interface FoodMatch {
   readonly food: Food;
   /** 0..1, higher is better. */

@@ -11,6 +11,7 @@ import type {
   ActivityResult,
   DecompositionRequest,
   DecompositionResult,
+  FoodLinker,
   ImageInput,
   Intensity,
   LabelReader,
@@ -35,6 +36,9 @@ import { normalizeBarcode } from '@scc/core';
 import {
   ACTIVITY_SCHEMA,
   DECOMPOSITION_SCHEMA,
+  LINK_SCHEMA,
+  LINK_SYSTEM_PROMPT,
+  linkUserText,
   LEFTOVERS_SCHEMA,
   LEFTOVERS_SYSTEM_PROMPT,
   LABEL_SCHEMA,
@@ -81,7 +85,7 @@ interface ChatResponse {
 
 const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -119,6 +123,17 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       DECOMPOSITION_SCHEMA,
     );
     return { ingredients: parseDecomposition(json), modelId, usage };
+  }
+
+  async link(request: Parameters<FoodLinker['link']>[0]): ReturnType<FoodLinker['link']> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: LINK_SYSTEM_PROMPT },
+        { role: 'user', content: linkUserText(request.items) },
+      ],
+      LINK_SCHEMA,
+    );
+    return { picks: parseLinks(json, request.items.map((i) => i.options.length)), modelId, usage };
   }
 
   async recall(request: RecallRequest): Promise<RecognitionResult> {
@@ -284,6 +299,21 @@ export function parseDecomposition(json: unknown): { name: string; grams: number
   return json.ingredients
     .filter((i): i is { name: string; grams: number } => isObj(i) && typeof i.name === 'string' && i.name.trim() !== '' && finite(i.grams) && i.grams > 0)
     .map((i) => ({ name: i.name.trim(), grams: i.grams }));
+}
+
+/** The choice by item; empty for none, or for a number outside the item's list. */
+export function parseLinks(json: unknown, optionCounts: readonly number[]): { option?: number; plainer?: string }[] {
+  if (!isObj(json) || !Array.isArray(json.links)) throw new ProviderError('Link output has no links array');
+  const out = optionCounts.map((): { option?: number; plainer?: string } => ({}));
+  for (const l of json.links) {
+    if (!isObj(l) || !Number.isInteger(l.item) || !Number.isInteger(l.food)) continue;
+    const i = (l.item as number) - 1;
+    const k = (l.food as number) - 1;
+    if (i < 0 || i >= out.length) continue;
+    if (k >= 0 && k < optionCounts[i]!) out[i] = { option: k };
+    else if (k === -1 && typeof l.plainer === 'string' && l.plainer.trim()) out[i] = { plainer: l.plainer.trim() };
+  }
+  return out;
 }
 
 /** Grams left by position; an item the model does not mention counts as eaten. */

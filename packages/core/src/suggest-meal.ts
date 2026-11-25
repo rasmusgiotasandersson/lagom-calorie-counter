@@ -2,9 +2,9 @@
  * From photo to an editable meal suggestion, through core's interfaces only (spec: Core user flow, steps 2–4).
  *
  * 1. The vision model lists items with grams; the model profile's gram correction is applied (suggestedItems).
- * 2. A primitive item is matched to a food by name. A confident match is linked; otherwise the item is left for the
- *    user to pick from the candidates, rather than silently attaching the wrong nutrients.
- * 3. A composite dish is decomposed into ingredients by a model, each ingredient matched the same way, and saved as
+ * 2. A primitive item is linked to a food (linkFoods). With no food of its kind it is left for the user to pick from
+ *    the candidates, rather than silently attaching the wrong nutrients.
+ * 3. A composite dish is decomposed into ingredients by a model, each ingredient linked the same way, and saved as
  *    a recipe the user can view and edit. Decompositions run in parallel; one failing leaves only that item
  *    unresolved.
  * 4. A packaged product is looked up instead: among the products the user has logged before, then in a product
@@ -14,17 +14,18 @@
  * Every model call's usage is returned, for the usage ledger.
  */
 
-import { foodMatchScore } from './food-match';
+import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
-import type { Locale, MealItem, Recipe } from './model';
-import type { FoodDatabase, FoodMatch, ImageInput, LabelReader, ProductSource, RecallModel, RecallRequest, RecipeDecomposer, RecognitionRequest, RecognitionResult, TokenUsage, VisionModel } from './ports';
+import type { Food, Locale, MealItem, Recipe } from './model';
+import type { FoodDatabase, FoodLinker, FoodMatch, ImageInput, LabelReader, ProductSource, RecallModel, RecallRequest, RecipeDecomposer, RecognitionRequest, RecognitionResult, TokenUsage, VisionModel } from './ports';
 import { labelPer100, packageAmountEaten, packageLabel, productFromLabel, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, type ModelProfile } from './suggest';
 
 export interface SuggestDeps {
   readonly vision: VisionModel;
   readonly decomposer: RecipeDecomposer;
+  readonly linker?: FoodLinker;
   readonly foods: FoodDatabase;
   readonly profile: ModelProfile;
   readonly products?: { own(): Promise<readonly Product[]>; readonly source: ProductSource };
@@ -36,7 +37,7 @@ export interface SuggestDeps {
 }
 
 export interface ModelCall {
-  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label';
+  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label' | 'link';
   readonly modelId: string;
   readonly usage: TokenUsage;
 }
@@ -64,6 +65,8 @@ export interface MealSuggestion {
 }
 
 const CANDIDATES = 5;
+
+const foodName = (f: Food, locale: Locale): string => pickText(f.names, locale) ?? f.id;
 
 /**
  * Search the food database and re-rank with the core matcher, so ranking is the same on every platform. Products are
@@ -168,6 +171,75 @@ async function dishIngredients(deps: ResolveDeps, dishName: string, grams: numbe
   return { ingredients: d.ingredients };
 }
 
+type Draft =
+  | { readonly done: SuggestedItem }
+  | {
+      readonly item: MealItem;
+      readonly extra: { readonly kind: 'primitive' | 'composite'; readonly pack?: PackageReading };
+      readonly ingredients?: readonly { readonly name: string; readonly grams: number }[];
+      readonly candidates?: readonly FoodMatch[];
+    };
+
+interface Link {
+  readonly foodId?: string;
+  readonly candidates: readonly FoodMatch[];
+}
+
+/** From here up the words leave nothing to choose, so the model is not asked. */
+const EXACT_SCORE = 0.995;
+const BY_KIND = 8;
+const BY_NAME = 5;
+
+/**
+ * Each name to a food. The matcher makes a short list of the same kind of food plus those with a similar name; the
+ * model picks from it, since it knows what words mean. Whole-database lists were tried and were worse and dearer
+ * (spec: Nutrition data). The matcher has the last word on what kind of food it is: where it finds that kind, a pick of
+ * another kind is ignored. When nothing in the list fits, the model gives a plainer name instead (manchego: hårdost),
+ * which the matcher looks up. Without a linker, or when its call fails or finds nothing, the matcher's best is used.
+ */
+async function linkFoods(deps: ResolveDeps, all: readonly string[], locale: Locale, calls: ModelCall[]): Promise<ReadonlyMap<string, Link>> {
+  const names = [...new Set(all)];
+  const lists = await Promise.all(
+    names.map(async (name) => {
+      const found = await findFoods(deps.foods, name, locale, 50);
+      const kind = found.slice(0, BY_KIND);
+      const alike = found
+        .map((m) => ({ m, s: nameMatchScore(name, foodName(m.food, locale)) }))
+        .filter((x) => x.s > 0 && !kind.includes(x.m))
+        .sort((a, b) => b.s - a.s)
+        .slice(0, BY_NAME);
+      return [...kind, ...alike.map((x) => x.m)];
+    }),
+  );
+  const chosen = new Map<string, FoodMatch>();
+  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => (a.list[0]?.score ?? 0) < EXACT_SCORE);
+  if (deps.linker && ask.length) {
+    try {
+      const r = await deps.linker.link({ items: ask.map((a) => ({ name: a.name, options: a.list.map((m) => foodName(m.food, locale)) })), locale });
+      calls.push({ purpose: 'link', modelId: r.modelId, usage: r.usage });
+      await Promise.all(
+        ask.map(async (a, i) => {
+          const { option, plainer } = r.picks[i] ?? {};
+          const pick = option === undefined ? (plainer ? (await findFoods(deps.foods, plainer, locale, 1))[0] : undefined) : a.list[option];
+          if (!pick || dryForCooked(a.name, foodName(pick.food, locale))) return;
+          const kindKnown = (a.list[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD;
+          if (option === undefined ? pick.score >= AUTO_MATCH_THRESHOLD : pick.score >= AUTO_MATCH_THRESHOLD || !kindKnown) chosen.set(a.name, pick);
+        }),
+      );
+    } catch {
+      // the matcher's choice stands
+    }
+  }
+  return new Map(
+    names.map((name, i) => {
+      const list = lists[i]!;
+      const top = chosen.get(name) ?? (list[0] && list[0].score >= AUTO_MATCH_THRESHOLD ? list[0] : undefined);
+      const candidates = [...(top ? [top] : []), ...list.filter((m) => m !== top)].slice(0, CANDIDATES);
+      return [name, { ...(top ? { foodId: top.food.id } : {}), candidates }] as const;
+    }),
+  );
+}
+
 async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp): Promise<MealSuggestion> {
   const note = userText?.trim();
   const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
@@ -176,8 +248,9 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const unmatchedIngredients: string[] = [];
   const read = await readPackage(deps, recognition, locale, help, calls);
 
-  const items = await Promise.all(
-    base.map(async (item, i): Promise<SuggestedItem> => {
+  // First what each item is made of, then all names are linked to foods at once, in a single call for the whole meal.
+  const drafts = await Promise.all(
+    base.map(async (item, i): Promise<Draft> => {
       const { kind, pack } = recognition.items[i]!;
       if (pack) {
         // A package's weight is known rather than judged from the photo, so the photo correction does not apply.
@@ -186,44 +259,51 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
         if (options.length) {
           const grams = packageAmountEaten(pack, sure ?? options[0]) ?? item.grams;
           const named = { ...item, label: packageLabel(pack), grams };
-          return { item: sure ? { ...named, ref: { kind: 'food', foodId: sure.id } } : named, kind: 'primitive', candidates: [], pack, products: options };
+          return { done: { item: sure ? { ...named, ref: { kind: 'food', foodId: sure.id } } : named, kind: 'primitive', candidates: [], pack, products: options } };
         }
         item = { ...item, grams: packageAmountEaten(pack, undefined) ?? item.grams };
       }
       // No values anywhere, but a printed ingredient list: break it down like a dish.
       const printed = pack && read && !labelPer100(read.label) ? read.label.ingredients : undefined;
+      const extra = { kind, ...(pack ? { pack } : {}) };
+      if ((kind === 'primitive' || pack) && !printed) return { item, extra };
       const candidates = await findFoods(deps.foods, item.label, locale);
-      if ((kind === 'primitive' || pack) && !printed) {
-        const top = candidates[0];
-        const linked = top && top.score >= AUTO_MATCH_THRESHOLD ? { ...item, ref: { kind: 'food' as const, foodId: top.food.id } } : item;
-        return { item: linked, kind, candidates, ...(pack ? { pack } : {}) };
-      }
       try {
         const d = await dishIngredients(deps, item.label, item.grams, locale, note, printed, calls);
         if (d.own) {
           recipes.push(d.own);
-          return { item: { ...item, ref: { kind: 'recipe', recipeId: d.own.id } }, kind, candidates };
+          return { done: { item: { ...item, ref: { kind: 'recipe', recipeId: d.own.id } }, kind, candidates } };
         }
-        const missing: { name: string; grams: number }[] = [];
-        const ingredients: { foodId: string; grams: number }[] = [];
-        for (const ing of d.ingredients) {
-          const top = (await findFoods(deps.foods, ing.name, locale, 1))[0];
-          if (top && top.score >= AUTO_MATCH_THRESHOLD) ingredients.push({ foodId: top.food.id, grams: ing.grams });
-          else {
-            unmatchedIngredients.push(ing.name);
-            missing.push({ name: ing.name, grams: ing.grams });
-          }
-        }
-        if (ingredients.length === 0) return { item, kind, candidates };
-        const t = deps.now();
-        const recipe: Recipe = { id: deps.newId(), name: item.label, ingredients, createdAt: t, updatedAt: t };
-        recipes.push(recipe);
-        return { item: { ...item, ref: { kind: 'recipe', recipeId: recipe.id } }, kind, candidates, ...(missing.length ? { missing } : {}), ...(pack ? { pack } : {}) };
+        return { item, extra, ingredients: d.ingredients, candidates };
       } catch {
-        return { item, kind, candidates }; // decomposition failed: the user can pick a food or retry
+        return { done: { item, kind, candidates } }; // decomposition failed: the user can pick a food or retry
       }
     }),
   );
+  const names = drafts.flatMap((d) => ('done' in d ? [] : d.ingredients ? d.ingredients.map((x) => x.name) : [d.item.label]));
+  const links = await linkFoods(deps, names, locale, calls);
+
+  const items = drafts.map((d): SuggestedItem => {
+    if ('done' in d) return d.done;
+    const { item, extra } = d;
+    if (!d.ingredients) {
+      const link = links.get(item.label)!;
+      return { item: link.foodId ? { ...item, ref: { kind: 'food', foodId: link.foodId } } : item, candidates: link.candidates, ...extra };
+    }
+    const missing: { name: string; grams: number }[] = [];
+    const ingredients: { foodId: string; grams: number }[] = [];
+    for (const { name, grams } of d.ingredients) {
+      const foodId = links.get(name)!.foodId;
+      if (foodId) ingredients.push({ foodId, grams });
+      else missing.push({ name, grams });
+    }
+    unmatchedIngredients.push(...missing.map((m) => m.name));
+    if (ingredients.length === 0) return { item, candidates: d.candidates ?? [], kind: extra.kind };
+    const t = deps.now();
+    const recipe: Recipe = { id: deps.newId(), name: item.label, ingredients, createdAt: t, updatedAt: t };
+    recipes.push(recipe);
+    return { item: { ...item, ref: { kind: 'recipe', recipeId: recipe.id } }, candidates: d.candidates ?? [], ...(missing.length ? { missing } : {}), ...extra };
+  });
 
   return { items, recipes, unmatchedIngredients, calls, modelId: recognition.modelId };
 }

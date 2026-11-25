@@ -60,7 +60,7 @@ export default function Recall() {
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const hints = await data.recentItemNames(20);
       const suggestion = await suggestFromRecall(
-        { recall: model, decomposer: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n) => data.ownRecipe(n) },
+        { recall: model, decomposer: model, linker: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n) => data.ownRecipe(n) },
         { text: text.trim(), images: images.map((i) => ({ base64: i.base64, mimeType: i.mimeType })), locale: currentLocale(), hints },
         { details: detailsOf(images) },
       );

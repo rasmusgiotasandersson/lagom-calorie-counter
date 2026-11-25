@@ -64,6 +64,7 @@ People log food in their native language, so localization is built in from the f
 - v1 languages: Swedish and English, switchable in the app. The default follows the device language.
 - Adding a language must be trivial. It should mean adding one translation file for the interface plus translated food names, with no code changes. Machine translation is good enough to produce both.
 - Interface text: every user-visible string lives in per-language resource files from the start, never hard-coded. Numbers, dates and units are formatted by locale.
+- Linking names to foods: the matcher makes a short list per name and the model picks from it, in one call per meal (tested 2026-11-25 on real breakdowns and about 250 further names, total $0.074). It chose better than word rules alone: salmon rather than pink salmon, 25% dressing rather than 0%, fried rather than boiled onion. It costs about $0.0006 per dish and takes 1-2 seconds, sometimes more. Giving the model the whole food list instead cost about 15 times as much ($0.0095 per dish) and was worse: it misread positions (cream became corn flakes, garlic became Weetabix). Some links are still only near, and a few names find nothing; those are shown for the user to choose.
 - Food names: each food record holds a name per language. Sources provide what they have: Livsmedelsverket gives Swedish and English, USDA gives English. Missing names are machine-translated once, stored and corrected over time, never translated live on each lookup.
 - Model calls: the prompt tells the model the user's language, so item and recipe names come back in that language. They are matched against food names in that same language.
 - User-entered names (renamed items, personal recipes) are kept as typed, in whatever language the user wrote them.
@@ -184,6 +185,7 @@ Assumptions, leaning towards more photos and more tokens:
 - **Photo tokens in:** 1,530 per photo as measured in the benchmark, prompt included, plus 150 in the heavy case for the context hints. Gemini charges a fixed number of tokens per image whatever its size: the benchmark's 1920×1080 side frames cost the same as its 640×480 overhead photos. So photo size does not change the cost. The app sends photos at 640 pixels on the long side, the size the benchmark and its gram correction were measured at. Resolution does not change the estimates either: the same 80 side-view frames sent at 640 and at 1920 pixels got the same grams (median ratio 1.00) and the same calorie error (46.8% against 46.7%).
 - **Tokens out:** 150 per answer. The benchmark averaged 110 for recognition and peaked at 276.
 - **Breakdown tokens:** estimated, since the benchmark did not run breakdowns.
+- **Not in the table:** the linking call, about $0.0006 per meal on top, measured 2026-11-25.
 - **Fee:** OpenRouter's fee on buying credits, taken as about 5.5% (×1.055).
 
 Column abbreviations:

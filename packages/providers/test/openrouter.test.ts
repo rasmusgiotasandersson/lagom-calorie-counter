@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OpenRouterModel, ProviderError, parseActivity, parseJsonContent, parseLeftovers, parseRecognition, recognitionSystemPrompt } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseJsonContent, parseLeftovers, parseLinks, parseRecognition, recognitionSystemPrompt } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -113,6 +113,8 @@ describe('leftovers and activity parsing', () => {
   it('maps grams by number and counts unmentioned items as eaten', () => {
     expect(parseLeftovers({ items: [{ number: 2, grams: 140 }, { number: 3, grams: -5 }, { number: 9, grams: 5 }, { number: 1, grams: 'x' }] }, 3)).toEqual([0, 140, 0]);
     expect(() => parseLeftovers({}, 1)).toThrow(ProviderError);
+    expect(parseLinks({ links: [{ item: 1, food: 2 }, { item: 2, food: 0, plainer: 'ost' }, { item: 3, food: 9 }, { item: 9, food: 1 }] }, [3, 3, 3])).toEqual([{ option: 1 }, { plainer: 'ost' }, {}]);
+    expect(() => parseLinks({}, [1])).toThrow(ProviderError);
   });
   it('reads activity fields and drops unusable ones', () => {
     expect(parseActivity({ stepsPerDay: 10000.4, work: 'seated', sessions: [] })).toEqual({ stepsPerDay: 10000, work: 'seated', sessions: [] });

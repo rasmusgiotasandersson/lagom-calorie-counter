@@ -119,7 +119,7 @@ export const USER_MIGRATIONS: readonly string[] = [
     id TEXT PRIMARY KEY,
     at INTEGER NOT NULL,
     mode TEXT NOT NULL,               -- byok | hosted
-    purpose TEXT NOT NULL,            -- ModelCall purpose: recognize | decompose | recall | leftovers | activity
+    purpose TEXT NOT NULL,            -- ModelCall purpose: recognize | decompose | recall | leftovers | activity | label | link
     model_id TEXT NOT NULL,
     input_tokens INTEGER NOT NULL,
     output_tokens INTEGER NOT NULL,

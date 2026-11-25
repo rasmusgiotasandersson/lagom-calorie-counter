@@ -117,6 +117,9 @@ function candidateWeight(w: Word, noun: string): number {
   return /\d/.test(w.text) || STATE.has(w.text) ? 0.25 : PART.has(w.text) ? 0.6 : 1;
 }
 
+/** Dry pasta or beans have several times the energy of cooked ones. */
+export const dryForCooked = (name: string, candidate: string): boolean => parseQuery(name)?.heated === true && parseCandidate(candidate).dry;
+
 /** 0..1. From AUTO_MATCH_THRESHOLD up it is the same kind of food. */
 export function foodMatchScore(name: string, candidate: string): number {
   const c = parseCandidate(candidate);
@@ -134,8 +137,7 @@ export function foodMatchScore(name: string, candidate: string): number {
     if (is >= 0.7) break;
     if (!GROUP.has(w.text) && !STATE.has(w.text) && !w.front && bestWord(w.text, q.head) === 0) break;
   }
-  // Dry pasta or beans have several times the energy of cooked ones.
-  if (q.heated && c.dry) is = 0;
+  if (dryForCooked(name, candidate)) is = 0;
   if (q.front && bestWord(q.front, c.head) === 0) is = 0;
 
   let sum = 0;

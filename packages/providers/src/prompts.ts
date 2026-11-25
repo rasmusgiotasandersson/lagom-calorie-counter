@@ -288,3 +288,37 @@ export const DECOMPOSITION_SCHEMA = {
     },
   },
 } as const;
+
+/** Tested 2026-11-25 against word rules and against the whole food list (spec: Nutrition data). */
+export const LINK_SYSTEM_PROMPT = [
+  'You link food names to foods in a food composition database, for a nutrition-tracking app. Each numbered name has its own numbered list of foods. Give the number of the food whose nutrition per 100 g is closest to the named one.',
+  'Prefer the same food in the same state (cooked or raw, fat content). If it is not listed, take the same kind of food: another cut of the same animal, or a close relative. Fried means pan-fried; take a breaded or deep-fried food only if the name says so. Never take a dish for an ingredient, and never dry for cooked. Give food 0 if nothing listed is the same kind of food or close to it in nutrition: meat is not a stand-in for shellfish, nor pasta for a paste.',
+  '- plainer: only with food 0, the plainest common name for the nearest generic food, in the language of the name, as a database of generic foods would list it: no brand, variety, shape or cut (manchego: hard cheese; baby carrots: carrot; flaked almonds: almond; fond: stock). Otherwise "".',
+  'Names may be abbreviated: in Swedish "m." is with, "u." is without, "el." is or; in English "w/" is with, "w/o" is without.',
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+export function linkUserText(items: readonly { readonly name: string; readonly options: readonly string[] }[]): string {
+  return items.map((it, i) => [`${i + 1}. ${it.name}`, ...it.options.map((o, k) => `   ${k + 1}: ${o}`)].join('\n')).join('\n');
+}
+
+export const LINK_SCHEMA = {
+  name: 'food_links',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['links'],
+    properties: {
+      links: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['item', 'food', 'plainer'],
+          properties: { item: { type: 'integer' }, food: { type: 'integer' }, plainer: { type: 'string' } },
+        },
+      },
+    },
+  },
+} as const;

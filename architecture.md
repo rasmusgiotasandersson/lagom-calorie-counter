@@ -90,10 +90,10 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
  review.tsx: optional note ──▶ suggestMeal (core/suggest-meal.ts)
                  1. VisionModel.recognize ─────────── OpenRouter, your key ── photo dropped here
                  2. × gram correction (model profile)
-                 3. each item: findFoods = FoodDatabase.search + core matcher
-                      primitive, confident match ──▶ linked to the food
-                      primitive, weak match ───────▶ left for you to choose (candidates shown)
-                      composite dish ──▶ RecipeDecomposer ──▶ ingredients matched ──▶ new recipe
+                 3. composite dish ──▶ RecipeDecomposer ──▶ ingredient names
+                 4. all names at once, linkFoods: matcher makes a short list ──▶ FoodLinker picks
+                      food found ──────▶ linked; a dish's ingredients become a new recipe
+                      none of its kind ▶ left for you to choose (candidates shown)
                                    │
                                    ▼
  MealEditor: rename, grams, ×0.5/×1/×1.5, choose food, add, remove
@@ -109,9 +109,11 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
 
 The note is asked for before the call rather than after, at the price of one extra tap, so that one call sees both photo and words and the photo can still be dropped when it returns. The note adds its own rules to the prompt only when there is one; without it the request is exactly what the benchmark measured. The note also goes to the breakdown of mixed dishes. With words only, the meal goes through the same path as filling gaps.
 
-Only steps 1 and 3's decomposition call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
+Only step 1, the breakdowns in step 3 and the choice in step 4 call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
 
 **What is linked automatically.** An ingredient left out is as wrong as a wrong one, because the dish is then scaled up from the rest. So `food-match.ts` first asks what the food *is* (the noun of the name's first part: "nötkött, högrev" is nöt, "gul lök" is lök). A candidate that is that food is always linkable, and the other words (cut, preparation, fat content) pick among those candidates: a cut the database lacks becomes the animal's plain meat. A candidate that is another food is never linked, however many words agree. An item with no such candidate is left for the user, visibly, on its own row.
+
+**The model picks, the matcher guards.** `linkFoods` (core/suggest-meal.ts) gives the model up to 13 foods per name from the matcher and lets it choose, since no word list knows that an almond flake is an almond. It is one call per meal, after the breakdowns, and only for names the words do not settle. If nothing on the list fits, the model gives a plainer name (manchego: hårdost), which the matcher looks up. The matcher keeps two vetoes: where it finds foods of the right kind, a pick of another kind is ignored, and dry is never taken for cooked. If the call fails or there is no model, the matcher's own best is used, so linking never depends on the network. `FoodLinker` is a port like the others, and its answer is only a position in a list, so a wrong answer can never invent a nutrient value.
 
 **How names are matched.** The database puts the main food first, then preparation; "m."/"w/" introduces accompaniments and "u."/"w/o" exclusions. Swedish compounds are split: cutting off a part leaves the food ("fläskfilé" is fläsk), cutting off a base leaves only a description ("rödlök" is lök, "smördeg" is not smör). Cooking words count little, except that dry is never linked for cooked. Some nouns are too varied to stand for each other (sås, olja): there the front of the compound must match too. The word lists, and the database's words for what others call something else (zucchini, squash; one dried spice stands for all), are data in `food-words.ts`. They are mostly Swedish; English gets the structure but a thin list. `match.ts` still compares names as equals, for products and for what the user types in search. `SqlFoodDatabase.search` fills half its places with `food-match` results, since the right food may share no word with the name.
 
