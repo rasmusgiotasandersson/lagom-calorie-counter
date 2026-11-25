@@ -6,6 +6,7 @@ export * from './storage/schema';
 export * from './suggest';
 export * from './match';
 export * from './products';
+export * from './recipe-edit';
 export * from './suggest-meal';
 export * from './days';
 export * from './profile';

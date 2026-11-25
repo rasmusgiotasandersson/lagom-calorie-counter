@@ -218,6 +218,17 @@ export class SqlAppData implements AppData {
     return out;
   }
 
+  async ownRecipe(dishName: string): Promise<Recipe | undefined> {
+    // Compared in JavaScript: SQLite folds case only for ASCII. Edited versions are few.
+    const rows = await this.db.all<{ id: string; name: string; original: string }>(
+      `SELECT r.id AS id, r.name AS name, b.name AS original FROM recipes r JOIN recipes b ON b.id = r.based_on_recipe_id
+       WHERE r.deleted_at IS NULL ORDER BY r.updated_at DESC, r.id`,
+    );
+    const wanted = dishName.trim().toLowerCase();
+    const row = rows.find((r) => r.name.trim().toLowerCase() === wanted) ?? rows.find((r) => r.original.trim().toLowerCase() === wanted);
+    return row ? (await this.getRecipes([row.id])).get(row.id) : undefined;
+  }
+
   async recentItemNames(limit: number): Promise<string[]> {
     const rows = await this.db.all<{ label: string }>(
       `SELECT i.label AS label FROM meal_items i JOIN meals m ON m.id = i.meal_id

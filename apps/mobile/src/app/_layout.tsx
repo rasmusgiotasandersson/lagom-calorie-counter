@@ -77,6 +77,7 @@ function Screens() {
           }}
         />
         <Stack.Screen name="review" options={{ title: t('review.title') }} />
+        <Stack.Screen name="scan" options={{ title: t('scan.title') }} />
         <Stack.Screen name="meal/[id]" options={{ title: t('meal.title') }} />
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="recall" options={{ title: t('recall.title') }} />

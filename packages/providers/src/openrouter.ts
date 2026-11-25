@@ -101,6 +101,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
           content: [
             { type: 'text', text: recognitionUserText(hints, note) },
             imagePart(image),
+            ...(request.more ?? []).map(imagePart),
           ],
         },
       ],
@@ -113,7 +114,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: decompositionSystemPrompt(request.locale) },
-        { role: 'user', content: decompositionUserText(request.dishName, request.grams, request.note) },
+        { role: 'user', content: decompositionUserText(request) },
       ],
       DECOMPOSITION_SCHEMA,
     );
@@ -129,15 +130,15 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       itemSchema('food_recall', { amountFrom: true, packages: true }),
     );
     // Without photos no weight can come from one, whatever the model says; and unmarked weights are the user's.
-    const items = parseRecognition(json).map((i) => ({ ...i, amountFrom: request.images.length && i.amountFrom === 'photo' ? ('photo' as const) : ('text' as const) }));
+    const items = parseRecognition(json).map((i) => ({ ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: request.images.length && i.amountFrom === 'photo' ? ('photo' as const) : ('text' as const) }));
     return { items, modelId, usage };
   }
 
-  async readLabel(request: { readonly image: ImageInput; readonly locale: Locale }): Promise<LabelResult> {
+  async readLabel(request: { readonly images: readonly ImageInput[]; readonly locale: Locale }): Promise<LabelResult> {
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: LABEL_SYSTEM_PROMPT },
-        { role: 'user', content: [{ type: 'text', text: 'Read this package.' }, imagePart(request.image)] },
+        { role: 'user', content: [{ type: 'text', text: 'Read this package.' }, ...request.images.map(imagePart)] },
       ],
       LABEL_SCHEMA,
     );
@@ -241,13 +242,25 @@ export function parseRecognition(json: unknown): RecognizedItem[] {
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
+/**
+ * Asked about words alone, models fill in a package size from memory (tested 2026-11-25: "120 g" for a yoghurt whose
+ * size nobody gave), which would outrank the product's real size. A size counts only if its number is in the words.
+ */
+function withStatedSize(item: RecognizedItem, text: string): RecognizedItem {
+  const number = item.pack?.size?.match(/\d+(?:[.,]\d+)?/)?.[0];
+  const stated = number && (text.match(/\d+(?:[.,]\d+)?/g) ?? []).some((n) => n.replace(',', '.') === number.replace(',', '.'));
+  if (!item.pack?.size || stated) return item;
+  const { size: _, ...pack } = item.pack;
+  return { ...item, pack };
+}
+
 function parsePackage(it: Record<string, unknown>): { pack: PackageReading } | object {
   const product = str(it.packageProduct);
   if (!product) return {};
   const brand = str(it.packageBrand);
   const size = str(it.packageSize);
   const count = finite(it.packageCount) && it.packageCount > 0 ? Math.min(50, it.packageCount) : undefined;
-  return { pack: { product, ...(brand ? { brand } : {}), ...(size ? { size } : {}), ...(count !== undefined ? { count } : {}) } };
+  return { pack: { product, ...(brand ? { brand } : {}), ...(size ? { size } : {}), ...(it.packageShowsLabel === true ? { showsLabel: true } : {}), ...(count !== undefined ? { count } : {}) } };
 }
 
 /** A barcode with a wrong check digit was misread and is dropped. */
@@ -258,7 +271,7 @@ export function parseLabel(json: unknown): LabelReading {
     const v = json[key];
     if (finite(v) && v >= 0) n[id] = v;
   }
-  const texts = Object.fromEntries((['product', 'brand', 'size', 'portion'] as const).flatMap((k) => (str(json[k]) ? [[k, str(json[k])!]] : [])));
+  const texts = Object.fromEntries((['product', 'brand', 'size', 'ingredients', 'portion'] as const).flatMap((k) => (str(json[k]) ? [[k, str(json[k])!]] : [])));
   const barcode = str(json.barcode) ? normalizeBarcode(str(json.barcode)!) : undefined;
   const per = json.per === '100ml' || json.per === 'portion' ? json.per : '100g';
   // Alcohol by volume applies per 100 ml; a ml of alcohol weighs 0.789 g.

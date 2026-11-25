@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Food, MealItem, Product } from '@scc/core';
+import type { Food, MealItem, Product, Recipe } from '@scc/core';
 import { FoodsWithProducts } from '../../data/products';
 import { SqlAppData } from '../../data/sqlite';
 import { openNodeDb } from '../../data/testing/node-db';
 import { prepareUserDb } from '../../data/user-db';
-import { editorReducer, initialState, toEditItem } from '../editor';
+import { referencedRecipes, editorReducer, initialState, toEditItem } from '../editor';
 import { productsToSave } from '../products';
 
 const p: Product = { id: 'product:1', name: 'Körsbär', brand: 'Bärry', barcode: '1', basis: 'g', packageAmount: 250, per100g: { ENERC_KCAL: 90 }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1 };
@@ -37,5 +37,25 @@ describe('products', () => {
     expect(await data.products()).toEqual([{ ...p, aliases: ['Z'], updatedAt: 5 }]);
     expect((await data.foods.getMany(['product:1', 'lmv:9'])).get('product:1')?.per100g).toEqual({ ENERC_KCAL: 90 });
     expect((await data.foods.search('körsbär', 'sv', 5)).map((m) => m.food.id)).toEqual(['product:1']);
+  });
+});
+
+describe('own recipes', () => {
+  it('are saved with the recipe they came from and found again by either title, latest first', async () => {
+    const db = openNodeDb();
+    await prepareUserDb(db);
+    const none = { search: async () => [], get: async () => undefined, getMany: async () => new Map<string, Food>() };
+    const data = new SqlAppData(db, none, () => 'x');
+    const base: Recipe = { id: 'r', name: 'Ärtsoppa', ingredients: [{ foodId: 'a', grams: 1 }], createdAt: 1, updatedAt: 1 };
+    const own: Recipe = { ...base, id: 'o', name: 'Min soppa', basedOnRecipeId: 'r', updatedAt: 2 };
+    const newer: Recipe = { ...own, id: 'p', basedOnRecipeId: 'o', updatedAt: 3 };
+    const ref = { kind: 'recipe' as const, recipeId: 'p' };
+    const state = initialState([toEditItem({ ...item, ref })]);
+    const save = referencedRecipes(state, new Map([['r', base], ['o', own], ['p', newer]]));
+    expect(save.map((x) => x.id)).toEqual(['p', 'o', 'r']);
+    await data.saveMeal({ id: 'm', eatenAt: 1, day: '2026-11-25', createdAt: 1, updatedAt: 1, items: [{ ...item, ref }] }, save);
+    expect((await data.ownRecipe(' ÄRTSOPPA '))?.id).toBe('o');
+    expect((await data.ownRecipe('min soppa'))?.id).toBe('p');
+    expect(await data.ownRecipe('annat')).toBeUndefined();
   });
 });

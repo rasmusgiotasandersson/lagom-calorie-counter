@@ -171,6 +171,9 @@ export const USER_MIGRATIONS: readonly string[] = [
     deleted_at INTEGER
   );
   `,
+  `
+  ALTER TABLE products ADD COLUMN ingredients TEXT;  -- the printed ingredient list, when photographed
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

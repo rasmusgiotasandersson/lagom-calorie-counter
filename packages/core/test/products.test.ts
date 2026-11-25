@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type PackageReading, type Product } from '../src';
+import { ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type PackageReading, type Product } from '../src';
 
 const product = (id: string, brand: string, name: string, kcal: number, over: Partial<Product> = {}): Product => ({
   id: `product:${id}`, brand, name, basis: 'g', per100g: { ENERC_KCAL: kcal }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1, ...over,
@@ -122,5 +122,84 @@ describe('suggestMeal with packages', () => {
   it('keeps products out of name matching unless asked', async () => {
     expect((await findFoods(foods, 'snickers', 'sv')).map((m) => m.food.id)).toEqual(['lmv:1']);
     expect((await findFoods(foods, 'snickers', 'sv', 5, true)).map((m) => m.food.id)).toContain('product:1');
+  });
+});
+
+describe('several photos of one package', () => {
+  const usage = { inputTokens: 1, outputTokens: 1 };
+  const image = { base64: 'D', mimeType: 'image/jpeg' as const };
+  const run = (packs: PackageReading[], label: LabelReading, opts: { own?: Product[]; barcode?: string; known?: Product; details?: boolean } = {}) => {
+    let n = 0;
+    const seen: unknown[] = [];
+    const s = suggestMeal(
+      {
+        vision: { modelId: 'v', recognize: async () => ({ modelId: 'v', usage, items: packs.map((pack) => ({ name: 'x', grams: 60, confidence: 1, kind: 'primitive' as const, pack })) }) },
+        decomposer: { decompose: async (r) => (seen.push(r), { modelId: 'd', usage, ingredients: [{ name: 'vete', grams: 60 }] }) },
+        labels: { readLabel: async (r) => (seen.push(r.images), { modelId: 'l', usage, label }) },
+        foods: { search: async () => [{ food: { id: 'lmv:9', source: 'lmv', names: { sv: 'Vete' }, per100g: {} }, score: 1 }], get: async () => undefined, getMany: async () => new Map() },
+        profile: { modelId: 'v', gramsFactor: 1 }, newId: () => `i${n++}`, now: () => 5,
+        products: { own: async () => opts.own ?? [], source: { search: async () => [snickers], byBarcode: async () => opts.known } },
+      },
+      { image, locale: 'sv', hints: [], packages: true },
+      { details: opts.details === false ? [] : [image, image], ...(opts.barcode ? { barcode: opts.barcode } : {}) },
+    );
+    return s.then((result) => ({ result, seen }));
+  };
+  const table: LabelReading = { per: '100g', size: '40 g', ingredients: 'socker, jordnötter', nutrients: { ENERC_KCAL: 500 } };
+  const pack: PackageReading = { brand: 'Bar', product: 'Nöt', count: 1, showsLabel: true };
+
+  it('takes values, size and ingredients from the photos and the name from the front', async () => {
+    const { result } = await run([pack], table, { barcode: '7311443210509' });
+    expect(result.items[0]!.item).toMatchObject({ grams: 40, ref: { kind: 'food', foodId: 'product:7311443210509' } });
+    expect(result.items[0]!.products![0]).toMatchObject({ name: 'Nöt', brand: 'Bar', ingredients: 'socker, jordnötter', source: 'label', barcode: '7311443210509' });
+    expect(result.calls.map((c) => c.purpose)).toEqual(['recognize', 'label']);
+  });
+  it('updates the product the user already has', async () => {
+    const own = product('77', 'Bar', 'Nöt', 480);
+    expect((await run([pack], table, { own: [own] })).result.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'product:77' });
+  });
+  it('does not spend a label call when no label shows, or cannot tell whose label it is', async () => {
+    const { showsLabel: _, ...front } = pack;
+    expect((await run([front], table)).seen).toEqual([]);
+    expect((await run([pack, pack], table)).seen).toEqual([]);
+    expect((await run([pack], table, { details: false })).seen).toEqual([]);
+  });
+  it('breaks down a printed ingredient list when there are no values', async () => {
+    const { result, seen } = await run([{ ...pack, product: 'Okänd' }], { per: '100g', ingredients: 'vete 100 %', nutrients: {} });
+    expect(seen.at(-1)).toMatchObject({ printed: 'vete 100 %' });
+    expect(result.items[0]!.item.ref?.kind).toBe('recipe');
+  });
+});
+
+describe('editing a dish', () => {
+  const recipe: Recipe = { id: 'r', name: 'Korv stroganoff', ingredients: [{ foodId: 'korv', grams: 100 }, { foodId: 'grädde', grams: 100 }], createdAt: 1, updatedAt: 1 };
+  it('works on the amounts of the plate, and keeps proportions when the amount is cleared', () => {
+    expect(ingredientsAt(recipe, 300).map((i) => i.grams)).toEqual([150, 150]);
+    expect(ingredientTotal(ingredientsAt(recipe, 0))).toBe(200);
+  });
+  it('makes one personal version, with the title the user sees, and leaves the original alone', () => {
+    const own = withIngredients(recipe, [{ foodId: 'korv', grams: 150 }, { foodId: 'grädde', grams: 50 }], ' Min stroganoff ', false, () => 'n', 9);
+    expect(own).toMatchObject({ id: 'n', name: 'Min stroganoff', basedOnRecipeId: 'r' });
+    expect(withIngredients(own, [], 'X', true, () => 'm', 10)).toMatchObject({ id: 'n', basedOnRecipeId: 'r', createdAt: 9, updatedAt: 10 });
+  });
+  it('uses the own version without a call, or as the starting point when the user writes something', async () => {
+    const own: Recipe = { ...recipe, id: 'own', basedOnRecipeId: 'r' };
+    const usage = { inputTokens: 1, outputTokens: 1 };
+    const asked: unknown[] = [];
+    const run = (note?: string) => suggestMeal(
+      {
+        vision: { modelId: 'v', recognize: async () => ({ modelId: 'v', usage, items: [{ name: 'Korv stroganoff', grams: 300, confidence: 1, kind: 'composite' }] }) },
+        decomposer: { decompose: async (r) => (asked.push(r.usual), { modelId: 'd', usage, ingredients: [{ name: 'zzz', grams: 300 }] }) },
+        foods: { search: async () => [], get: async () => undefined, getMany: async () => new Map([['korv', { id: 'korv', source: 'lmv' as const, names: { sv: 'Falukorv' }, per100g: {} }]]) },
+        profile: { modelId: 'v', gramsFactor: 1 }, newId: () => 'i', now: () => 1, ownRecipe: async () => own,
+      },
+      { image: { base64: '', mimeType: 'image/jpeg' }, locale: 'sv', hints: [], ...(note ? { note } : {}) },
+    );
+    expect((await run()).items[0]!.item.ref).toEqual({ kind: 'recipe', recipeId: 'own' });
+    expect((await run('korv stroganoff')).calls).toHaveLength(1);
+    expect(asked).toEqual([]);
+    const s = await run('korv stroganoff med extra grädde');
+    expect(asked).toEqual([[{ name: 'Falukorv', grams: 100 }]]);
+    expect(s.unmatchedIngredients).toEqual(['zzz']);
   });
 });

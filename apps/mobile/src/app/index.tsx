@@ -71,6 +71,8 @@ export default function Today() {
     }
   };
 
+  const scan = () => router.push({ pathname: '/scan', params: isToday || !day ? {} : { day } });
+
   const write = () => router.push({ pathname: '/review', params: isToday || !day ? {} : { day } });
 
   const setComplete = async (target: LocalDay, complete: boolean) => {
@@ -139,9 +141,11 @@ export default function Today() {
         <View style={{ gap: spacing.sm }}>
           <Button title={t('capture.button')} busy={busy} onPress={() => void capture('camera')} />
           <Button title={t('capture.choose')} variant="secondary" disabled={busy} onPress={() => void capture('library')} />
+          <Button title={t('scan.button')} variant="secondary" disabled={busy} onPress={scan} />
           <Button title={t('capture.write')} variant="secondary" disabled={busy} onPress={write} />
         </View>
       ) : null}
+      {hasKey === false ? <Button title={t('scan.button')} variant="secondary" onPress={scan} /> : null}
 
       {askYesterday ? (
         <Card>

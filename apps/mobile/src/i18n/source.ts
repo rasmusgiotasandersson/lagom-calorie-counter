@@ -139,6 +139,46 @@ export const source = {
     text: 'Try a closer photo of the nutrition table in good light, with the whole table in view.',
     note: 'Advice in a message shown when a photo of a food package gave no usable nutrition values. Friendly, up to three lines.',
   },
+  'compose.photos.hint': {
+    text: 'A package? Add photos of its front, nutrition table, ingredients and barcode, as many as you like.',
+    note: 'Hint under the photos of a meal being logged. Photos of several sides of a package give exact values. Up to three lines.',
+  },
+  'compose.unknownBarcode': {
+    text: 'This barcode is new. Photograph the package once, and next time a scan is enough.',
+    note: 'Shown after scanning a barcode that no product database knows; below are buttons for taking photos. Friendly, up to three lines.',
+  },
+  'label.more.title': {
+    text: 'Another photo?',
+    note: 'Title of a question asked after the user photographed one side of a food package. Max 30 characters.',
+  },
+  'label.more.body': {
+    text: 'The nutrition table is what matters most. The front, ingredients and barcode help too.',
+    note: 'Explanation under the question whether to photograph another side of a food package. Up to three lines.',
+  },
+  'label.more.add': {
+    text: 'One more',
+    note: 'Button that opens the camera for another photo of the same package. Max 14 characters.',
+  },
+  'label.more.done': {
+    text: 'Read it',
+    note: 'Button that sends the taken photos of a package to be read. Max 14 characters.',
+  },
+  'ingredient.remove': {
+    text: 'Remove {{name}}',
+    note: 'Read aloud by screen readers on the button that removes an ingredient from a dish. name is the ingredient.',
+  },
+  'ingredient.add': {
+    text: 'Add ingredient',
+    note: 'Button that adds an ingredient to a dish. Imperative, max 22 characters.',
+  },
+  'ingredient.missing': {
+    text: 'Not counted yet: {{name}}, {{grams}} g. Tap to choose a food.',
+    note: 'Line in the ingredient list of a dish, for an ingredient that matched no food and is therefore left out. name is the ingredient, grams its weight.',
+  },
+  'ingredient.own': {
+    text: 'Your version. It is used the next time you log this dish.',
+    note: 'Note on a dish whose ingredients the user has edited. Up to two lines.',
+  },
   'capture.permissionDenied': {
     text: 'Camera access is needed to take a photo. You can allow it in the system settings.',
     note: 'Message shown when the user has denied the camera permission and tries to take a photo. Calm, helpful tone; tells where to fix it. Up to two lines.',
@@ -922,6 +962,42 @@ export const source = {
   'settings.weight': {
     text: 'Weight',
     note: 'Button in settings that opens the weight screen. One word.',
+  },
+  'scan.title': {
+    text: 'Scan barcode',
+    note: 'Title of the screen that scans the barcode on a food package. Max 20 characters.',
+  },
+  'scan.button': {
+    text: 'Scan barcode',
+    note: 'Button on the home screen that opens the barcode scanner, for logging a packaged food by its barcode. Imperative, max 24 characters.',
+  },
+  'scan.hint': {
+    text: 'Point the camera at the barcode on the package.',
+    note: 'Instruction shown over the camera view on the barcode scanning screen. One line, imperative.',
+  },
+  'scan.looking': {
+    text: 'Looking up the product…',
+    note: 'Shown with a spinner on the barcode scanning screen while the scanned barcode is looked up in the product database. Short.',
+  },
+  'scan.offline': {
+    text: 'Could not look up the product. Check your connection.',
+    note: 'Message on the barcode scanning screen when the product database could not be reached. Calm, neutral. Up to two lines.',
+  },
+  'scan.tryAgain': {
+    text: 'Try again',
+    note: 'Button on the barcode scanning screen that repeats the failed product lookup. Max 20 characters.',
+  },
+  'scan.continue': {
+    text: 'Continue without it',
+    note: 'Button on the barcode scanning screen that goes on to log the product without the database lookup, when the lookup failed; the user can then photograph the nutrition table instead. Max 28 characters.',
+  },
+  'scan.permissionDenied': {
+    text: 'Camera access is needed to scan a barcode. You can allow it in the system settings.',
+    note: 'Message on the barcode scanning screen when the camera permission is missing or denied. Calm, helpful tone; tells where to fix it. Up to two lines.',
+  },
+  'scan.allow': {
+    text: 'Allow camera',
+    note: 'Button on the barcode scanning screen that asks the system for camera permission. Imperative, max 20 characters.',
   },
 } as const satisfies Record<string, { text: string; note: string }>;
 

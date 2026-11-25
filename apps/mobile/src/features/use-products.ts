@@ -7,12 +7,20 @@ import { productFood, productFromLabel, productName, type Food, type MealSuggest
 import { DEFAULT_MODEL, OpenFoodFacts, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets } from '../data';
 import { currentLocale } from '../i18n';
-import { captureLabel } from './capture';
+import { captureImages, detailsOf } from './capture';
+import type { PendingPhoto } from './pending-photo';
 import type { EditItem, EditorAction, EditorState } from './editor';
 import { classifyError, NoApiKeyError } from './errors';
 import { amountFor, choicesOf, productsToSave, type ProductChoices } from './products';
 
+const MAX_LABEL_PHOTOS = 4;
+
 export const productSource = new OpenFoodFacts();
+
+export interface Missing {
+  readonly name: string;
+  readonly grams: number;
+}
 
 export interface ProductTools {
   readonly choices: ProductChoices;
@@ -20,6 +28,10 @@ export interface ProductTools {
   readonly known: ReadonlyMap<string, Product>;
   /** The item whose label is being read. */
   readonly reading: string | null;
+  /** Ingredients of a dish that matched no food, by item. */
+  readonly missing: ReadonlyMap<string, readonly Missing[]>;
+  /** The user picked a food for one of them. */
+  found(itemId: string, index: number): void;
   choose(item: EditItem, product: Product): void;
   readLabel(item: EditItem): void;
 }
@@ -30,6 +42,7 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
   const secrets = useSecrets();
   const [choices, setChoices] = useState<ProductChoices>(new Map());
   const [own, setOwn] = useState<readonly Product[]>([]);
+  const [missing, setMissing] = useState<ReadonlyMap<string, readonly Missing[]>>(new Map());
   const [reading, setReading] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,18 +66,33 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
     if (amount !== undefined) dispatch({ type: 'setBase', id: e.item.id, grams: amount });
   };
 
+  const photoProblem = (status: 'denied' | 'failed' | 'canceled') => {
+    if (status === 'denied') Alert.alert(t('capture.permissionDenied'), undefined, [{ text: t('common.cancel') }, { text: t('settings.open'), onPress: () => void Linking.openSettings() }]);
+    else if (status === 'failed') Alert.alert(t('capture.failed'));
+  };
+  const askForMore = () =>
+    new Promise<boolean>((resolve) =>
+      Alert.alert(t('label.more.title'), t('label.more.body'), [
+        { text: t('label.more.add'), onPress: () => resolve(true) },
+        { text: t('label.more.done'), onPress: () => resolve(false) },
+      ], { onDismiss: () => resolve(false) }),
+    );
+
   const readLabel = async (e: EditItem) => {
-    const shot = await captureLabel();
-    if (shot.status === 'denied') return Alert.alert(t('capture.permissionDenied'), undefined, [{ text: t('common.cancel') }, { text: t('settings.open'), onPress: () => void Linking.openSettings() }]);
-    if (shot.status === 'failed') return Alert.alert(t('capture.failed'));
-    if (shot.status !== 'ok') return;
+    const photos: PendingPhoto[] = [];
+    for (;;) {
+      const shot = await captureImages('camera');
+      if (shot.status === 'ok') photos.push(...shot.images);
+      else if (shot.status !== 'canceled' || photos.length === 0) return photoProblem(shot.status);
+      if (shot.status === 'canceled' || photos.length >= MAX_LABEL_PHOTOS || !(await askForMore())) break;
+    }
     setReading(e.item.id);
     try {
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const locale = currentLocale();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
-      const r = await model.readLabel({ image: shot.images[0]!, locale });
+      const r = await model.readLabel({ images: detailsOf(photos), locale });
       data.logUsage([{ purpose: 'label', modelId: r.modelId, usage: r.usage, at: Date.now(), mode: 'byok' }]).catch(() => undefined);
       const code = r.label.barcode;
       const found = code ? (own.find((p) => p.barcode === code) ?? (await productSource.byBarcode(code, locale).catch(() => undefined))) : undefined;
@@ -83,10 +111,13 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
     }
   };
 
-  const tools: ProductTools = { choices, known, reading, choose, readLabel: (e) => void readLabel(e) };
+  const tools: ProductTools = { choices, known, reading, missing, found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e) };
   return {
     tools,
-    load: useCallback((s: MealSuggestion) => setChoices(choicesOf(s)), []),
+    load: useCallback((s: Pick<MealSuggestion, 'items'>) => {
+      setChoices(choicesOf(s));
+      setMissing(new Map(s.items.flatMap((i) => (i.missing ? [[i.item.id, i.missing] as const] : []))));
+    }, []),
     toSave: (state: EditorState) => productsToSave(state, choices, known, Date.now()),
   };
 }

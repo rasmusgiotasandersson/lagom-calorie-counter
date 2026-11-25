@@ -1,9 +1,9 @@
-import { useState, type Dispatch, type ReactNode } from 'react';
+import { useRef, useState, type Dispatch, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { pickText, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup } from '@scc/core';
+import { ingredientTotal, ingredientsAt, pickText, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup, type Recipe, type RecipeIngredient } from '@scc/core';
 import { currentLocale, formatNumber } from '../i18n';
-import { manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
+import { editedRecipe, manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
 import { parseDecimal } from '../features/number';
 import { amountFor } from '../features/products';
 import type { ProductTools } from '../features/use-products';
@@ -15,6 +15,9 @@ const FACTORS = [0.5, 1, 1.5] as const;
 const fmtKcal = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 const fmtGrams = (n: number) => formatNumber(n, { maximumFractionDigits: 1, useGrouping: false });
 
+/** Which ingredient the food picker is choosing for. */
+type IngredientTarget = { kind: 'replace'; index: number } | { kind: 'new' } | { kind: 'missing'; index: number; grams: number };
+
 interface Props {
   state: EditorState;
   dispatch: Dispatch<EditorAction>;
@@ -23,21 +26,51 @@ interface Props {
   newId: () => string;
   /** A food chosen in the picker, so the parent can add it to the lookup used for totals. */
   onFoodPicked: (food: Food) => void;
+  /** A dish's edited ingredients, so the parent can add the recipe to the lookup. */
+  onRecipe: (recipe: Recipe) => void;
   products: ProductTools;
   children?: ReactNode;
 }
 
-export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, products, children }: Props) {
+export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, onRecipe, products, children }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   /** Which item the picker is choosing for; null when closed. */
-  const [picking, setPicking] = useState<{ id: string; query: string } | null>(null);
+  const [picking, setPicking] = useState<{ id: string; query: string; ingredient?: IngredientTarget } | null>(null);
+  /** Recipes made by edits here; further edits update them instead of making more. */
+  const drafts = useRef(new Set<string>());
+
+  const setIngredients = (e: EditItem, recipe: Recipe, ingredients: readonly RecipeIngredient[], keepAmount = false) => {
+    const next = editedRecipe(recipe, ingredients, e.item.label, drafts.current.has(recipe.id), newId);
+    drafts.current.add(next.id);
+    onRecipe(next);
+    // The title stays: only what the dish consists of changes.
+    dispatch({ type: 'link', id: e.item.id, ref: { kind: 'recipe', recipeId: next.id } });
+    if (!keepAmount) dispatch({ type: 'setBase', id: e.item.id, grams: Math.round(ingredientTotal(ingredients) * 10) / 10 });
+  };
+
+  const pickIngredient = (food: Food, target: IngredientTarget, e: EditItem) => {
+    const recipe = e.item.ref?.kind === 'recipe' ? lookup.recipes.get(e.item.ref.recipeId) : undefined;
+    if (!recipe) return;
+    const at = ingredientsAt(recipe, e.item.servedGrams ?? e.item.grams);
+    if (target.kind === 'replace') setIngredients(e, recipe, at.map((i, k) => (k === target.index ? { ...i, foodId: food.id } : i)));
+    else if (target.kind === 'new') setIngredients(e, recipe, [...at, { foodId: food.id, grams: 10 }]);
+    else {
+      // It was part of the dish's weight all along, so the dish does not get heavier.
+      setIngredients(e, recipe, [...recipe.ingredients, { foodId: food.id, grams: target.grams }], true);
+      products.found(e.item.id, target.index);
+    }
+  };
 
   const pick = (food: Food) => {
     if (!picking) return;
     onFoodPicked(food);
     const name = pickText(food.names, currentLocale()) ?? food.id;
     const current = state.items.find((e) => e.item.id === picking.id);
+    if (picking.ingredient) {
+      if (current) pickIngredient(food, picking.ingredient, current);
+      return setPicking(null);
+    }
     dispatch({ type: 'link', id: picking.id, ref: { kind: 'food', foodId: food.id }, label: current && current.item.label.trim() ? undefined : name });
     setPicking(null);
   };
@@ -63,6 +96,8 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
           dispatch={dispatch}
           products={products}
           onChoose={() => setPicking({ id: e.item.id, query: e.item.label })}
+          onIngredients={(recipe, list) => setIngredients(e, recipe, list)}
+          onPickIngredient={(ingredient, query) => setPicking({ id: e.item.id, query, ingredient })}
         />
       ))}
       <Button title={t('items.add')} variant="secondary" onPress={addItem} />
@@ -78,7 +113,17 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
   );
 }
 
-function ItemRow({ edit, lookup, dispatch, products, onChoose }: { edit: EditItem; lookup: Lookup; dispatch: Dispatch<EditorAction>; products: ProductTools; onChoose: () => void }) {
+interface RowProps {
+  edit: EditItem;
+  lookup: Lookup;
+  dispatch: Dispatch<EditorAction>;
+  products: ProductTools;
+  onChoose: () => void;
+  onIngredients: (recipe: Recipe, ingredients: readonly RecipeIngredient[]) => void;
+  onPickIngredient: (target: IngredientTarget, query: string) => void;
+}
+
+function ItemRow({ edit, lookup, dispatch, products, onChoose, onIngredients, onPickIngredient }: RowProps) {
   const { t } = useTranslation();
   const c = useTheme();
   const [open, setOpen] = useState(false);
@@ -201,17 +246,41 @@ function ItemRow({ edit, lookup, dispatch, products, onChoose }: { edit: EditIte
               {t('item.ingredients')}
             </Text>
           </Pressable>
-          {open
-            ? recipe.ingredients.map((ing, i) => {
+          {open ? (
+            <View style={{ gap: spacing.sm }}>
+              {ingredientsAt(recipe, shown).map((ing, i, all) => {
                 const f = lookup.foods.get(ing.foodId);
+                const name = f ? (pickText(f.names, locale) ?? f.id) : ing.foodId;
                 return (
-                  <View key={`${ing.foodId}-${i}`} style={styles.ingredient}>
-                    <Text style={{ color: c.text, flex: 1 }}>{f ? (pickText(f.names, locale) ?? f.id) : ing.foodId}</Text>
-                    <Text style={{ color: c.muted }}>{t('unit.grams', { value: fmtGrams(ing.grams) })}</Text>
+                  <View key={i} style={styles.ingredient}>
+                    <Pressable accessibilityRole="button" onPress={() => onPickIngredient({ kind: 'replace', index: i }, name)} style={styles.match}>
+                      <Text style={{ color: c.text }} numberOfLines={2}>
+                        {name}
+                      </Text>
+                    </Pressable>
+                    <GramsField grams={Math.round(ing.grams * 10) / 10} onChange={(g) => onIngredients(recipe, all.map((x, k) => (k === i ? { ...x, grams: g } : x)))} />
+                    <Text style={{ color: c.muted }}>{t('portion.grams')}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('ingredient.remove', { name })}
+                      disabled={all.length === 1}
+                      onPress={() => onIngredients(recipe, all.filter((_, k) => k !== i))}
+                      style={[styles.removeSmall, all.length === 1 && { opacity: 0.3 }]}
+                    >
+                      <Text style={{ color: c.danger, fontSize: 20 }}>×</Text>
+                    </Pressable>
                   </View>
                 );
-              })
-            : null}
+              })}
+              {(products.missing.get(item.id) ?? []).map((m, i) => (
+                <Pressable key={`${m.name}-${i}`} accessibilityRole="button" onPress={() => onPickIngredient({ kind: 'missing', index: i, grams: m.grams }, m.name)} style={styles.ingredient}>
+                  <Text style={{ color: c.warn, flex: 1 }}>{t('ingredient.missing', { name: m.name, grams: fmtGrams(m.grams) })}</Text>
+                </Pressable>
+              ))}
+              <Button title={t('ingredient.add')} variant="ghost" onPress={() => onPickIngredient({ kind: 'new' }, '')} />
+            </View>
+          ) : null}
+          {recipe.basedOnRecipeId ? <Text style={{ color: c.muted }}>{t('ingredient.own')}</Text> : null}
         </View>
       ) : null}
     </View>
@@ -257,7 +326,8 @@ const styles = StyleSheet.create({
   option: { borderWidth: 1, borderRadius: radius, padding: spacing.sm, minHeight: TOUCH, justifyContent: 'center' },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },
   badge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: spacing.sm, paddingVertical: 2, fontSize: 12, overflow: 'hidden' },
-  ingredient: { flexDirection: 'row', gap: spacing.sm, paddingLeft: spacing.md },
+  ingredient: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },
+  removeSmall: { width: 40, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   total: { borderWidth: 1, borderRadius: radius, padding: spacing.lg, gap: spacing.xs },
   totalText: { fontSize: 28, fontWeight: '700' },
 });

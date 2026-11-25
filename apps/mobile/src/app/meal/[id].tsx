@@ -3,12 +3,12 @@ import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, addDays, dayOf, type Food, type LocalDay, type Lookup, type Meal } from '@scc/core';
+import { DEFAULT_DAY_PREFS, addDays, dayOf, type Food, type LocalDay, type Lookup, type Meal, type Recipe } from '@scc/core';
 import { newId, useData } from '../../data';
 import { Button } from '../../components/Button';
 import { MealEditor } from '../../components/MealEditor';
 import { spacing, useTheme } from '../../components/theme';
-import { buildMeal, editorReducer, initialState, toEditItem } from '../../features/editor';
+import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem } from '../../features/editor';
 import { formatDay } from '../../i18n';
 import { stepDay } from '../../features/days';
 import { loadLookup } from '../../features/lookup';
@@ -30,6 +30,7 @@ export default function MealDetail() {
   const [error, setError] = useState(false);
 
   const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
+  const onRecipe = (r: Recipe) => setLookup((l) => ({ foods: l.foods, recipes: new Map(l.recipes).set(r.id, r) }));
   const products = useProducts(dispatch, onFoodPicked);
 
   useEffect(() => {
@@ -78,7 +79,7 @@ export default function MealDetail() {
     setBusy(true);
     setError(false);
     try {
-      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), [], products.toSave(state));
+      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
       router.replace({ pathname: '/leftovers', params: { id: meal.id } });
     } catch {
       setError(true);
@@ -86,7 +87,7 @@ export default function MealDetail() {
     }
   };
 
-  const save = () => run(() => data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), [], products.toSave(state)));
+  const save = () => run(() => data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state)));
   const remove = () =>
     Alert.alert(t('meal.delete.title'), t('meal.delete.body'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -103,7 +104,7 @@ export default function MealDetail() {
         </View>
         <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={() => void openLeftovers()} />
       </View>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} products={products.tools}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
         {error ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={busy} disabled={state.items.length === 0} onPress={() => void save()} />
         <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} />

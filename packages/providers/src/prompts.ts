@@ -3,7 +3,7 @@
  * asked. The benchmark imports these too, so it measures exactly what the app sends.
  */
 
-import type { Locale } from '@scc/core';
+import type { DecompositionRequest, Locale } from '@scc/core';
 
 /** English name of a language, for telling the model what language to answer in. */
 export function languageName(locale: Locale): string {
@@ -24,8 +24,10 @@ const PACKAGE_RULES = [
   '- packageProduct: product name and variant as printed or stated, without the brand (e.g. "Körsbär", "Coca-Cola Zero Sugar", "Mjölkchoklad"). Keep the language of the package. Use only what you can read, recognize or are told; never guess a variant.',
   '- packageBrand: the brand, or "" if unknown.',
   '- packageSize: the net content of one package exactly as printed or stated (e.g. "330 ml", "50 g"), or "" if you cannot read it. Do not guess.',
+  '- packageShowsLabel: true if the photos show its nutrition table, ingredient list or barcode; otherwise false.',
   '- packageCount: how many packages are eaten, 0.5 for half of one. Use 1 for a single-portion package when nothing else is said. Use 0 when you cannot tell, as for a litre of milk, a big bag or a loaf of which only part is eaten.',
-  'For everything else, including food served on a plate, packageProduct, packageBrand and packageSize are "" and packageCount is 0.',
+  'For everything else, including food served on a plate, packageProduct, packageBrand and packageSize are "", packageShowsLabel is false and packageCount is 0.',
+  'Several photos show the same meal or the same package from different sides: never count anything twice. If the photos show only a label, list the product it belongs to.',
 ];
 
 /** With a note the prompt gains rules for using it; without one it is exactly the prompt the benchmark measured. */
@@ -118,6 +120,7 @@ const PACKAGE_FIELDS = {
   packageProduct: { type: 'string' },
   packageBrand: { type: 'string' },
   packageSize: { type: 'string' },
+  packageShowsLabel: { type: 'boolean' },
   packageCount: { type: 'number' },
 };
 
@@ -142,17 +145,18 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
 }
 
 export const LABEL_SYSTEM_PROMPT = [
-  'You read a photo of a food package for a nutrition-tracking app: its nutrition table, its barcode, its front, or several of these. Copy what is printed. Never estimate or calculate a value, and never fill in a value from memory.',
+  'You read photos of one food package for a nutrition-tracking app: its front, nutrition table, ingredient list, barcode, or several of these. Combine what they show. Copy what is printed. Never estimate or calculate a value, and never fill in a value from memory.',
   '- product: product name and variant without the brand, "" if not visible. Keep the language of the package. brand: "" if not visible.',
   '- size: net content of the whole package as printed (e.g. "200 g"), "" if not visible.',
   '- barcode: the digits printed under the barcode, all of them, "" if not fully readable.',
+  '- ingredients: the printed ingredient list, copied in the language it is printed in (one language only), "" if not readable.',
   '- per: what the numbers you copy refer to. Use the column per 100 g or per 100 ml when there is one; otherwise "portion", with the portion as printed in portion (e.g. "30 g"), else "".',
   '- kcal, proteinG, fatG, saturatedFatG, carbohydrateG, sugarsG, fibreG, saltG: the printed numbers, null for any that is not readable. kcal is the number marked kcal, not kJ. "<0.5" counts as 0.5, and "0" or "traces" as 0.',
   '- alcoholPercent: alcohol by volume in percent, null if not printed.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
 
-const LABEL_TEXTS = ['product', 'brand', 'size', 'barcode', 'portion'] as const;
+const LABEL_TEXTS = ['product', 'brand', 'size', 'barcode', 'ingredients', 'portion'] as const;
 const LABEL_NUMBERS = ['kcal', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG', 'alcoholPercent'] as const;
 
 export const LABEL_SCHEMA = {
@@ -245,11 +249,13 @@ export const ACTIVITY_SCHEMA = {
   },
 } as const;
 
-export function decompositionUserText(dishName: string, grams: number, note?: string): string {
+export function decompositionUserText({ dishName, grams, note, usual, printed }: Omit<DecompositionRequest, 'locale'>): string {
   return [
     `Dish: ${dishName}`,
     `Total weight: ${grams} g`,
     ...(note ? [`What the person wrote about the whole meal: ${note}`, 'Where that says what this dish contains or how it was made, follow it. Ignore what concerns other foods.'] : []),
+    ...(usual ? [`The person usually makes it with these proportions: ${usual.map((u) => `${u.name} ${u.grams} g`).join('; ')}. Keep them, scaled to the total weight, except where the person wrote something else.`] : []),
+    ...(printed ? [`It is a packaged product with this printed ingredient list, in falling order of weight: ${printed}. Use these ingredients and any printed percentages.`] : []),
   ].join('\n');
 }
 
@@ -257,7 +263,7 @@ export function decompositionSystemPrompt(locale: Locale): string {
   const language = languageName(locale);
   return [
     'You break a dish into its ingredients for a nutrition-tracking app.',
-    `Given a dish name and its total weight in grams, list the ingredients as a typical home or restaurant version would contain them. Name each ingredient in ${language} as a food composition database would list it, in the state it is in the finished dish (e.g. "pasta, cooked", "olive oil"). Give grams per ingredient so that they add up to about the total weight. Include fats, sauces and sugar used in cooking.`,
+    `Given a dish name and its total weight in grams, list the ingredients as a typical home or restaurant version would contain them. Name each ingredient in ${language} as a food composition database would list it, in the state it is in the finished dish (e.g. "pasta, cooked", "olive oil"). Name fats, dairy, spices and sauces without a cooking state ("butter", not "butter, fried"), and give the fat content of cream, milk and cheese where it matters. Give grams per ingredient so that they add up to about the total weight. Include fats, sauces and sugar used in cooking.`,
     'Answer with JSON only, matching the schema.',
   ].join('\n');
 }

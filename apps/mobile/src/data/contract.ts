@@ -36,6 +36,8 @@ export interface AppData {
   deleteMeal(id: string): Promise<void>;
 
   getRecipes(ids: readonly string[]): Promise<ReadonlyMap<string, Recipe>>;
+  /** The user's latest edited version of a dish, by its title or the title the model gave it. */
+  ownRecipe(dishName: string): Promise<Recipe | undefined>;
 
   /** Names of recently and frequently logged items, newest first, for model hints (spec: Context hints). */
   recentItemNames(limit: number): Promise<string[]>;

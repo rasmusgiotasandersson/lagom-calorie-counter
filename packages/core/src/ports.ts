@@ -41,6 +41,8 @@ export interface RecognitionRequest {
   readonly note?: string;
   /** Also read the packages in the photo. Off in the benchmark, whose photos have none. */
   readonly packages?: boolean;
+  /** More photos of the same meal or package. */
+  readonly more?: readonly ImageInput[];
   /** Recently and frequently logged item names, passed as hints the photo overrides (spec: Context hints). */
   readonly hints: readonly string[];
 }
@@ -61,6 +63,10 @@ export interface DecompositionRequest {
   readonly grams: number;
   /** What the user wrote about the whole meal; only some of it may concern this dish. */
   readonly note?: string;
+  /** The user's own version of this dish, to start from where the note says nothing else. */
+  readonly usual?: readonly { readonly name: string; readonly grams: number }[];
+  /** The ingredient list printed on the package. */
+  readonly printed?: string;
   readonly locale: Locale;
 }
 
@@ -112,9 +118,9 @@ export interface LabelResult {
   readonly usage: TokenUsage;
 }
 
-/** Reads a photo of a package's nutrition table, barcode or both. */
+/** Reads photos of one package: its front, nutrition table, ingredient list, barcode, or any of them. */
 export interface LabelReader {
-  readLabel(request: { readonly image: ImageInput; readonly locale: Locale }): Promise<LabelResult>;
+  readLabel(request: { readonly images: readonly ImageInput[]; readonly locale: Locale }): Promise<LabelResult>;
 }
 
 export interface LeftoversRequest {

@@ -10,13 +10,13 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 
 ## Core user flow
 
-1. Open the app, snap a photo, write what you eat, or both. With a photo the text is optional context: the dish's name, what is in it, how much. It is written before the model call, so that one call sees both.
+1. Open the app, snap one or more photos, write what you eat, or both. With a photo the text is optional context: the dish's name, what is in it, how much. It is written before the model call, so that one call sees both.
 2. One multimodal model call (one that reads images and text) returns structured JSON: items, estimated grams per item, confidence.
 3. The user sees an editable suggestion: rename, amend, clear and type, adjust portion with quick controls (x0.5 / x1 / x1.5) or manual grams.
 4. Each item resolves to nutrients:
    - Primitive food: look up in a standard food database.
    - The user's text outranks the photo about what the food is and how much was eaten. Amounts stated in it are exempt from the photo's gram correction, and it also goes to the recipe breakdown below.
-   - Composite dish: a model decomposes it into a recipe of primitive ingredients with grams, each mapped to the database. The recipe is viewable and editable (e.g. tzatziki with extra olive oil).
+   - Composite dish: a model decomposes it into a recipe of primitive ingredients with grams, each mapped to the database. The recipe is viewable and editable (e.g. tzatziki with extra olive oil, or a less fatty cream): amounts, the food behind an ingredient, adding and removing. The dish keeps its title, and its weight follows its ingredients. The edited version is used the next time the dish is logged under that title; if the user also writes something about it then, the model starts from that version and changes only what the text says. Ingredients that matched no food are listed as not counted until a food is picked.
 5. The meal is logged locally. Edits recompute locally with no further model call.
 6. The photo is discarded after the call.
 
@@ -24,12 +24,14 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 
 - A package is identified and looked up rather than estimated. The same photo or text as for any meal is used; the model marks packaged products and reads brand, product, variant, printed size and how many packages are eaten.
 - Lookup order: products the user has logged before (stored on the device with their values), then Open Food Facts by name. A product is linked without asking only when its name agrees word for word and equally good candidates agree on calories. Otherwise the user picks from up to four candidates. The choice is remembered, so the same package is found at once the next time.
+- Several photos of one package (front, nutrition table, ingredient list, barcode) are worked out together, with no database needed: values and size from the label, name from the front. The label is read in a call of its own, made only when the first call sees one package with a label in view, because small print needs larger photos than plates do. With an ingredient list but no nutrition table, the list is broken down like a dish. The ingredient list is kept with the product.
+- A barcode can be scanned instead. A product already logged, or one in Open Food Facts, is ready at once with no model call. An unknown one asks for photos of the package once.
 - If nothing fits, the item falls back to a generic food with the model's weight, and the app says so. A photo of the nutrition table, the barcode or both makes it exact: the model copies the table and the digits under the barcode, whose check digit (a built-in control number) must be right. The label in hand outranks the database.
 - Amount: packages eaten times the size, where the printed size outranks the stored one. No photo gram correction. Drinks are kept in millilitres, so their density does not matter.
 - Values are rejected when calories do not fit fat, protein and carbohydrate, which catches misread digits and kJ taken for kcal.
 - Labels state few vitamins and minerals. What is not stated is unknown, never zero.
-- Tested on 20 typed-in Swedish products (2026-11-25, live lookups, no photos): 11 were linked without asking, 8 offered candidates (not always including the right variant) and 1 was not found. How well the model reads packages in photos is not tested. The request is also longer than the benchmarked one, and whether that changes the estimates for plates has not been measured.
-- Next, if many products fall through: live barcode scanning, then web search by the model.
+- Tested on 20 typed-in Swedish products (2026-11-25, live lookups, no photos): 11 were linked without asking, 8 offered candidates (not always including the right variant) and 1 was not found. With the real model (2026-11-25, $0.04): the nutrition tables of six products photographed for Open Food Facts were all read usably, the barcodes were not in view. On fronts it sometimes missed the brand, or named a size that differs from the database's. From words alone it filled in sizes nobody stated, so a size counts there only if its number is in the text. On 10 benchmark plates the package rules changed the total of one (60 to 45 g) and none was taken for a package; too few to rule out a small effect.
+- Next, if many products fall through: web search by the model.
 
 ### Leftovers
 
@@ -234,7 +236,7 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 
 ## Out of scope for v1
 
-Languages beyond Swedish and English, live barcode scanning, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
+Languages beyond Swedish and English, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
 
 ## Open questions
 
@@ -242,5 +244,5 @@ Languages beyond Swedish and English, live barcode scanning, social features, cl
 - What form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week. Provisional: 30% above the plain target.
-- Whether web search for recipes makes the breakdown of mixed dishes more accurate than what the model already knows.
+- Whether a similar dish in the food database should steer the breakdown of a mixed dish. Recipe web search was set aside by the owner if the model knows the dishes. A check of six Swedish dishes (2026-11-25) against the Food Agency's own versions in the app's database, in kcal per 100 g, model first: Janssons frestelse 165 and 161, pytt i panna 140 and 139, raggmunk 141 and 149, pea soup 97 and 85, korv stroganoff 173 and 253 (186 for the low-fat version), flygande Jakob 225 and 156. The instructions were then changed to state fat contents; stroganoff came out with 40% cream, at roughly 235 by hand calculation. The others were not rechecked.
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.

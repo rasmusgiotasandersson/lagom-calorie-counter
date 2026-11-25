@@ -29,6 +29,14 @@
       "expo-secure-store",
       "expo-asset",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera is used to scan the barcode on a food package so its nutrients can be looked up. Nothing is saved.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "cameraPermission": "The camera is used to photograph a meal so its nutrients can be estimated. Photos are not saved.",

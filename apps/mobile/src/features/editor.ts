@@ -3,7 +3,7 @@
  * Edits recompute locally with no model call (spec: Core user flow, step 5).
  */
 
-import { eatenShare, servedGrams, withEatenShare, type ItemRef, type Meal, type MealItem, type Recipe } from '@scc/core';
+import { withIngredients, eatenShare, servedGrams, withEatenShare, type ItemRef, type Meal, type MealItem, type Recipe, type RecipeIngredient } from '@scc/core';
 
 export interface EditItem {
   readonly item: MealItem;
@@ -88,6 +88,9 @@ export function items(state: EditorState): MealItem[] {
   return state.items.map((e) => e.item);
 }
 
+export const editedRecipe = (recipe: Recipe, ingredients: readonly RecipeIngredient[], title: string, isDraft: boolean, newId: () => string): Recipe =>
+  withIngredients(recipe, ingredients, title, isDraft, newId, Date.now());
+
 /** Recipes the edited items still point at, out of those known (suggested ones and ones loaded for a saved meal). */
 export function referencedRecipes(state: EditorState, known: ReadonlyMap<string, Recipe>): Recipe[] {
   const out: Recipe[] = [];
@@ -95,7 +98,8 @@ export function referencedRecipes(state: EditorState, known: ReadonlyMap<string,
     const ref = e.item.ref;
     if (ref?.kind !== 'recipe') continue;
     const r = known.get(ref.recipeId);
-    if (r && !out.includes(r)) out.push(r);
+    // An edited version refers to the recipe it came from, which is saved with it.
+    for (let x = r; x && !out.includes(x); x = x.basedOnRecipeId ? known.get(x.basedOnRecipeId) : undefined) out.push(x);
   }
   return out;
 }

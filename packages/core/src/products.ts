@@ -23,6 +23,8 @@ export interface Product extends RecordMeta {
   /** Per 100 g or 100 ml. Only what the label states; the rest is unknown, not zero. */
   readonly per100g: NutrientVector;
   readonly source: 'off' | 'label';
+  /** The printed ingredient list, when photographed. */
+  readonly ingredients?: string;
   /** What the model called it when the user confirmed it, so the same package is found again. */
   readonly aliases: readonly string[];
   /** Sold in the user's country, when the source says. Used for ranking only. */
@@ -36,6 +38,8 @@ export interface PackageReading {
   readonly product: string;
   /** Net content as printed, e.g. "33 cl". */
   readonly size?: string;
+  /** A nutrition table, ingredient list or barcode of it is legible in the photos. */
+  readonly showsLabel?: boolean;
   /** How many packages were eaten (0.5 is half of one). Absent when the model cannot tell. */
   readonly count?: number;
 }
@@ -160,6 +164,7 @@ export interface LabelReading {
   readonly product?: string;
   readonly size?: string;
   readonly barcode?: string;
+  readonly ingredients?: string;
   /** What the table's numbers refer to. */
   readonly per: '100g' | '100ml' | 'portion';
   /** The portion as printed, e.g. "30 g", when the numbers are per portion. */
@@ -206,6 +211,7 @@ export function productFromLabel(r: LabelReading, known: Product | undefined, fa
     ...(packageAmount !== undefined ? { packageAmount } : {}),
     per100g: label.per100g,
     source: 'label',
+    ...((r.ingredients ?? known?.ingredients) ? { ingredients: (r.ingredients ?? known?.ingredients)! } : {}),
     aliases: known?.aliases ?? [],
     createdAt: known?.createdAt ?? now,
     updatedAt: now,

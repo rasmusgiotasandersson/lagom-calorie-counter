@@ -52,12 +52,12 @@ async function shrink(asset: ImagePicker.ImagePickerAsset, deleteSource: boolean
     return null;
   } finally {
     discard(outUri);
-    if (deleteSource || asset.uri.includes('/cache/')) discard(asset.uri);
+    if (deleteSource) discard(asset.uri);
   }
 }
 
 /** One or several photos, in memory only. Several are possible from the library. */
-export async function captureImages(source: 'camera' | 'library', multiple = false, limit = 4, maxSide = MAX_SIDE): Promise<ImagesResult> {
+export async function captureImages(source: 'camera' | 'library', multiple = false, limit = 4): Promise<ImagesResult> {
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return { status: 'denied' };
@@ -69,14 +69,15 @@ export async function captureImages(source: 'camera' | 'library', multiple = fal
   if (picked.canceled || picked.assets.length === 0) return { status: 'canceled' };
   const images: PendingPhoto[] = [];
   for (const asset of picked.assets.slice(0, limit)) {
-    const img = await shrink(asset, source === 'camera', maxSide);
-    if (img) images.push(img);
+    const detail = await shrink(asset, false, LABEL_MAX_SIDE);
+    const img = await shrink(asset, source === 'camera' || asset.uri.includes('/cache/'), MAX_SIDE);
+    if (img) images.push({ ...img, ...(detail ? { detail: detail.base64 } : {}) });
   }
   return images.length ? { status: 'ok', images } : { status: 'failed' };
 }
 
-/** A package's nutrition table or barcode. */
-export const captureLabel = (): Promise<ImagesResult> => captureImages('camera', false, 1, LABEL_MAX_SIDE);
+/** The photos as a package's small print needs them. */
+export const detailsOf = (photos: readonly PendingPhoto[]) => photos.map((p) => ({ base64: p.detail ?? p.base64, mimeType: p.mimeType }));
 
 export async function capturePhoto(source: 'camera' | 'library'): Promise<CaptureResult> {
   const r = await captureImages(source);

@@ -13,6 +13,7 @@ interface ProductRow {
   per100g: string;
   source: Product['source'];
   aliases: string;
+  ingredients: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -28,6 +29,7 @@ export async function loadProducts(db: Db): Promise<Product[]> {
     ...(r.package_amount !== null ? { packageAmount: r.package_amount } : {}),
     per100g: JSON.parse(r.per100g) as NutrientVector,
     source: r.source,
+    ...(r.ingredients !== null ? { ingredients: r.ingredients } : {}),
     aliases: JSON.parse(r.aliases) as string[],
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -36,11 +38,11 @@ export async function loadProducts(db: Db): Promise<Product[]> {
 
 export async function upsertProduct(db: Db, p: Product): Promise<void> {
   await db.run(
-    `INSERT INTO products (id, name, brand, barcode, basis, package_amount, per100g, source, aliases, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO products (id, name, brand, barcode, basis, package_amount, per100g, source, aliases, ingredients, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET name = excluded.name, brand = excluded.brand, barcode = excluded.barcode, basis = excluded.basis,
-       package_amount = excluded.package_amount, per100g = excluded.per100g, source = excluded.source, aliases = excluded.aliases,
+       package_amount = excluded.package_amount, per100g = excluded.per100g, source = excluded.source, aliases = excluded.aliases, ingredients = excluded.ingredients,
        updated_at = excluded.updated_at, deleted_at = NULL`,
-    [p.id, p.name, p.brand ?? null, p.barcode ?? null, p.basis, p.packageAmount ?? null, JSON.stringify(p.per100g), p.source, JSON.stringify(p.aliases), p.createdAt, p.updatedAt],
+    [p.id, p.name, p.brand ?? null, p.barcode ?? null, p.basis, p.packageAmount ?? null, JSON.stringify(p.per100g), p.source, JSON.stringify(p.aliases), p.ingredients ?? null, p.createdAt, p.updatedAt],
   );
 }
 
