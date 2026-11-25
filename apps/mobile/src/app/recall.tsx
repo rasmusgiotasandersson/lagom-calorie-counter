@@ -3,35 +3,36 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, dayOf, suggestFromRecall, type Food, type Lookup, type Meal, type Recipe } from '@scc/core';
-import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
-import { newId, useData, useSecrets, type UsageEntry } from '../data';
+import { DEFAULT_DAY_PREFS, dayOf, type Food, type Lookup, type Meal, type Recipe } from '@scc/core';
+import { newId, useData } from '../data';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
+import { RecognitionPanel } from '../components/RecognitionPanel';
 import { MealEditor } from '../components/MealEditor';
 import { PhotoStrip } from '../components/PhotoStrip';
 import { spacing, useTheme } from '../components/theme';
-import { currentLocale, formatDay } from '../i18n';
-import { detailsOf } from '../features/capture';
+import { formatDay } from '../i18n';
 import { isLocalDay, mealTimeForDay } from '../features/days';
 import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem } from '../features/editor';
-import { classifyError, isRetryable, NoApiKeyError, type SuggestErrorKind } from '../features/errors';
-import { loadLookup } from '../features/lookup';
+import { classifyError, isRetryable, type SuggestErrorKind } from '../features/errors';
+import { loadLookup, mergeLookup } from '../features/lookup';
 import type { PendingPhoto } from '../features/pending-photo';
 import { allOptions, choicesOf } from '../features/products';
+import { keepSource } from '../features/photo-cache';
+import { newSource } from '../features/rerecognize';
+import { useRecognize, useRerecognition } from '../features/use-recognition';
 import { EMPTY_LOOKUP } from '../features/totals';
-import { productSource, useProducts } from '../features/use-products';
+import { useProducts } from '../features/use-products';
 
 /** Filling gaps: what the user remembers eating, in words and optional photos, becomes an editable suggestion. */
 export default function Recall() {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
-  const secrets = useSecrets();
   const insets = useSafeAreaInsets();
   const { day: dayParam } = useLocalSearchParams<{ day?: string }>();
   const [text, setText] = useState('');
-  // Photos stay in memory only, and only until a model call succeeds; after a failure they are kept for the retry.
+  // Leaving without saving drops them; a saved meal keeps them for a short while.
   const [images, setImages] = useState<PendingPhoto[]>([]);
   const [phase, setPhase] = useState<'input' | 'loading' | 'ready'>('input');
   const [error, setError] = useState<SuggestErrorKind | null>(null);
@@ -46,28 +47,26 @@ export default function Recall() {
   const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
   const onRecipe = (r: Recipe) => setLookup((l) => ({ foods: l.foods, recipes: new Map(l.recipes).set(r.id, r) }));
   const products = useProducts(dispatch, onFoodPicked);
+  const recognize = useRecognize();
+  const rec = useRerecognition(state, dispatch, async (s) => {
+    const l = await loadLookup(data, [{ ...base.current!, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
+    setLookup((before) => mergeLookup(before, l));
+    products.load(s);
+    if (base.current) base.current = { ...base.current, modelId: s.modelId };
+  });
 
   const suggest = async () => {
     setPhase('loading');
     setError(null);
     try {
-      const apiKey = await secrets.getApiKey();
-      if (!apiKey) throw new NoApiKeyError();
       const now = Date.now();
       const prefs = (await data.getSetting('dayPrefs')) ?? DEFAULT_DAY_PREFS;
       const today = dayOf(now, prefs.switchMinutes);
       const mealDay = isLocalDay(dayParam) && dayParam <= today ? dayParam : today;
-      const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
-      const hints = await data.recentItemNames(20);
-      const suggestion = await suggestFromRecall(
-        { recall: model, decomposer: model, linker: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n) => data.ownRecipe(n) },
-        { text: text.trim(), images: images.map((i) => ({ base64: i.base64, mimeType: i.mimeType })), locale: currentLocale(), hints },
-        { details: detailsOf(images) },
-      );
-      setImages([]); // the call is done: drop the photos
+      const source = newSource({ photos: images, note: text.trim(), recall: true });
+      const suggestion = await recognize(source);
+      rec.begin(source, suggestion.items.map((i) => i.item.label));
       const at = Date.now();
-      const entries: UsageEntry[] = suggestion.calls.map((call) => ({ ...call, at, mode: 'byok' }));
-      data.logUsage(entries).catch(() => undefined);
 
       const meal: Meal = { id: newId(), createdAt: at, updatedAt: at, eatenAt: mealTimeForDay(mealDay, today, at), day: mealDay, items: suggestion.items.map((s) => s.item), modelId: suggestion.modelId };
       base.current = meal;
@@ -84,13 +83,16 @@ export default function Recall() {
   };
 
   const save = async () => {
-    if (!base.current) return;
+    if (!base.current || rec.busy) return;
+    if (rec.pending) return rec.rerun();
     setSaving(true);
     setSaveError(false);
     try {
       const meal = buildMeal(base.current, state, Date.now(), t('item.name'));
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
       await data.saveMeal(meal, recipes, products.toSave(state));
+      const keep = rec.toKeep();
+      if (keep) await keepSource(meal.id, keep).catch(() => undefined);
       router.back();
     } catch {
       setSaveError(true);
@@ -119,11 +121,13 @@ export default function Recall() {
           </View>
         ) : null}
         {day ? <Text style={{ color: c.muted }}>{t('meal.day', { date: formatDay(day) })}</Text> : null}
-        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
+        <RecognitionPanel rec={rec} />
+        <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
+        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source ? rec.renamed : undefined}>
           {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
           <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
-          <Button title={t('recall.editText')} variant="ghost" disabled={saving} onPress={() => setPhase('input')} />
         </MealEditor>
+        </View>
       </ScrollView>
     );
   }

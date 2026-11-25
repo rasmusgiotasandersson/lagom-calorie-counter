@@ -3,43 +3,42 @@ import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 're
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, alternativeDay, dayOf, suggestFromRecall, suggestMeal, productName, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
-import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
-import { newId, useData, useSecrets, type UsageEntry } from '../data';
+import { DEFAULT_DAY_PREFS, alternativeDay, dayOf, productName, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
+import { newId, useData } from '../data';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { PhotoStrip } from '../components/PhotoStrip';
+import { RecognitionPanel } from '../components/RecognitionPanel';
 import { MealEditor } from '../components/MealEditor';
 import { radius, spacing, useTheme } from '../components/theme';
-import { currentLocale, formatDay } from '../i18n';
+import { formatDay } from '../i18n';
 import { isLocalDay, mealTimeForDay } from '../features/days';
 import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem } from '../features/editor';
-import { detailsOf } from '../features/capture';
 import { clearPendingPackage, getPendingPackage } from '../features/pending-package';
-import { classifyError, isRetryable, NoApiKeyError, type SuggestErrorKind } from '../features/errors';
-import { loadLookup } from '../features/lookup';
+import { classifyError, isRetryable, type SuggestErrorKind } from '../features/errors';
+import { loadLookup, mergeLookup } from '../features/lookup';
 import { clearPendingPhoto, getPendingPhoto, type PendingPhoto } from '../features/pending-photo';
 import { allOptions, choicesOf } from '../features/products';
+import { keepSource } from '../features/photo-cache';
+import { newSource } from '../features/rerecognize';
+import { useRecognize, useRerecognition } from '../features/use-recognition';
 import { EMPTY_LOOKUP } from '../features/totals';
-import { productSource, useProducts } from '../features/use-products';
+import { useProducts } from '../features/use-products';
 
 type Phase = { name: 'compose' } | { name: 'loading' } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
 
 /**
- * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save. Everything is asked for
- * before the model call, so one call sees it all and the photos can be dropped when it returns. A scanned product skips
- * the model; an unknown barcode asks for photos of the package.
+ * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save. Editing the words or a
+ * recognized name recognizes the meal again from the same photos. A scanned product skips the model; an unknown barcode asks for photos of the package.
  */
 export default function Review() {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
-  const secrets = useSecrets();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>(() => ({ name: getPendingPackage()?.product ? 'loading' : 'compose' }));
   const [note, setNote] = useState('');
-  // Handed over from the in-memory store and held only by this screen (for retries) until the model call returns;
-  // leaving the screen drops them with the component.
+  // Handed over from the in-memory store. Leaving without saving drops them; a saved meal keeps them for a short while.
   const [photos, setPhotos] = useState<readonly PendingPhoto[]>(() => {
     const photo = getPendingPhoto();
     return photo ? [photo] : [];
@@ -63,6 +62,14 @@ export default function Review() {
   const onRecipe = (r: Recipe) => setLookup((l) => ({ foods: l.foods, recipes: new Map(l.recipes).set(r.id, r) }));
   const products = useProducts(dispatch, onFoodPicked);
   const loadProducts = products.load;
+  const recognize = useRecognize();
+  const rec = useRerecognition(state, dispatch, async (s) => {
+    const l = await loadLookup(data, [{ ...base.current!, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
+    setLookup((before) => mergeLookup(before, l));
+    loadProducts(s);
+    if (base.current && s.modelId) base.current = { ...base.current, modelId: s.modelId };
+  });
+  const begin = rec.begin;
 
   /** Show a suggestion for editing. */
   const present = useCallback(
@@ -85,33 +92,18 @@ export default function Review() {
   );
 
   const analyze = useCallback(async () => {
-    const photo = photos[0];
     const words = note.trim();
-    if (!photo && !words) return setPhase({ name: 'compose' });
+    if (!photos[0] && !words) return setPhase({ name: 'compose' });
     setPhase({ name: 'loading' });
     try {
-      const apiKey = await secrets.getApiKey();
-      if (!apiKey) throw new NoApiKeyError();
-      const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
-      const hints = await data.recentItemNames(20);
-      const deps = { decomposer: model, linker: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n) };
-      const help = { details: detailsOf(photos), ...(scanned ? { barcode: scanned.barcode } : {}) };
-      const locale = currentLocale();
-      const suggestion = photo
-        ? await suggestMeal({ ...deps, vision: model }, { image: { base64: photo.base64, mimeType: photo.mimeType }, more: photos.slice(1).map((p) => ({ base64: p.base64, mimeType: p.mimeType })), locale, hints, packages: true, ...(words ? { note: words } : {}) }, help)
-        : await suggestFromRecall({ ...deps, recall: model }, { text: words, images: [], locale, hints });
-      // The call is done: drop the photos.
-      setPhotos([]);
-
-      // Tokens are spent whether or not the meal gets saved, so the ledger is written now.
-      const at = Date.now();
-      const entries: UsageEntry[] = suggestion.calls.map((call) => ({ ...call, at, mode: 'byok' }));
-      data.logUsage(entries).catch(() => undefined);
+      const source = newSource({ photos, note: words, ...(scanned ? { barcode: scanned.barcode } : {}) });
+      const suggestion = await recognize(source);
+      begin(source, suggestion.items.map((i) => i.item.label));
       await present(suggestion);
     } catch (e) {
       setPhase({ name: 'error', kind: classifyError(e) });
     }
-  }, [data, secrets, note, photos, scanned, present]);
+  }, [recognize, begin, note, photos, scanned, present]);
 
   useEffect(() => {
     if (started.current) return;
@@ -127,13 +119,17 @@ export default function Review() {
   }, [scanned, present]);
 
   const save = async () => {
-    if (!base.current) return;
+    if (!base.current || rec.busy) return;
+    // Something was typed that the meal has not been recognized from yet: show that first.
+    if (rec.pending) return rec.rerun();
     setSaving(true);
     setSaveError(false);
     try {
       const meal = buildMeal({ ...base.current, day: day ?? base.current.day }, state, Date.now(), t('item.name'));
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
       await data.saveMeal(meal, recipes, products.toSave(state));
+      const keep = rec.toKeep();
+      if (keep) await keepSource(meal.id, keep).catch(() => undefined);
       router.replace('/');
     } catch {
       setSaveError(true);
@@ -199,10 +195,13 @@ export default function Review() {
           {alt && logDay ? <Button title={t('review.day.switch', { date: formatDay(day === logDay ? alt : logDay) })} variant="secondary" onPress={() => setDay(day === logDay ? alt : logDay)} /> : null}
         </View>
       ) : null}
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
+      <RecognitionPanel rec={rec} />
+      <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source ? rec.renamed : undefined}>
         {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
       </MealEditor>
+      </View>
     </ScrollView>
   );
 }

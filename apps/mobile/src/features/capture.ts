@@ -1,6 +1,6 @@
 /**
  * Getting a photo from the camera or library, downscaled for the model, into the in-memory pending store.
- * The photo is never kept: only base64 in memory, and the cache files the picker and manipulator write are deleted.
+ * Only base64 in memory is kept here; the cache files the picker and manipulator write are deleted.
  */
 
 import * as ImagePicker from 'expo-image-picker';

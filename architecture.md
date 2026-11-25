@@ -88,7 +88,7 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
                                    │
                                    ▼
  review.tsx: optional note ──▶ suggestMeal (core/suggest-meal.ts)
-                 1. VisionModel.recognize ─────────── OpenRouter, your key ── photo dropped here
+                 1. VisionModel.recognize ─────────── OpenRouter, your key
                  2. × gram correction (model profile)
                  3. composite dish ──▶ RecipeDecomposer ──▶ ingredient names
                  4. all names at once, linkFoods: matcher makes a short list ──▶ FoodLinker picks
@@ -107,9 +107,11 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
 
 **Edited dishes.** `core/recipe-edit.ts` scales a recipe to the plate and makes the user's version. The first edit creates a new recipe pointing at the original (`basedOnRecipeId`) instead of changing it, so other meals keep theirs, and that pointer is also how the app knows a recipe is the user's own (`AppData.ownRecipe`).
 
-The note is asked for before the call rather than after, at the price of one extra tap, so that one call sees both photo and words and the photo can still be dropped when it returns. The note adds its own rules to the prompt only when there is one; without it the request is exactly what the benchmark measured. The note also goes to the breakdown of mixed dishes. With words only, the meal goes through the same path as filling gaps.
+The note is asked for before the call rather than after, at the price of one extra tap, so that one call sees both photo and words. The note adds its own rules to the prompt only when there is one; without it the request is exactly what the benchmark measured. The note also goes to the breakdown of mixed dishes. With words only, the meal goes through the same path as filling gaps.
 
-Only step 1, the breakdowns in step 3 and the choice in step 4 call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
+**Recognizing again.** `MealSource` (features/rerecognize.ts) is what a meal was recognized from: photos, words, scanned barcode, and the user's corrections so far. Editing the words or a recognized name runs `useRerecognition` (features/use-recognition.ts), which sends the same photos with the corrections as part of the note; the note already outranks the photo, so no new prompt was needed. `mergeRecognized` then decides item by item: what the user set by hand stays (`EditItem.touched`), the rest is replaced. Saving writes the source to `photo-cache.ts`, one file per meal in the app's cache folder with an expiry time, and not to `user.db`, so that photos never enter backups, exports or a later sync. It runs on leaving the field rather than on each keystroke, since each run costs a photo call, and the last answer stays usable if it fails.
+
+Only step 1, the breakdowns in step 3 and the choice in step 4 call a model. Everything after, except changing a text, is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
 
 **What is linked automatically.** An ingredient left out is as wrong as a wrong one, because the dish is then scaled up from the rest. So `food-match.ts` first asks what the food *is* (the noun of the name's first part: "nötkött, högrev" is nöt, "gul lök" is lök). A candidate that is that food is always linkable, and the other words (cut, preparation, fat content) pick among those candidates: a cut the database lacks becomes the animal's plain meat. A candidate that is another food is never linked, however many words agree. An item with no such candidate is left for the user, visibly, on its own row.
 

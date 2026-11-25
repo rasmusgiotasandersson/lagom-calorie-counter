@@ -6,12 +6,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_DAY_PREFS, addDays, dayOf, type Food, type LocalDay, type Lookup, type Meal, type Recipe } from '@scc/core';
 import { newId, useData } from '../../data';
 import { Button } from '../../components/Button';
+import { RecognitionPanel } from '../../components/RecognitionPanel';
 import { MealEditor } from '../../components/MealEditor';
 import { spacing, useTheme } from '../../components/theme';
 import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem } from '../../features/editor';
 import { formatDay } from '../../i18n';
 import { stepDay } from '../../features/days';
-import { loadLookup } from '../../features/lookup';
+import { loadLookup, mergeLookup } from '../../features/lookup';
+import { dropSource, keepSource, loadSource } from '../../features/photo-cache';
+import { allOptions, choicesOf } from '../../features/products';
+import { useRerecognition } from '../../features/use-recognition';
 import { EMPTY_LOOKUP } from '../../features/totals';
 import { useProducts } from '../../features/use-products';
 
@@ -32,6 +36,14 @@ export default function MealDetail() {
   const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
   const onRecipe = (r: Recipe) => setLookup((l) => ({ foods: l.foods, recipes: new Map(l.recipes).set(r.id, r) }));
   const products = useProducts(dispatch, onFoodPicked);
+  const rec = useRerecognition(state, dispatch, async (s) => {
+    if (!meal) return;
+    const l = await loadLookup(data, [{ ...meal, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
+    setLookup((before) => mergeLookup(before, l));
+    products.load(s);
+    setMeal({ ...meal, modelId: s.modelId });
+  });
+  const begin = rec.begin;
 
   useEffect(() => {
     let cancelled = false;
@@ -39,18 +51,19 @@ export default function MealDetail() {
       const m = id ? await data.getMeal(id) : undefined;
       if (cancelled) return;
       if (!m || m.deletedAt !== undefined) return setMeal(null);
-      const [l, prefs] = await Promise.all([loadLookup(data, [m]), data.getSetting('dayPrefs')]);
+      const [l, prefs, source] = await Promise.all([loadLookup(data, [m]), data.getSetting('dayPrefs'), loadSource(m.id)]);
       if (cancelled) return;
       setToday(dayOf(Date.now(), (prefs ?? DEFAULT_DAY_PREFS).switchMinutes));
       setDay(m.day);
       setLookup(l);
-      dispatch({ type: 'reset', state: initialState(m.items.map((i) => toEditItem(i))) });
+      dispatch({ type: 'reset', state: initialState(m.items.map((i) => toEditItem(i, 'primitive', source?.touched.includes(i.id) ?? false))) });
+      begin(source, m.items.filter((i) => i.via !== 'manual' || i.suggested).map((i) => i.label));
       setMeal(m);
     })().catch(() => !cancelled && setMeal(null));
     return () => {
       cancelled = true;
     };
-  }, [data, id]);
+  }, [data, id, begin]);
 
   if (meal === undefined) return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
   if (meal === null) {
@@ -73,13 +86,21 @@ export default function MealDetail() {
     }
   };
 
+  const keep = async () => {
+    const source = rec.toKeep();
+    if (source) await keepSource(meal.id, source).catch(() => undefined);
+  };
+
   // Saves the edits first and replaces this screen: coming back to it would show, and could save, the items as they
   // were before the leftovers.
   const openLeftovers = async () => {
+    if (rec.busy) return;
+    if (rec.pending) return rec.rerun();
     setBusy(true);
     setError(false);
     try {
       await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      await keep();
       router.replace({ pathname: '/leftovers', params: { id: meal.id } });
     } catch {
       setError(true);
@@ -87,11 +108,18 @@ export default function MealDetail() {
     }
   };
 
-  const save = () => run(() => data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state)));
+  const save = () => {
+    if (rec.busy) return;
+    if (rec.pending) return rec.rerun();
+    void run(async () => {
+      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      await keep();
+    });
+  };
   const remove = () =>
     Alert.alert(t('meal.delete.title'), t('meal.delete.body'), [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('meal.delete'), style: 'destructive', onPress: () => void run(() => data.deleteMeal(meal.id)) },
+      { text: t('meal.delete'), style: 'destructive', onPress: () => void run(async () => { await data.deleteMeal(meal.id); await dropSource(meal.id); }) },
     ]);
 
   return (
@@ -104,11 +132,14 @@ export default function MealDetail() {
         </View>
         <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={() => void openLeftovers()} />
       </View>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
+      <RecognitionPanel rec={rec} />
+      <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source ? rec.renamed : undefined}>
         {error ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
-        <Button title={t('meal.save')} busy={busy} disabled={state.items.length === 0} onPress={() => void save()} />
+        <Button title={t('meal.save')} busy={busy} disabled={state.items.length === 0} onPress={save} />
         <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} />
       </MealEditor>
+      </View>
     </ScrollView>
   );
 }

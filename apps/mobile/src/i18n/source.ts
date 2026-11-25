@@ -275,6 +275,14 @@ export const source = {
     text: 'Add manually',
     note: 'Button shown when no food was recognised, which opens the food picker so the user can add items by hand. Imperative, max 20 characters.',
   },
+  'rerecognize.note': {
+    text: 'Your text (edit to recognize again)',
+    note: 'Label above a text box holding what the user wrote about the meal, shown with the result. Editing it makes the app identify the food again from the photo. Max 45 characters.',
+  },
+  'rerecognize.busy': {
+    text: 'Recognizing again…',
+    note: 'Status shown with a spinner while the app identifies the food again after the user changed a text. Present continuous, ends with an ellipsis character. Max 28 characters.',
+  },
   'review.retry': {
     text: 'Try again',
     note: 'Button shown after a temporary failure (network problem or model error) that repeats the photo analysis. Imperative, max 16 characters.',
@@ -368,8 +376,8 @@ export const source = {
     note: 'Button that deletes the stored OpenRouter API key from the device. Imperative, max 16 characters.',
   },
   'settings.apiKey.explain': {
-    text: 'The key stays on this device. Photo analysis goes directly to OpenRouter, and photos are never stored.',
-    note: 'Short privacy explanation under the API key field: the key is kept only on the phone, requests go straight from the phone to OpenRouter (a product name, do not translate), and photos are not saved. Reassuring, factual. Up to three lines.',
+    text: 'The key stays on this device. Photo analysis goes directly to OpenRouter, and photos stay on this device for about two days, so you can correct a meal.',
+    note: 'Short privacy explanation under the API key field: the key is kept only on the phone, requests go straight from the phone to OpenRouter (a product name, do not translate), and photos are kept on the phone for about two days. Reassuring, factual. Up to three lines.',
   },
   'settings.model': {
     text: 'Model',

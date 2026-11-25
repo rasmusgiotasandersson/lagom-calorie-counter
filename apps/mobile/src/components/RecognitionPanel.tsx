@@ -1,0 +1,36 @@
+import { ActivityIndicator, Image, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { Rerecognition } from '../features/use-recognition';
+import { isRetryable } from '../features/errors';
+import { Button } from './Button';
+import { Field } from './Field';
+import { radius, spacing, useTheme } from './theme';
+
+/** What the meal was recognized from: the photos and the words, which can be changed to recognize it again. */
+export function RecognitionPanel({ rec }: { rec: Rerecognition }) {
+  const { t } = useTranslation();
+  const c = useTheme();
+  if (!rec.source) return null;
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        {rec.source.photos.map((p, i) => (
+          <Image key={i} source={{ uri: `data:${p.mimeType};base64,${p.base64}` }} style={{ width: 72, height: 72, borderRadius: radius }} />
+        ))}
+      </View>
+      <Field label={t('rerecognize.note')} value={rec.draft} onChangeText={rec.setDraft} onEndEditing={rec.noteEdited} editable={!rec.busy} multiline placeholder={t('compose.placeholder')} />
+      {rec.busy ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+          <ActivityIndicator color={c.primary} />
+          <Text style={{ color: c.text }}>{t('rerecognize.busy')}</Text>
+        </View>
+      ) : null}
+      {rec.error ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ color: c.danger }}>{t(`error.${rec.error}` as 'error.network')}</Text>
+          {isRetryable(rec.error) ? <Button title={t('review.retry')} variant="secondary" onPress={rec.rerun} /> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}

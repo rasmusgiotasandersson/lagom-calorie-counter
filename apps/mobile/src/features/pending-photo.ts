@@ -1,6 +1,6 @@
 /**
- * The photo on its way to the model, held in memory only (spec: Privacy). It is never written by the app; the
- * Review screen takes the base64 for one model call and drops it as soon as the call returns.
+ * The photo on its way to the Review screen, held in memory. Only saving the meal writes it, to a cache that keeps it
+ * for a short while (photo-cache.ts; spec: Privacy).
  */
 
 export interface PendingPhoto {

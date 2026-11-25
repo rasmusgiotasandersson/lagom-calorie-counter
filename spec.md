@@ -17,8 +17,9 @@ Hobby project first, personal tool first, business possible later. Keep doors op
    - Primitive food: look up in a standard food database.
    - The user's text outranks the photo about what the food is and how much was eaten. Amounts stated in it are exempt from the photo's gram correction, and it also goes to the recipe breakdown below.
    - Composite dish: a model decomposes it into a recipe of primitive ingredients with grams, each mapped to the database. The recipe is viewable and editable (e.g. tzatziki with extra olive oil, or a less fatty cream): amounts, the food behind an ingredient, adding and removing. The dish keeps its title, and its weight follows its ingredients. The edited version is used the next time the dish is logged under that title; if the user also writes something about it then, the model starts from that version and changes only what the text says. Ingredients that matched no food are listed as not counted until a food is picked.
-5. The meal is logged locally. Edits recompute locally with no further model call.
-6. The photo is discarded after the call.
+5. The meal is logged locally. Changing amounts, foods or ingredients recomputes locally with no further model call.
+6. Changing a text, meaning the user's own words or a recognized name, recognizes the whole meal again from the original photos, because one wrong name often means the rest was misjudged too. The model is told every change so far. What the user set by hand (amounts, chosen foods, ingredients, added items, leftovers) stays. It runs when the user leaves the field, or before saving.
+7. The photos are kept on the phone for 48 hours after the meal is saved, so that this works on saved meals too, and are then deleted. A meal left unsaved keeps nothing.
 
 ### Packaged goods
 
@@ -36,7 +37,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 ### Leftovers
 
 - The user photographs the plate when it is served and logs it as usual. If some is left uneaten, they open the meal, tap "Leftovers" and photograph what remains. Until then, the meal counts as eaten in full, and nothing has to be done for a plate that was finished.
-- The model gets the leftovers photo and, as text, the names of the meal's items, including the user's corrections. It answers with the grams of each item that remain, which the app corrects and divides by the served grams to get the share. The first photo is not needed, so it is still discarded after its own call.
+- The model gets the leftovers photo and, as text, the names of the meal's items, including the user's corrections. It answers with the grams of each item that remain, which the app corrects and divides by the served grams to get the share. The first photo is not needed, and the leftovers photo is dropped after the call.
 - The item list ties the second photo to the first, so the foods match. The model is asked for grams and is not told the served weights. Tested on 25 benchmark photos with known weights (2026-11-24), where the photo stood in for the leftovers of a larger serving: asked for shares of the stated weights, the model overstated what was left and the eaten amount came out at 77% of the truth (71% on the 13 photos not used to notice this); asked for grams it came out at 111% (109%). The error for a single item was about the same either way. Bones, peel and other inedible remains do not count as leftovers.
 - The user sees one control per item with the eaten share, filled in by the model and editable. The same controls work without a photo, for a quick "ate about three quarters".
 - Each item keeps both the served and the eaten grams, so a leftovers entry can be changed or undone. Nutrient totals use the eaten grams. For a mixed dish the share applies to the whole recipe.
@@ -116,7 +117,7 @@ People log food in their native language, so localization is built in from the f
 ### Day completion
 
 - Each day has a checkbox, "everything I ate and drank is logged", unchecked until the user ticks it. Only a checked day's total counts as that day's intake in the calibration. The rule is opt-in: silence never counts as a complete day.
-- **Filling gaps.** A day that is not complete offers a text box, with optional images, for adding what was missed, then or later. The user writes amounts in whatever unit they judge best ("1 apple and one small standard Snickers"). A model turns the text into items with grams, shown as the same editable suggestion as for a photo and matched to foods the same way. Images are discarded after the call, like any photo.
+- **Filling gaps.** A day that is not complete offers a text box, with optional images, for adding what was missed, then or later. The user writes amounts in whatever unit they judge best ("1 apple and one small standard Snickers"). A model turns the text into items with grams, shown as the same editable suggestion as for a photo and matched to foods the same way. Images are kept as briefly as any photo (see Privacy).
 - Amounts the user states are taken as stated. The model's gram correction (see Models) was measured on portions judged from photos, so it applies only to portions the model judges from an image, not to typed amounts.
 - Every item records how it was logged (photo at the time, or filled in afterwards) and when. A day can therefore be told apart later as complete from photos, complete with gaps filled, or not complete. Filled gaps are probably less accurate, and the calibration may give those days less weight once there is data to judge by.
 - **An unchecked day is unknown, not absent.** The weight trend includes what was eaten on it, so the calibration cannot just skip it: that would assume the user ate as on a typical logged day, and days with poor logging are often the bigger ones. Its intake is estimated from the user's checked days, with a wide uncertainty that is never below what was logged, and the more such days a period has, the less the calibration learns from it.
@@ -233,7 +234,7 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 
 ## Privacy
 
-- Photos are not stored: they go to the chosen model for one call and are then dropped.
+- Photos go only to the chosen model. On the phone they are kept in the app's private cache for 48 hours after the meal is saved, outside backups, and deleted with the meal or at the first start of the app after that.
 - BYOK lets sensitive users keep photos off our infrastructure.
 - Health data (weight, intake) is local-first and deletable.
 - GDPR applies from day one for any hosted data.

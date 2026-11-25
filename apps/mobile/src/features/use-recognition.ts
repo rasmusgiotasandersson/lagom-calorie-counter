@@ -1,0 +1,118 @@
+/** Recognizing a meal, the first time and again after the user corrects a text. Shared by the screens that edit one. */
+
+import { useCallback, useRef, useState, type Dispatch } from 'react';
+import { suggestFromRecall, suggestMeal, type MealSuggestion } from '@scc/core';
+import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
+import { newId, useData, useSecrets, type UsageEntry } from '../data';
+import { currentLocale } from '../i18n';
+import { detailsOf } from './capture';
+import type { EditorAction, EditorState } from './editor';
+import { classifyError, NoApiKeyError, type SuggestErrorKind } from './errors';
+import { addCorrections, canRecognize, correctionsOf, hasUnseenNames, isOwn, mergeRecognized, noteFor, settledOf, type MealSource } from './rerecognize';
+import { productSource } from './use-products';
+
+export function useRecognize(): (source: MealSource, settled?: readonly string[]) => Promise<MealSuggestion> {
+  const data = useData();
+  const secrets = useSecrets();
+  return useCallback(
+    async (source, settled = []) => {
+      const apiKey = await secrets.getApiKey();
+      if (!apiKey) throw new NoApiKeyError();
+      const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
+      const hints = await data.recentItemNames(20);
+      const deps = { decomposer: model, linker: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n) };
+      const help = { details: detailsOf(source.photos), ...(source.barcode ? { barcode: source.barcode } : {}) };
+      const locale = currentLocale();
+      const note = noteFor(source, settled);
+      const images = source.photos.map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
+      const suggestion =
+        images[0] && !source.recall
+          ? await suggestMeal({ ...deps, vision: model }, { image: images[0], more: images.slice(1), locale, hints, packages: true, ...(note ? { note } : {}) }, help)
+          : await suggestFromRecall({ ...deps, recall: model }, { text: note, images, locale, hints }, help);
+      // Tokens are spent whether or not the meal gets saved, so the ledger is written now.
+      const at = Date.now();
+      const entries: UsageEntry[] = suggestion.calls.map((call) => ({ ...call, at, mode: 'byok' }));
+      data.logUsage(entries).catch(() => undefined);
+      return suggestion;
+    },
+    [data, secrets],
+  );
+}
+
+export interface Rerecognition {
+  readonly source: MealSource | null;
+  /** The note as being typed. */
+  readonly draft: string;
+  setDraft(text: string): void;
+  readonly busy: boolean;
+  readonly error: SuggestErrorKind | null;
+  /** After a name was edited. */
+  renamed(): void;
+  /** After the note was edited. */
+  noteEdited(): void;
+  rerun(): void;
+  /** Start from a first answer or a saved meal. */
+  begin(source: MealSource | null, labels: readonly string[]): void;
+  /** Whether something typed has not been recognized yet (and recognizing it did not just fail). */
+  readonly pending: boolean;
+  /** What to keep with the saved meal. */
+  toKeep(): MealSource | null;
+}
+
+/** `apply` makes the foods and recipes of a new answer available, before its items are shown. */
+export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAction>, apply: (suggestion: MealSuggestion) => Promise<void>): Rerecognition {
+  const recognize = useRecognize();
+  const [source, setSource] = useState<MealSource | null>(null);
+  const [known, setKnown] = useState<readonly string[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<SuggestErrorKind | null>(null);
+  const running = useRef(false);
+
+  const current = (): MealSource | null => source && { ...source, note: draft, corrections: addCorrections(source.corrections, correctionsOf(state, known)) };
+
+  const rerun = async () => {
+    const next = current();
+    if (!canRecognize(next) || running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const suggestion = await recognize(next, settledOf(state));
+      await apply(suggestion);
+      const items = mergeRecognized(state, suggestion.items);
+      dispatch({ type: 'reset', state: { items } });
+      setSource(next);
+      setKnown(items.filter((e) => !isOwn(e)).map((e) => e.item.label));
+    } catch (e) {
+      setError(classifyError(e));
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+
+  const noteChanged = source !== null && draft.trim() !== source.note.trim();
+  const unseen = source !== null && (noteChanged || hasUnseenNames(state));
+  return {
+    source,
+    draft,
+    setDraft,
+    busy,
+    error,
+    renamed: () => hasUnseenNames(state) && void rerun(),
+    noteEdited: () => noteChanged && void rerun(),
+    rerun: () => void rerun(),
+    begin: useCallback((s: MealSource | null, labels: readonly string[]) => {
+      setSource(canRecognize(s) ? s : null);
+      setDraft(s?.note ?? '');
+      setKnown(labels);
+      setError(null);
+    }, []),
+    pending: unseen && error === null && canRecognize(current()),
+    toKeep: () => {
+      const s = current();
+      return s && { ...s, touched: state.items.filter((e) => e.touched).map((e) => e.item.id) };
+    },
+  };
+}

@@ -14,6 +14,8 @@ export interface EditItem {
   /** Label the current `item.ref` was matched for; when the label differs, re-matching is offered. */
   readonly matchedLabel: string;
   readonly kind: 'primitive' | 'composite';
+  /** The user set its amount, food or ingredients. */
+  readonly touched: boolean;
 }
 
 export interface EditorState {
@@ -30,8 +32,8 @@ export type EditorAction =
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
   | { type: 'reset'; state: EditorState };
 
-export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'primitive'): EditItem {
-  return { item, baseGrams: servedGrams(item), share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind };
+export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'primitive', touched = false): EditItem {
+  return { item, baseGrams: servedGrams(item), share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind, touched };
 }
 
 export const initialState = (items: readonly EditItem[] = []): EditorState => ({ items });
@@ -62,11 +64,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'setLabel':
       return update(state, action.id, (e) => ({ ...e, item: { ...e.item, label: action.label } }));
     case 'setGrams':
-      return update(state, action.id, (e) => ({ ...e, item: withAmount(e.item, action.grams, e.share) }));
+      return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, action.grams, e.share) }));
     case 'multiply':
-      return update(state, action.id, (e) => ({ ...e, item: withAmount(e.item, Math.round(e.baseGrams * action.factor), e.share) }));
+      return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, Math.round(e.baseGrams * action.factor), e.share) }));
     case 'setBase': // the amount the quick multipliers scale, e.g. a whole package
-      return update(state, action.id, (e) => ({ ...e, baseGrams: sanitizeGrams(action.grams), item: withAmount(e.item, action.grams, e.share) }));
+      return update(state, action.id, (e) => ({ ...e, touched: true, baseGrams: sanitizeGrams(action.grams), item: withAmount(e.item, action.grams, e.share) }));
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };
     case 'add':
@@ -74,7 +76,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'link':
       return update(state, action.id, (e) => {
         const label = action.label ?? e.item.label;
-        return { ...e, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
+        return { ...e, touched: true, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
       });
     case 'reset':
       return action.state;
@@ -83,6 +85,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
 /** Whether the label was edited after the match was made, so the match may no longer fit. */
 export const needsRematch = (e: EditItem): boolean => e.item.label.trim() !== e.matchedLabel.trim();
+
+/** A new name the user typed, rather than one they cleared. */
+export const hasNewLabel = (e: EditItem): boolean => needsRematch(e) && e.item.label.trim() !== '';
 
 export function items(state: EditorState): MealItem[] {
   return state.items.map((e) => e.item);

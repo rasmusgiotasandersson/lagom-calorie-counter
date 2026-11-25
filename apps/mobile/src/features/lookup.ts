@@ -12,3 +12,5 @@ export async function loadLookup(data: AppData, meals: readonly Meal[], extraRec
   for (const p of extraProducts) if (!all.has(p.id)) all.set(p.id, productFood(p));
   return { foods: all, recipes };
 }
+
+export const mergeLookup = (a: Lookup, b: Lookup): Lookup => ({ foods: new Map([...a.foods, ...b.foods]), recipes: new Map([...a.recipes, ...b.recipes]) });

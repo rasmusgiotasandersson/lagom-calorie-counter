@@ -115,8 +115,9 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
   return {
     tools,
     load: useCallback((s: Pick<MealSuggestion, 'items'>) => {
-      setChoices(choicesOf(s));
-      setMissing(new Map(s.items.flatMap((i) => (i.missing ? [[i.item.id, i.missing] as const] : []))));
+      // Added to what is there: items kept from an earlier answer still need theirs.
+      setChoices((m) => new Map([...m, ...choicesOf(s)]));
+      setMissing((m) => new Map([...m, ...s.items.flatMap((i) => (i.missing ? [[i.item.id, i.missing] as const] : []))]));
     }, []),
     toSave: (state: EditorState) => productsToSave(state, choices, known, Date.now()),
   };

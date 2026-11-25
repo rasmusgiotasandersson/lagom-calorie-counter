@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ingredientTotal, ingredientsAt, pickText, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup, type Recipe, type RecipeIngredient } from '@scc/core';
 import { currentLocale, formatNumber } from '../i18n';
 import { editedRecipe, manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
+import { isOwn } from '../features/rerecognize';
 import { parseDecimal } from '../features/number';
 import { amountFor } from '../features/products';
 import type { ProductTools } from '../features/use-products';
@@ -29,10 +30,12 @@ interface Props {
   /** A dish's edited ingredients, so the parent can add the recipe to the lookup. */
   onRecipe: (recipe: Recipe) => void;
   products: ProductTools;
+  /** A name was edited and the meal can be recognized again from it. */
+  onRenamed?: (() => void) | undefined;
   children?: ReactNode;
 }
 
-export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, onRecipe, products, children }: Props) {
+export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, onRecipe, products, onRenamed, children }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   /** Which item the picker is choosing for; null when closed. */
@@ -94,6 +97,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
           lookup={lookup}
           dispatch={dispatch}
           products={products}
+          onRenamed={isOwn(e) ? undefined : onRenamed}
           onChoose={() => setPicking({ id: e.item.id, query: e.item.label })}
           onIngredients={(recipe, list) => setIngredients(e, recipe, list)}
           onPickIngredient={(ingredient, query) => setPicking({ id: e.item.id, query, ingredient })}
@@ -116,12 +120,13 @@ interface RowProps {
   lookup: Lookup;
   dispatch: Dispatch<EditorAction>;
   products: ProductTools;
+  onRenamed: (() => void) | undefined;
   onChoose: () => void;
   onIngredients: (recipe: Recipe, ingredients: readonly RecipeIngredient[]) => void;
   onPickIngredient: (target: IngredientTarget, query: string) => void;
 }
 
-function ItemRow({ edit, lookup, dispatch, products, onChoose, onIngredients, onPickIngredient }: RowProps) {
+function ItemRow({ edit, lookup, dispatch, products, onRenamed, onChoose, onIngredients, onPickIngredient }: RowProps) {
   const { t } = useTranslation();
   const c = useTheme();
   const missing = products.missing.get(edit.item.id) ?? [];
@@ -153,6 +158,7 @@ function ItemRow({ edit, lookup, dispatch, products, onChoose, onIngredients, on
         <TextInput
           value={item.label}
           onChangeText={(label) => dispatch({ type: 'setLabel', id: item.id, label })}
+          onEndEditing={onRenamed}
           placeholder={t('item.name')}
           placeholderTextColor={c.muted}
           style={[styles.label, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
@@ -162,7 +168,7 @@ function ItemRow({ edit, lookup, dispatch, products, onChoose, onIngredients, on
         </Pressable>
       </View>
 
-      {needsRematch(edit) ? <Button title={t('item.rematch')} variant="ghost" onPress={onChoose} /> : null}
+      {needsRematch(edit) && !onRenamed ? <Button title={t('item.rematch')} variant="ghost" onPress={onChoose} /> : null}
 
       <View style={styles.rowTop}>
         <GramsField grams={shown} onChange={(g) => dispatch({ type: 'setGrams', id: item.id, grams: g })} />

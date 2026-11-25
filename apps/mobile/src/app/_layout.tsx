@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { DataProvider, useData } from '../data';
 import { setLanguage, supportedLocales } from '../i18n';
 import { useTheme } from '../components/theme';
+import { purgeSources } from '../features/photo-cache';
 
 /** Applies the saved language (if any) before the first screen shows. */
 function LocaleGate({ children }: { children: ReactNode }) {
@@ -13,6 +14,7 @@ function LocaleGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let cancelled = false;
+    void purgeSources();
     data
       .getSetting('locale')
       .then((saved) => (saved && supportedLocales.includes(saved) ? setLanguage(saved) : undefined))
