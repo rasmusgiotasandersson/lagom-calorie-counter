@@ -225,6 +225,7 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 - Local-first storage: on-device SQLite, with stable IDs and timestamps on all records so sync can be added later without schema migration.
 - Backend, minimal: Supabase free tier for the proxy and auth only. Free-tier projects can pause when inactive.
 - Interfaces for the vision model provider, the nutrition database and recipe decomposition, all swappable.
+- A dish's breakdown should be close to the average of popular recipes online. The model's own knowledge is taken as a practical stand-in for that, so the database's own dishes are not used, neither as references nor as a version to switch to. Giving similar ones to the model as references for the breakdown was tried on 2026-11-25 and dropped: the average distance in kcal per 100 g from the Food Agency's version went from 25% to 19% on six Swedish dishes, but from 27% to 30% on 13 others picked automatically (some against a poor counterpart), and a repeat of an identical request differed by more than that. The model does not balance ingredients to a target. The versions also differ for real reasons (a gratin with milk or with cream), so the distance is not all error.
 - Localization through a standard i18n library, with per-language resource files and the language as a setting. No language is assumed in core logic or storage.
 
 ## Privacy
@@ -244,5 +245,4 @@ Languages beyond Swedish and English, social features, cloud sync, photo storage
 - What form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week. Provisional: 30% above the plain target.
-- How to use the food database's own dishes. Giving similar ones to the model as references for the breakdown was tried on 2026-11-25 and dropped: the average distance in kcal per 100 g from the Food Agency's version went from 25% to 19% on six Swedish dishes, but from 27% to 30% on 13 others picked automatically (some against a poor counterpart), and a repeat of an identical request differed by more than that. The model does not balance ingredients to a target. The versions also differ for real reasons (a gratin with milk or with cream), so the distance is not all error. Letting the user switch a dish to the database's version was considered and not built: a data source such as the Food Agency does not belong as a choice in the list of foods.
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
