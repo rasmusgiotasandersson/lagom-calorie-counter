@@ -100,7 +100,6 @@ describe('weekly budget', () => {
   it('does not raise later targets because a day was not logged', () => {
     const b = weeklyBudget(input({}, [{ kcal: 300, complete: false }]));
     expect(b.todayTarget).toBeCloseTo(2000);
-    expect(b.weekIsMinimum).toBe(true);
     expect(b.weekEaten).toBe(300);
   });
   it('raises targets after light complete days, up to the cap', () => {
@@ -111,7 +110,6 @@ describe('weekly budget', () => {
     const b = weeklyBudget(input({ firstDay: week[4]!, today: week[4]! }, []));
     expect(b.weekBudget).toBe(6000);
     expect(b.todayTarget).toBeCloseTo(2000);
-    expect(b.weekIsMinimum).toBe(false);
   });
 });
 

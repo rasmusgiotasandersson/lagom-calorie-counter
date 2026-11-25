@@ -215,14 +215,6 @@ export const source = {
     text: '{{kcal}} kcal',
     note: 'Energy of one meal or one food, shown in lists. {{kcal}} is a whole number already formatted for the active locale. Keep the unit "kcal".',
   },
-  'kcal.atLeast': {
-    text: 'At least {{kcal}} kcal',
-    note: 'Energy shown as a lower bound because some foods in the meal or day have no nutrient data or no food chosen yet. {{kcal}} is a whole number already formatted for the active locale. Keep the unit "kcal". Max 24 characters.',
-  },
-  'totals.incompleteHint': {
-    text: 'Some items have no food chosen yet, so the real total is higher.',
-    note: 'Small hint under a calorie total that is shown as "at least", explaining why it is only a lower bound. Neutral, one or two lines.',
-  },
   'macro.protein': {
     text: 'Protein',
     note: 'Label under a number showing the grams of protein in the day total. One word, max 14 characters.',
@@ -443,10 +435,6 @@ export const source = {
     text: '{{kcal}} kcal left',
     note: 'How much of today\'s target remains. {{kcal}} is a whole number formatted for the locale. Neutral and calm. Max 24 characters.',
   },
-  'plan.today.leftAtMost': {
-    text: '{{kcal}} kcal left at most',
-    note: 'Like "kcal left", but the amount eaten is itself a lower bound (some items have no food chosen yet), so the remainder is an upper bound. {{kcal}} is a whole number. Max 30 characters.',
-  },
   'plan.today.over': {
     text: '{{kcal}} kcal over today\'s target',
     note: 'Shown when today\'s intake is above the target. Neutral and calm, no alarm and no blame. {{kcal}} is a whole number. Max 36 characters.',
@@ -459,17 +447,9 @@ export const source = {
     text: '{{eaten}} of {{budget}} kcal',
     note: 'This week\'s intake against the weekly budget. Both are whole numbers formatted for the locale. Keep "kcal". Max 28 characters.',
   },
-  'plan.week.ofAtLeast': {
-    text: 'At least {{eaten}} of {{budget}} kcal',
-    note: 'Like the weekly intake line, but the intake is a lower bound because some earlier days are not marked complete. Both numbers are whole numbers formatted for the locale. Max 36 characters.',
-  },
   'plan.week.perDay': {
     text: 'About {{kcal}} kcal a day for the rest of the week',
     note: 'What each remaining day of the week gets if today ends as logged now. {{kcal}} is a whole number. One line.',
-  },
-  'plan.week.minimumNote': {
-    text: 'Some earlier days are not marked complete, so the week\'s total is a minimum.',
-    note: 'Explanation under the weekly bar when at least one past day of the week is not ticked as complete. Neutral, one sentence.',
   },
   'plan.week.over': {
     text: 'This week is over budget, and that is fine. Next week starts fresh.',

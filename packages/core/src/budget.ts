@@ -28,8 +28,6 @@ export interface BudgetInput {
 export interface Budget {
   readonly weekBudget: number;
   readonly weekEaten: number;
-  /** Some past day is not complete, so weekEaten is a minimum. */
-  readonly weekIsMinimum: boolean;
   readonly todayTarget: number;
   readonly todayEaten: number;
   /** Days after today. */
@@ -61,7 +59,6 @@ export function weeklyBudget(input: BudgetInput): Budget {
   return {
     weekBudget,
     weekEaten: past.reduce((a, d) => a + of(d).kcal, 0) + todayEaten,
-    weekIsMinimum: past.some((d) => !of(d).complete),
     todayTarget,
     todayEaten,
     daysLeft: after,

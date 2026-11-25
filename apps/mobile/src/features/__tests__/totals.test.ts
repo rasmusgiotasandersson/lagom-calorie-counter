@@ -23,16 +23,14 @@ describe('totals', () => {
     const t = mealTotals(m, lookup);
     expect(t.kcal).toBeCloseTo(200 + 200);
     expect(t.protein).toBeCloseTo(20 + 5);
-    expect(t.incomplete).toBe(true); 
   });
-  it('flags unresolved items as incomplete', () => {
+  it('counts an unresolved item as nothing', () => {
     const t = mealTotals(meal([it_({ id: '1', label: 'a', grams: 100 })]), lookup);
     expect(t.kcal).toBe(0);
-    expect(t.incomplete).toBe(true);
   });
-  it('is complete when everything resolves with kcal', () => {
+  it('sums a day', () => {
     const t = dayTotals([meal([it_({ id: '1', label: 'a', grams: 100, ref: { kind: 'food', foodId: 'f2' } })])], lookup);
-    expect(t).toMatchObject({ kcal: 300, incomplete: false });
+    expect(t).toMatchObject({ kcal: 300 });
   });
   it('collects ids to load', () => {
     const m = meal([it_({ id: '1', label: 'a', grams: 1, ref: { kind: 'food', foodId: 'f1' } }), it_({ id: '2', label: 'd', grams: 1, ref: { kind: 'recipe', recipeId: 'r' } })]);

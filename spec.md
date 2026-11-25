@@ -118,7 +118,7 @@ People log food in their native language, so localization is built in from the f
 - Amounts the user states are taken as stated. The model's gram correction (see Models) was measured on portions judged from photos, so it applies only to portions the model judges from an image, not to typed amounts.
 - Every item records how it was logged (photo at the time, or filled in afterwards) and when. A day can therefore be told apart later as complete from photos, complete with gaps filled, or not complete. Filled gaps are probably less accurate, and the calibration may give those days less weight once there is data to judge by.
 - **An unchecked day is unknown, not absent.** The weight trend includes what was eaten on it, so the calibration cannot just skip it: that would assume the user ate as on a typical logged day, and days with poor logging are often the bigger ones. Its intake is estimated from the user's checked days, with a wide uncertainty that is never below what was logged, and the more such days a period has, the less the calibration learns from it.
-- The weekly budget counts whatever is logged on every day, checked or not, and shows that the week's total is a minimum while any past day is unchecked.
+- The weekly budget counts whatever is logged on every day, checked or not. Calorie figures everywhere mean what has been logged, stated as plain numbers without "at least" or similar qualifiers. An item without a food shows that on its own row.
 - **Reward.** The app shows progress for completed days. A day completed by filling gaps counts as much as one logged in full, and an honest "not complete" costs nothing already earned, since the reward must never make it attractive to tick the box untruthfully.
 
 ### Weighing

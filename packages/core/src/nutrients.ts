@@ -106,7 +106,7 @@ export function scaleTo(per100g: NutrientVector, grams: number): NutrientVector 
 
 /**
  * Add vectors. A nutrient known in some inputs and unknown in others is summed over the inputs that know it;
- * `incomplete` lists those nutrients so the interface can show the total as a lower bound.
+ * `incomplete` lists those nutrients so a missing value can be told from a zero.
  */
 export function sum(vectors: readonly NutrientVector[]): { total: NutrientVector; incomplete: Set<NutrientId> } {
   const total: Partial<Record<NutrientId, number>> = {};

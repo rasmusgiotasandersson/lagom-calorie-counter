@@ -83,7 +83,6 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
 
   const total = resolveMeal({ id: '', createdAt: 0, updatedAt: 0, eatenAt: 0, day: '', items: itemsOf(state) }, lookup);
   const kcal = total.nutrients.ENERC_KCAL ?? 0;
-  const incomplete = total.unresolved.length > 0 || total.incomplete.has('ENERC_KCAL');
 
   return (
     <View style={{ gap: spacing.md }}>
@@ -103,9 +102,8 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
       <Button title={t('items.add')} variant="secondary" onPress={addItem} />
       <View style={[styles.total, { backgroundColor: c.card, borderColor: c.border }]}>
         <Text style={[styles.totalText, { color: c.text }]}>
-          {t(incomplete ? 'kcal.atLeast' : 'meal.total', { kcal: fmtKcal(kcal) })}
+          {t('meal.total', { kcal: fmtKcal(kcal) })}
         </Text>
-        {incomplete ? <Text style={{ color: c.warn }}>{t('totals.incompleteHint')}</Text> : null}
       </View>
       {children}
       <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onClose={() => setPicking(null)} />

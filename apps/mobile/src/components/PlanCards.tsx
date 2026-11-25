@@ -47,7 +47,7 @@ export function BaselineCard({ plan }: { plan: Plan }) {
 }
 
 /** Today against today's target, and the week against its budget. Calm wording, no judging by time of day. */
-export function TargetCard({ plan, eatenIsMinimum }: { plan: Plan; eatenIsMinimum: boolean }) {
+export function TargetCard({ plan }: { plan: Plan }) {
   const { t } = useTranslation();
   const c = useTheme();
   const b = plan.budget;
@@ -60,17 +60,16 @@ export function TargetCard({ plan, eatenIsMinimum }: { plan: Plan; eatenIsMinimu
         <Text style={[styles.big, { color: c.text }]}>{t('plan.today.of', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })}</Text>
         <Bar value={b.todayTarget > 0 ? b.todayEaten / b.todayTarget : 0} label={t('plan.bar.label', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })} />
         <Text style={{ color: c.muted }}>
-          {left >= 0 ? t(eatenIsMinimum ? 'plan.today.leftAtMost' : 'plan.today.left', { kcal: fmt0(left) }) : t('plan.today.over', { kcal: fmt0(-left) })}
+          {left >= 0 ? t('plan.today.left', { kcal: fmt0(left) }) : t('plan.today.over', { kcal: fmt0(-left) })}
         </Text>
       </View>
       <View style={{ gap: spacing.sm, borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.md }}>
         <Text style={[styles.heading, { color: c.text }]}>{t('plan.week.title')}</Text>
         <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>
-          {t(b.weekIsMinimum ? 'plan.week.ofAtLeast' : 'plan.week.of', { eaten: fmt0(b.weekEaten), budget: fmt0(b.weekBudget) })}
+          {t('plan.week.of', { eaten: fmt0(b.weekEaten), budget: fmt0(b.weekBudget) })}
         </Text>
         <Bar value={b.weekBudget > 0 ? b.weekEaten / b.weekBudget : 0} label={t('plan.bar.label', { eaten: fmt0(b.weekEaten), target: fmt0(b.weekBudget) })} />
         {b.perDayAfterToday !== undefined ? <Text style={{ color: c.muted }}>{t('plan.week.perDay', { kcal: fmt0(b.perDayAfterToday) })}</Text> : null}
-        {b.weekIsMinimum ? <Text style={{ color: c.muted }}>{t('plan.week.minimumNote')}</Text> : null}
         {b.overBudget ? <Text style={{ color: c.muted }}>{t('plan.week.over')}</Text> : null}
         {plan.atFloor ? <Text style={{ color: c.muted }}>{t('plan.week.atFloor')}</Text> : null}
       </View>

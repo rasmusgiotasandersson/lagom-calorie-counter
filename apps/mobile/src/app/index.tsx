@@ -107,7 +107,7 @@ export default function Today() {
           result.plan.baseline.active ? (
             <BaselineCard plan={result.plan} />
           ) : (
-            <TargetCard plan={result.plan} eatenIsMinimum={totals.incomplete} />
+            <TargetCard plan={result.plan} />
           )
         ) : (
           <SetupCard missing={result.missing} />
@@ -115,7 +115,7 @@ export default function Today() {
       ) : null}
 
       <Card>
-        <Text style={[styles.big, { color: c.text }]}>{t(totals.incomplete ? 'kcal.atLeast' : 'meal.total', { kcal: fmt0(totals.kcal) })}</Text>
+        <Text style={[styles.big, { color: c.text }]}>{t('meal.total', { kcal: fmt0(totals.kcal) })}</Text>
         <View style={styles.macros}>
           {(
             [
@@ -174,7 +174,7 @@ export default function Today() {
                   {m.items.length === 0 ? t('meal.noItems') : m.items.map((i) => i.label).join(', ')}
                 </Text>
               </View>
-              <Text style={{ color: c.text, fontWeight: '700' }}>{t(mt.incomplete ? 'kcal.atLeast' : 'kcal.value', { kcal: fmt0(mt.kcal) })}</Text>
+              <Text style={{ color: c.text, fontWeight: '700' }}>{t('kcal.value', { kcal: fmt0(mt.kcal) })}</Text>
             </Pressable>
           );
         })}

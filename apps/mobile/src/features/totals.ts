@@ -1,4 +1,4 @@
-/** Totals over meals with core's resolver, for the Today screen. Pure; foods and recipes are already loaded. */
+/** Totals of what is logged, with core's resolver, for the Today screen. Pure; foods and recipes are already loaded. */
 
 import { resolveMeal, type Lookup, type Meal, type NutrientVector, type Recipe } from '@scc/core';
 
@@ -7,26 +7,21 @@ export interface Totals {
   readonly protein: number;
   readonly fat: number;
   readonly carbs: number;
-  /** Some items are unresolved or lack kcal or macro data, so the figures are lower bounds ("at least"). */
-  readonly incomplete: boolean;
 }
 
 export const EMPTY_LOOKUP: Lookup = { foods: new Map(), recipes: new Map() };
 
-function toTotals(nutrients: NutrientVector, incomplete: boolean): Totals {
+function toTotals(nutrients: NutrientVector): Totals {
   return {
     kcal: nutrients.ENERC_KCAL ?? 0,
     protein: nutrients.PROT ?? 0,
     fat: nutrients.FAT ?? 0,
     carbs: nutrients.CHO ?? 0,
-    incomplete,
   };
 }
 
 export function mealTotals(meal: Meal, lookup: Lookup): Totals {
-  const r = resolveMeal(meal, lookup);
-  const flagged = r.unresolved.length > 0 || (['ENERC_KCAL', 'PROT', 'FAT', 'CHO'] as const).some((id) => r.incomplete.has(id));
-  return toTotals(r.nutrients, flagged);
+  return toTotals(resolveMeal(meal, lookup).nutrients);
 }
 
 export function dayTotals(meals: readonly Meal[], lookup: Lookup): Totals {
@@ -37,7 +32,6 @@ export function dayTotals(meals: readonly Meal[], lookup: Lookup): Totals {
     protein: sum((t) => t.protein),
     fat: sum((t) => t.fat),
     carbs: sum((t) => t.carbs),
-    incomplete: parts.some((t) => t.incomplete),
   };
 }
 

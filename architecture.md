@@ -96,7 +96,7 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
                                    │
                                    ▼
  MealEditor: rename, grams, ×0.5/×1/×1.5, choose food, add, remove
-     live total via resolveMeal (core/resolve.ts), "at least" when something is unresolved
+     live total via resolveMeal (core/resolve.ts); an unresolved item counts as nothing until a food is chosen
                                    │
                                    ▼
  Save ──▶ AppData.saveMeal: meal + items + new recipes, one transaction, user.db
@@ -110,7 +110,7 @@ The note is asked for before the call rather than after, at the price of one ext
 
 Only steps 1 and 3's decomposition call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
 
-**Why weak matches aren't linked automatically.** A wrong food silently attached to an item gives wrong nutrients with no visible sign. An unresolved item is visible: the total shows "at least", and the item asks you to choose. So the matcher links an item only above a confidence threshold (`AUTO_MATCH_THRESHOLD` in `match.ts`), and otherwise offers its best candidates.
+**Why weak matches aren't linked automatically.** A wrong food silently attached to an item gives wrong nutrients with no visible sign. An unresolved item is visible: its row asks you to choose a food. So the matcher links an item only above a confidence threshold (`AUTO_MATCH_THRESHOLD` in `match.ts`), and otherwise offers its best candidates.
 
 **How names are matched.** The model's name ("kokt potatis", "boiled potatoes") and Livsmedelsverket's ("Potatis kokt u. salt") rarely agree word for word, so `match.ts` compares words, not strings. It knows the database's conventions: the main food comes first, "m."/"w/" introduces accompaniments, and "u."/"w/o" introduces exclusions. It also knows that a Swedish compound names what it is at the end ("mjölkchoklad" is chocolate), and it splits a compound against the candidate's words ("kycklingfilé" covers "Kyckling bröstfilé"). It ignores how food is cut ("diced", "skivad"). The prompt asks the model for names as a food database would list them, which narrows the gap from the other side.
 
@@ -134,7 +134,7 @@ The adapters live in `packages/providers`, apart from core because they talk to 
 
 Every model call reports token usage, which feeds the usage ledger that cost guardrails and later billing rely on.
 
-**Unknown is not zero.** A nutrient vector (`NutrientVector`) only has keys for amounts the source actually knows. Summing a meal where one food lacks a vitamin value produces a total flagged as *incomplete*, so the interface can show it as "at least". Treating gaps as zeros would quietly understate intake, which matters for the micronutrient views the spec wants later.
+**Unknown is not zero.** A nutrient vector (`NutrientVector`) only has keys for amounts the source actually knows. Summing a meal where one food lacks a vitamin value produces a total flagged as *incomplete*, so later micronutrient views can tell a missing value from a zero. Calorie totals are shown as plain numbers: they mean what has been logged.
 
 **Nutrient ids are a standard.** They are EuroFIR component codes (`PROT`, `FAT`, `VITC`...), the coding Livsmedelsverket publishes and USDA data maps to. Each nutrient has one canonical unit, and importers convert into it. Names for display live in the translation files, not in core.
 
