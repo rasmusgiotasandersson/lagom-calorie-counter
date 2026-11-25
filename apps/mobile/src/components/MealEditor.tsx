@@ -126,7 +126,9 @@ interface RowProps {
 function ItemRow({ edit, lookup, dispatch, products, onChoose, onIngredients, onPickIngredient }: RowProps) {
   const { t } = useTranslation();
   const c = useTheme();
-  const [open, setOpen] = useState(false);
+  const missing = products.missing.get(edit.item.id) ?? [];
+  // What is left out may be the main ingredient, so it must not hide in a closed list.
+  const [open, setOpen] = useState(missing.length > 0);
   const { item } = edit;
   const ref = item.ref;
   const locale = currentLocale();
@@ -272,7 +274,7 @@ function ItemRow({ edit, lookup, dispatch, products, onChoose, onIngredients, on
                   </View>
                 );
               })}
-              {(products.missing.get(item.id) ?? []).map((m, i) => (
+              {missing.map((m, i) => (
                 <Pressable key={`${m.name}-${i}`} accessibilityRole="button" onPress={() => onPickIngredient({ kind: 'missing', index: i, grams: m.grams }, m.name)} style={styles.ingredient}>
                   <Text style={{ color: c.warn, flex: 1 }}>{t('ingredient.missing', { name: m.name, grams: fmtGrams(m.grams) })}</Text>
                 </Pressable>
