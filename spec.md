@@ -28,7 +28,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 - Amount: packages eaten times the size, where the printed size outranks the stored one. No photo gram correction. Drinks are kept in millilitres, so their density does not matter.
 - Values are rejected when calories do not fit fat, protein and carbohydrate, which catches misread digits and kJ taken for kcal.
 - Labels state few vitamins and minerals. What is not stated is unknown, never zero.
-- Tested on 20 typed-in Swedish products (2026-11-25, live lookups, no photos): 12 were linked without asking, 7 offered candidates (not always including the right variant) and 1 was not found. How well the model reads packages in photos is not tested. The request is also longer than the benchmarked one, and whether that changes the estimates for plates has not been measured.
+- Tested on 20 typed-in Swedish products (2026-11-25, live lookups, no photos): 11 were linked without asking, 8 offered candidates (not always including the right variant) and 1 was not found. How well the model reads packages in photos is not tested. The request is also longer than the benchmarked one, and whether that changes the estimates for plates has not been measured.
 - Next, if many products fall through: live barcode scanning, then web search by the model.
 
 ### Leftovers
