@@ -231,4 +231,6 @@ Languages beyond Swedish and English, barcode scanning, social features, cloud s
 - What form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week. Provisional: 30% above the plain target.
+- Packaged goods: logging them must be near-exact with minimal effort, ideally from one photo of the front of the pack, with the product's label values and package size in place of an estimate. Where the product data comes from, and the part played by label photos, barcodes and web search, is undecided. A check on 2026-11-25: Open Food Facts (a free, crowd-sourced product database) lists 29,057 products for Sweden; of 100 sampled, 99 had calories and 91 a package size. Its nutrition data was found by barcode for Bärry Körsbär, Snickers and Coca-Cola, though without a size for Bärry.
+- Whether web search for recipes makes the breakdown of mixed dishes more accurate than what the model already knows.
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.
