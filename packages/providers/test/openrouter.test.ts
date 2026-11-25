@@ -37,6 +37,26 @@ describe('OpenRouterModel.recognize', () => {
     expect(seen.body.messages[1].content[1].image_url.url).toBe('data:image/jpeg;base64,AAAA');
   });
 
+  it('sends a note with rules for using it, and asks nothing new without one', async () => {
+    const seen: { body?: any } = {};
+    const reply = { choices: [{ message: { content: '{"items":[{"name":"ris","grams":150,"amountFrom":"text","confidence":0.8,"kind":"primitive"}]}' } }] };
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, reply, seen) });
+    const r = await model.recognize({ image, locale: 'sv', hints: [], note: ' korv stroganoff, 150 g ris ' });
+    expect(r.items[0]!.amountFrom).toBe('text');
+    expect(seen.body.messages[0].content).toContain('amountFrom');
+    expect(seen.body.messages[1].content[0].text).toContain('korv stroganoff, 150 g ris');
+    expect(seen.body.response_format.json_schema.name).toBe('noted_food_recognition');
+    for (const note of [undefined, '  ']) {
+      await model.recognize({ image, locale: 'sv', hints: [], ...(note !== undefined ? { note } : {}) });
+      expect(seen.body.messages[0].content).toBe(recognitionSystemPrompt('sv'));
+      expect(seen.body.messages[0].content).not.toContain('amountFrom');
+      expect(seen.body.messages[1].content[0].text).toBe('Estimate the food in this photo.');
+      expect(seen.body.response_format.json_schema.name).toBe('food_recognition');
+    }
+    await model.decompose({ dishName: 'gryta', grams: 300, locale: 'sv', note: 'med falukorv' }).catch(() => undefined);
+    expect(seen.body.messages[1].content).toContain('med falukorv');
+  });
+
   it('raises ProviderError with status on HTTP errors', async () => {
     const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(402, { error: 'credits' }) });
     await expect(model.recognize({ image, locale: 'en', hints: [] })).rejects.toMatchObject({ name: 'ProviderError', status: 402 });

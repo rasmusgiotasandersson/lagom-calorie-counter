@@ -71,6 +71,8 @@ export default function Today() {
     }
   };
 
+  const write = () => router.push({ pathname: '/review', params: isToday || !day ? {} : { day } });
+
   const setComplete = async (target: LocalDay, complete: boolean) => {
     await data.setDayComplete(target, complete);
     await load();
@@ -137,6 +139,7 @@ export default function Today() {
         <View style={{ gap: spacing.sm }}>
           <Button title={t('capture.button')} busy={busy} onPress={() => void capture('camera')} />
           <Button title={t('capture.choose')} variant="secondary" disabled={busy} onPress={() => void capture('library')} />
+          <Button title={t('capture.write')} variant="secondary" disabled={busy} onPress={write} />
         </View>
       ) : null}
 

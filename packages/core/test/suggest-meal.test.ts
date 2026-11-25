@@ -79,6 +79,31 @@ describe('suggestMeal', () => {
     expect(s.recipes).toEqual([]);
   });
 
+  it('passes what the user wrote to the breakdown, and leaves amounts stated in it uncorrected', async () => {
+    const seen: (string | undefined)[] = [];
+    const d = deps({
+      vision: {
+        modelId: 'v',
+        async recognize(r) {
+          seen.push(r.note);
+          return { modelId: 'v', usage, items: [
+            { name: 'korv stroganoff', grams: 300, confidence: 0.9, kind: 'composite', amountFrom: 'photo' },
+            { name: 'kokt potatis', grams: 100, confidence: 0.9, kind: 'primitive', amountFrom: 'text' },
+          ] };
+        },
+      },
+      decomposer: {
+        async decompose(r) {
+          seen.push(r.note);
+          return { modelId: 'd', usage, ingredients: [] };
+        },
+      },
+    });
+    const s = await suggestMeal(d, { ...request, note: 'korv stroganoff, 100 g potatis' });
+    expect(seen).toEqual(['korv stroganoff, 100 g potatis', 'korv stroganoff, 100 g potatis']);
+    expect(s.items.map((i) => i.item.grams)).toEqual([336, 100]);
+  });
+
   it('turns a recall into the same kind of suggestion, with stated amounts untouched', async () => {
     const recall = {
       async recall() {

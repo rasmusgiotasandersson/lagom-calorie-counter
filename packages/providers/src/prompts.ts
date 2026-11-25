@@ -14,7 +14,8 @@ export function languageName(locale: Locale): string {
   }
 }
 
-export function recognitionSystemPrompt(locale: Locale): string {
+/** With a note the prompt gains rules for using it; without one it is exactly the prompt the benchmark measured. */
+export function recognitionSystemPrompt(locale: Locale, withNote = false): string {
   const language = languageName(locale);
   return [
     'You estimate the food in a photo for a nutrition-tracking app. The person is about to eat what is shown.',
@@ -26,14 +27,22 @@ export function recognitionSystemPrompt(locale: Locale): string {
     '- kind: "primitive" for a single food that a food composition database lists directly (including simple prepared forms such as "boiled pasta"); "composite" for a mixed dish that should be broken into ingredients (e.g. lasagne, stew, a dressed salad, a sandwich).',
     '',
     'Include visible sauces, dressings, butter, oil and drinks. Do not split a composite dish into its ingredients yourself; that happens later. If there is no food in the photo, return an empty list.',
+    ...(withNote
+      ? [
+          '',
+          'The person also wrote a note about the photo. Trust it over your own impression about what the food is, what it contains, and how much of it is eaten. Use the dish names it gives. Judge everything it does not mention from the photo. Add a food that is not visible only if the note says it is eaten too, and leave out what the note says is not eaten.',
+          '- amountFrom: "text" if the note states an amount of that food (in any unit) and you converted exactly that amount, without adjusting it; otherwise "photo".',
+        ]
+      : []),
     'Answer with JSON only, matching the schema.',
   ].join('\n');
 }
 
-export function recognitionUserText(hints: readonly string[]): string {
-  if (hints.length === 0) return 'Estimate the food in this photo.';
+export function recognitionUserText(hints: readonly string[], note?: string): string {
+  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`] : [])];
+  if (hints.length === 0) return ask.join('\n');
   return [
-    'Estimate the food in this photo.',
+    ...ask,
     `For reference, the person often logs: ${hints.join('; ')}.`,
     'These are hints only. The photo takes precedence: use a hint\'s name only when it clearly matches what you see.',
   ].join('\n');
@@ -116,6 +125,9 @@ export const RECALL_SCHEMA = {
   },
 } as const;
 
+/** Recognition with a note: the items also say which amounts the note states. */
+export const NOTED_RECOGNITION_SCHEMA = { ...RECALL_SCHEMA, name: 'noted_food_recognition' } as const;
+
 /**
  * Grams, not shares, and without the served weights: asked for the share of a stated weight, the model overstates what
  * is left when most was eaten (tested 2026-11-24 on 25 benchmark photos with known weights).
@@ -190,6 +202,14 @@ export const ACTIVITY_SCHEMA = {
     },
   },
 } as const;
+
+export function decompositionUserText(dishName: string, grams: number, note?: string): string {
+  return [
+    `Dish: ${dishName}`,
+    `Total weight: ${grams} g`,
+    ...(note ? [`What the person wrote about the whole meal: ${note}`, 'Where that says what this dish contains or how it was made, follow it. Ignore what concerns other foods.'] : []),
+  ].join('\n');
+}
 
 export function decompositionSystemPrompt(locale: Locale): string {
   const language = languageName(locale);

@@ -31,10 +31,12 @@ import {
   DECOMPOSITION_SCHEMA,
   LEFTOVERS_SCHEMA,
   LEFTOVERS_SYSTEM_PROMPT,
+  NOTED_RECOGNITION_SCHEMA,
   RECALL_SCHEMA,
   RECOGNITION_SCHEMA,
   activitySystemPrompt,
   decompositionSystemPrompt,
+  decompositionUserText,
   leftoversUserText,
   recallSystemPrompt,
   recallUserText,
@@ -83,18 +85,19 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
 
   async recognize(request: RecognitionRequest): Promise<RecognitionResult> {
     const { image, locale, hints } = request;
+    const note = request.note?.trim() || undefined;
     const { json, modelId, usage } = await this.chat(
       [
-        { role: 'system', content: recognitionSystemPrompt(locale) },
+        { role: 'system', content: recognitionSystemPrompt(locale, note !== undefined) },
         {
           role: 'user',
           content: [
-            { type: 'text', text: recognitionUserText(hints) },
+            { type: 'text', text: recognitionUserText(hints, note) },
             imagePart(image),
           ],
         },
       ],
-      RECOGNITION_SCHEMA,
+      note ? NOTED_RECOGNITION_SCHEMA : RECOGNITION_SCHEMA,
     );
     return { items: parseRecognition(json), modelId, usage };
   }
@@ -103,7 +106,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: decompositionSystemPrompt(request.locale) },
-        { role: 'user', content: `Dish: ${request.dishName}\nTotal weight: ${request.grams} g` },
+        { role: 'user', content: decompositionUserText(request.dishName, request.grams, request.note) },
       ],
       DECOMPOSITION_SCHEMA,
     );

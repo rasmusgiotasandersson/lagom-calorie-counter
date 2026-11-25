@@ -11,7 +11,7 @@ simple-calorie-counter/
 │       ├── src/app/         Screens; each file is a route (Expo Router)
 │       │   ├── _layout.tsx  Navigation stack, data provider, saved language
 │       │   ├── index.tsx    Today: totals, today's meals, take or choose a photo
-│       │   ├── review.tsx   Analyzing a photo, then editing the suggestion before saving
+│       │   ├── review.tsx   Photo and/or words, then editing the suggestion before saving
 │       │   ├── meal/[id].tsx A saved meal: edit or delete
 │       │   ├── leftovers.tsx What was left of a meal: shares by hand or from a photo
 │       │   ├── recall.tsx   Filling gaps: the user's own words and optional photos
@@ -82,9 +82,10 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
 
 ```
  Today ──camera or library──▶ capture.ts: shrink to 640 px JPEG, keep in memory only
+   └────write instead (no photo)──▶ suggestFromRecall, then the same from step 2
                                    │
                                    ▼
- review.tsx ──▶ suggestMeal (core/suggest-meal.ts)
+ review.tsx: optional note ──▶ suggestMeal (core/suggest-meal.ts)
                  1. VisionModel.recognize ─────────── OpenRouter, your key ── photo dropped here
                  2. × gram correction (model profile)
                  3. each item: findFoods = FoodDatabase.search + core matcher
@@ -99,6 +100,8 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
                                    ▼
  Save ──▶ AppData.saveMeal: meal + items + new recipes, one transaction, user.db
 ```
+
+The note is asked for before the call rather than after, at the price of one extra tap, so that one call sees both photo and words and the photo can still be dropped when it returns. The note adds its own rules to the prompt only when there is one; without it the request is exactly what the benchmark measured. The note also goes to the breakdown of mixed dishes. With words only, the meal goes through the same path as filling gaps.
 
 Only steps 1 and 3's decomposition call a model. Everything after is local and instant, so editing a portion or swapping a food recomputes without a network call or token cost. The photo exists only in memory until the model answers, and the picker's temporary files are deleted. Each model call's token use and cost go to the usage ledger as soon as it returns, so spending is recorded even if you abandon the meal.
 

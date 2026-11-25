@@ -67,15 +67,16 @@ export async function findFoods(foods: FoodDatabase, name: string, locale: Local
 type ResolveDeps = Omit<SuggestDeps, 'vision'>;
 
 export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest): Promise<MealSuggestion> {
-  return resolveSuggestion(deps, await deps.vision.recognize(request), request.locale, 'recognize');
+  return resolveSuggestion(deps, await deps.vision.recognize(request), request.locale, 'recognize', request.note);
 }
 
 /** The same suggestion from the user's own words (spec: Day completion, filling gaps). */
 export async function suggestFromRecall(deps: ResolveDeps & { readonly recall: RecallModel }, request: RecallRequest): Promise<MealSuggestion> {
-  return resolveSuggestion(deps, await deps.recall.recall(request), request.locale, 'recall');
+  return resolveSuggestion(deps, await deps.recall.recall(request), request.locale, 'recall', request.text);
 }
 
-async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall'): Promise<MealSuggestion> {
+async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText?: string): Promise<MealSuggestion> {
+  const note = userText?.trim();
   const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
   const base = suggestedItems(recognition, deps.profile, deps.newId, { via: purpose === 'recall' ? 'recall' : 'photo', at: deps.now() });
   const recipes: Recipe[] = [];
@@ -91,7 +92,7 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
         return { item: linked, kind, candidates };
       }
       try {
-        const d = await deps.decomposer.decompose({ dishName: item.label, grams: item.grams, locale });
+        const d = await deps.decomposer.decompose({ dishName: item.label, grams: item.grams, locale, ...(note ? { note } : {}) });
         calls.push({ purpose: 'decompose', modelId: d.modelId, usage: d.usage });
         const ingredients: { foodId: string; grams: number }[] = [];
         for (const ing of d.ingredients) {

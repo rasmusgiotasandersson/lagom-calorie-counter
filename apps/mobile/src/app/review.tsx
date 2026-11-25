@@ -3,10 +3,11 @@ import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 're
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, alternativeDay, dayOf, suggestMeal, type Food, type LocalDay, type Lookup, type Meal, type Recipe } from '@scc/core';
+import { DEFAULT_DAY_PREFS, alternativeDay, dayOf, suggestFromRecall, suggestMeal, type Food, type LocalDay, type Lookup, type Meal, type Recipe } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { Button } from '../components/Button';
+import { Field } from '../components/Field';
 import { MealEditor } from '../components/MealEditor';
 import { radius, spacing, useTheme } from '../components/theme';
 import { currentLocale, formatDay } from '../i18n';
@@ -17,16 +18,24 @@ import { loadLookup } from '../features/lookup';
 import { clearPendingPhoto, getPendingPhoto, type PendingPhoto } from '../features/pending-photo';
 import { EMPTY_LOOKUP } from '../features/totals';
 
-type Phase = { name: 'loading' } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
+type Phase = { name: 'compose' } | { name: 'loading' } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
 
+/**
+ * Logging a meal: an optional photo and optional words (at least one), then the suggestion to edit and save. The words
+ * are asked for before the model call, so one call sees both and the photo can still be dropped when it returns.
+ */
 export default function Review() {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
   const secrets = useSecrets();
   const insets = useSafeAreaInsets();
-  const [phase, setPhase] = useState<Phase>({ name: 'loading' });
-  const [thumb, setThumb] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>({ name: 'compose' });
+  const [note, setNote] = useState('');
+  const [thumb, setThumb] = useState<string | null>(() => {
+    const photo = getPendingPhoto();
+    return photo ? `data:${photo.mimeType};base64,${photo.base64}` : null;
+  });
   const [state, dispatch] = useReducer(editorReducer, undefined, () => initialState());
   const [lookup, setLookup] = useState<Lookup>(EMPTY_LOOKUP);
   const [saving, setSaving] = useState(false);
@@ -45,26 +54,20 @@ export default function Review() {
   const photoRef = useRef<PendingPhoto | null | undefined>(undefined);
 
   const analyze = useCallback(async () => {
-    setPhase({ name: 'loading' });
-    if (photoRef.current === undefined) {
-      photoRef.current = getPendingPhoto();
-      clearPendingPhoto();
-    }
     const photo = photoRef.current;
-    if (!photo) {
-      router.replace('/');
-      return;
-    }
-    setThumb(`data:${photo.mimeType};base64,${photo.base64}`);
+    const words = note.trim();
+    if (!photo && !words) return setPhase({ name: 'compose' });
+    setPhase({ name: 'loading' });
     try {
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const hints = await data.recentItemNames(20);
-      const suggestion = await suggestMeal(
-        { vision: model, decomposer: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now },
-        { image: { base64: photo.base64, mimeType: photo.mimeType }, locale: currentLocale(), hints },
-      );
+      const deps = { decomposer: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now };
+      const locale = currentLocale();
+      const suggestion = photo
+        ? await suggestMeal({ ...deps, vision: model }, { image: { base64: photo.base64, mimeType: photo.mimeType }, locale, hints, ...(words ? { note: words } : {}) })
+        : await suggestFromRecall({ ...deps, recall: model }, { text: words, images: [], locale, hints });
       // The call is done: drop the photo.
       photoRef.current = null;
       setThumb(null);
@@ -89,13 +92,14 @@ export default function Review() {
     } catch (e) {
       setPhase({ name: 'error', kind: classifyError(e) });
     }
-  }, [data, secrets, dayParam]);
+  }, [data, secrets, dayParam, note]);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void analyze();
-  }, [analyze]);
+    photoRef.current = getPendingPhoto();
+    clearPendingPhoto();
+  }, []);
 
   const onFoodPicked = (food: Food) =>
     setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
@@ -117,12 +121,28 @@ export default function Review() {
 
   const pad = { padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl };
 
+  if (phase.name === 'compose') {
+    return (
+      <ScrollView contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
+        {thumb ? <Image source={{ uri: thumb }} style={styles.photo} /> : null}
+        <Field
+          label={t(thumb ? 'compose.label.photo' : 'compose.label.text')}
+          value={note}
+          onChangeText={setNote}
+          multiline
+          placeholder={t('compose.placeholder')}
+        />
+        <Button title={t('compose.estimate')} disabled={!thumb && note.trim() === ''} onPress={() => void analyze()} />
+      </ScrollView>
+    );
+  }
+
   if (phase.name === 'loading') {
     return (
       <View style={[styles.center, { gap: spacing.lg }]}>
         {thumb ? <Image source={{ uri: thumb }} style={styles.thumb} /> : null}
         <ActivityIndicator color={c.primary} />
-        <Text style={{ color: c.text, fontSize: 16 }}>{t('capture.analyzing')}</Text>
+        <Text style={{ color: c.text, fontSize: 16 }}>{t(thumb ? 'capture.analyzing' : 'recall.analyzing')}</Text>
       </View>
     );
   }
@@ -136,6 +156,7 @@ export default function Review() {
         <Text style={{ color: c.danger, fontSize: 16, textAlign: 'center' }}>{message}</Text>
         {toSettings ? <Button title={t('settings.open')} onPress={() => router.replace('/settings')} /> : null}
         {isRetryable(k) ? <Button title={t('review.retry')} onPress={() => void analyze()} /> : null}
+        <Button title={t('recall.editText')} variant="ghost" onPress={() => setPhase({ name: 'compose' })} />
       </View>
     );
   }
@@ -164,5 +185,6 @@ export default function Review() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  photo: { width: '100%', height: 200, borderRadius: radius },
   thumb: { width: 160, height: 160, borderRadius: radius },
 });

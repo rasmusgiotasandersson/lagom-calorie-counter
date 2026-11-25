@@ -10,11 +10,12 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 
 ## Core user flow
 
-1. Open the app, snap a photo.
-2. One multimodal model call returns structured JSON: items, estimated grams per item, confidence.
+1. Open the app, snap a photo, write what you eat, or both. With a photo the text is optional context: the dish's name, what is in it, how much. It is written before the model call, so that one call sees both.
+2. One multimodal model call (one that reads images and text) returns structured JSON: items, estimated grams per item, confidence.
 3. The user sees an editable suggestion: rename, amend, clear and type, adjust portion with quick controls (x0.5 / x1 / x1.5) or manual grams.
 4. Each item resolves to nutrients:
    - Primitive food: look up in a standard food database.
+   - The user's text outranks the photo about what the food is and how much was eaten. Amounts stated in it are exempt from the photo's gram correction, and it also goes to the recipe breakdown below.
    - Composite dish: a model decomposes it into a recipe of primitive ingredients with grams, each mapped to the database. The recipe is viewable and editable (e.g. tzatziki with extra olive oil).
 5. The meal is logged locally. Edits recompute locally with no further model call.
 6. The photo is discarded after the call.

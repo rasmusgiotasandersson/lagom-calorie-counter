@@ -67,6 +67,26 @@ export const source = {
     text: 'Choose photo',
     note: 'Label of the secondary button on the home screen that opens the phone photo library so the user can pick an existing photo of a meal. Imperative, short (max 16 characters).',
   },
+  'capture.write': {
+    text: 'Write instead',
+    note: 'Label of a button on the home screen, below the two photo buttons, that opens a text box where the user describes the meal in words with no photo. Imperative, short (max 18 characters).',
+  },
+  'compose.label.photo': {
+    text: 'Anything to add? (optional)',
+    note: 'Label above a text box shown under the photo just taken. The user may say what the dish is, what is in it or how much, to help the estimate. Max 40 characters.',
+  },
+  'compose.label.text': {
+    text: 'What are you eating?',
+    note: 'Label above a text box where the user describes the meal in words when there is no photo. Max 40 characters.',
+  },
+  'compose.placeholder': {
+    text: 'Sausage stroganoff with cream, 2 dl rice',
+    note: 'Example text shown greyed out inside the text box, showing that naming the dish, an ingredient and an amount all help. Replace with an equally natural home-cooked dish in the target language.',
+  },
+  'compose.estimate': {
+    text: 'Estimate',
+    note: 'Main button that sends the photo and/or text to the AI model, which estimates the foods and amounts. Imperative, max 18 characters.',
+  },
   'capture.permissionDenied': {
     text: 'Camera access is needed to take a photo. You can allow it in the system settings.',
     note: 'Message shown when the user has denied the camera permission and tries to take a photo. Calm, helpful tone; tells where to fix it. Up to two lines.',

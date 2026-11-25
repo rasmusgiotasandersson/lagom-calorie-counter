@@ -34,6 +34,8 @@ export interface ImageInput {
 export interface RecognitionRequest {
   readonly image: ImageInput;
   readonly locale: Locale;
+  /** What the user wrote about the photo, e.g. the dish's name. Authoritative about what the food is. */
+  readonly note?: string;
   /** Recently and frequently logged item names, passed as hints the photo overrides (spec: Context hints). */
   readonly hints: readonly string[];
 }
@@ -52,6 +54,8 @@ export interface VisionModel {
 export interface DecompositionRequest {
   readonly dishName: string;
   readonly grams: number;
+  /** What the user wrote about the whole meal; only some of it may concern this dish. */
+  readonly note?: string;
   readonly locale: Locale;
 }
 
