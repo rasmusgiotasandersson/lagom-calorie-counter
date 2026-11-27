@@ -477,7 +477,7 @@ export const source = {
   },
   'baseline.body': {
     text: 'Day {{day}}. Eat normally and log everything until {{date}}. Your goal starts then.',
-    note: 'Explains the baseline period: no target applies yet. {{day}} is the number of the day since the user started, {{date}} is the date the period ends, already formatted for the locale (e.g. "Fri 4 Dec"). Encouraging, plain, two or three short sentences.',
+    note: 'Explains the baseline period: no target applies yet. {{day}} is the number of the day since the user started, {{date}} is the date the period ends, already formatted for the locale and written out in full (e.g. "Friday 4 December"). Encouraging, plain, two or three short sentences.',
   },
   'baseline.estimate': {
     text: 'Estimated energy needs for reference: about {{kcal}} kcal a day.',

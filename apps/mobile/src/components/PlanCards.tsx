@@ -40,7 +40,7 @@ export function BaselineCard({ plan }: { plan: Plan }) {
   return (
     <Card>
       <Text style={[styles.heading, { color: c.text }]}>{t('baseline.title')}</Text>
-      <Text style={{ color: c.text }}>{t('baseline.body', { day: plan.baseline.day, date: formatDay(plan.baseline.endsOn, { weekday: 'short', day: 'numeric', month: 'short' }) })}</Text>
+      <Text style={{ color: c.text }}>{t('baseline.body', { day: plan.baseline.day, date: formatDay(plan.baseline.endsOn) })}</Text>
       <Text style={{ color: c.muted }}>{t('baseline.estimate', { kcal: fmt0(plan.estimate) })}</Text>
     </Card>
   );
