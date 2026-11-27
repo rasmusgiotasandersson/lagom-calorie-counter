@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OpenRouterModel, ProviderError, parseActivity, parseJsonContent, parseLeftovers, parseLinks, parseRecognition, recognitionSystemPrompt } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseJsonContent, parseLeftovers, parseLinks, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -90,6 +90,17 @@ describe('parsing model output', () => {
 });
 
 describe('prompts', () => {
+  it('label earlier items by meal, only with words that can refer to them', () => {
+    const item = (label: string, grams: number) => ({ item: { id: label, label, grams, via: 'photo' as const, loggedAt: 1 } });
+    const earlier = { now: '2026-11-27 10:00', meals: [{ when: '2026-11-27 08:00', items: [item('Skorpa', 20), item('Bregott', 4.6)] }, { when: '2026-11-26 08:00', items: [item('Kaffe', 200)] }] };
+    const text = recallUserText('en till skorpa', [], earlier);
+    expect(text).toContain('Meal A, 2026-11-27 08:00: A1 Skorpa 20 g; A2 Bregott 5 g');
+    expect(text).toContain('Meal B, 2026-11-26 08:00: B1 Kaffe 200 g');
+    expect(recallUserText('', [], earlier)).not.toContain('Skorpa');
+    expect(recognitionUserText([], undefined, earlier)).not.toContain('Skorpa');
+    const items = [{ name: 'a', grams: 1, kind: 'primitive', repeats: 'b1' }, { name: 'b', grams: 1, kind: 'primitive', repeats: '' }, { name: 'c', grams: 1, kind: 'primitive', repeats: 'C1' }];
+    expect(parseRecognition({ items }, earlier).map((i) => i.repeats)).toEqual([3, undefined, undefined]);
+  });
   it('name the answer language', () => {
     expect(recognitionSystemPrompt('sv')).toContain('in Swedish');
     expect(recognitionSystemPrompt('en')).toContain('in English');

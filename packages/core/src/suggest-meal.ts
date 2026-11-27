@@ -19,7 +19,7 @@ import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import type { FoodDatabase, FoodLinker, FoodMatch, ImageInput, LabelReader, ProductSource, RecallModel, RecallRequest, RecipeDecomposer, RecognitionRequest, RecognitionResult, TokenUsage, VisionModel } from './ports';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
 import { labelPer100, packageAmountEaten, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, type ModelProfile } from './suggest';
 
@@ -99,12 +99,12 @@ export interface PackageHelp {
 type ResolveDeps = Omit<SuggestDeps, 'vision'>;
 
 export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest, help: PackageHelp = {}): Promise<MealSuggestion> {
-  return resolveSuggestion(deps, await deps.vision.recognize(request), request.locale, 'recognize', request.note, help);
+  return resolveSuggestion(deps, await deps.vision.recognize(request), request.locale, 'recognize', request.note, help, request.earlier);
 }
 
 /** The same suggestion from the user's own words (spec: Day completion, filling gaps). */
 export async function suggestFromRecall(deps: ResolveDeps & { readonly recall: RecallModel }, request: RecallRequest, help: PackageHelp = {}): Promise<MealSuggestion> {
-  return resolveSuggestion(deps, await deps.recall.recall(request), request.locale, 'recall', request.text, help);
+  return resolveSuggestion(deps, await deps.recall.recall(request), request.locale, 'recall', request.text, help, request.earlier);
 }
 
 /** Own products first: they are confirmed, instant and work offline. A failing lookup is the same as finding nothing. */
@@ -289,18 +289,43 @@ async function linkFoods(
   return { links, products: picked, plainer };
 }
 
-async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp): Promise<MealSuggestion> {
+/**
+ * An earlier item the user's words refer back to, copied with its food, or with a copy of its dish so that editing one
+ * meal never changes the other. The amount is the model's: the earlier one times how many now.
+ */
+function repeated(deps: ResolveDeps, from: EarlierItem, item: MealItem, grams: number): { item: MealItem; recipe?: Recipe } | undefined {
+  const ref = from.item.ref;
+  if (!ref || !(grams > 0)) return undefined;
+  const copy = { ...item, label: from.item.label, grams: Math.round(grams) };
+  if (ref.kind === 'food') return { item: { ...copy, ref } };
+  if (!from.recipe) return undefined;
+  const t = deps.now();
+  const recipe: Recipe = { ...from.recipe, id: deps.newId(), createdAt: t, updatedAt: t };
+  return { item: { ...copy, ref: { kind: 'recipe', recipeId: recipe.id } }, recipe };
+}
+
+async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier): Promise<MealSuggestion> {
   const note = userText?.trim();
   const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
   const base = suggestedItems(recognition, deps.profile, deps.newId, { via: purpose === 'recall' ? 'recall' : 'photo', at: deps.now() });
   const recipes: Recipe[] = [];
   const unmatchedIngredients: string[] = [];
   const read = await readPackage(deps, recognition, locale, help, calls);
+  const before = earlierItems(earlier);
 
   // First what each item is made of, then all names are linked to foods at once, in a single call for the whole meal.
   const drafts = await Promise.all(
     base.map(async (item, i): Promise<Draft> => {
-      const { kind, pack } = recognition.items[i]!;
+      const { kind, pack, repeats } = recognition.items[i]!;
+      const from = repeats !== undefined ? before[repeats - 1] : undefined;
+      if (from) {
+        const r = repeated(deps, from, item, recognition.items[i]!.grams);
+        if (r) {
+          if (r.recipe) recipes.push(r.recipe);
+          return { done: { item: r.item, kind, candidates: [] } };
+        }
+        item = { ...item, label: from.item.label }; // never linked: look its name up like any other
+      }
       if (pack) {
         // A package's weight is known rather than judged from the photo, so the photo correction does not apply.
         if (pack.count !== undefined) item = { ...item, grams: Math.round(recognition.items[i]!.grams) };

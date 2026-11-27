@@ -6,6 +6,7 @@
  */
 
 import type {
+  Earlier,
   ActivityFields,
   ActivityReader,
   ActivityResult,
@@ -32,7 +33,7 @@ import type {
   TokenUsage,
   VisionModel,
 } from '@scc/core';
-import { normalizeBarcode } from '@scc/core';
+import { earlierLabels, normalizeBarcode } from '@scc/core';
 import {
   ACTIVITY_SCHEMA,
   DECOMPOSITION_SCHEMA,
@@ -97,21 +98,22 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
   async recognize(request: RecognitionRequest): Promise<RecognitionResult> {
     const { image, locale, hints } = request;
     const note = request.note?.trim() || undefined;
+    const earlier = note && request.earlier?.meals.length ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recognitionSystemPrompt(locale, note !== undefined, request.packages) },
         {
           role: 'user',
           content: [
-            { type: 'text', text: recognitionUserText(hints, note) },
+            { type: 'text', text: recognitionUserText(hints, note, earlier) },
             imagePart(image),
             ...(request.more ?? []).map(imagePart),
           ],
         },
       ],
-      note || request.packages ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true }) : RECOGNITION_SCHEMA,
+      note || request.packages ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined }) : RECOGNITION_SCHEMA,
     );
-    return { items: parseRecognition(json), modelId, usage };
+    return { items: parseRecognition(json, earlier), modelId, usage };
   }
 
   async decompose(request: DecompositionRequest): Promise<DecompositionResult> {
@@ -137,15 +139,16 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
   }
 
   async recall(request: RecallRequest): Promise<RecognitionResult> {
+    const earlier = request.text.trim() && request.earlier?.meals.length ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recallSystemPrompt(request.locale) },
-        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints) }, ...request.images.map(imagePart)] },
+        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier) }, ...request.images.map(imagePart)] },
       ],
-      itemSchema('food_recall', { amountFrom: true, packages: true }),
+      itemSchema('food_recall', { amountFrom: true, packages: true, repeats: earlier !== undefined }),
     );
     // Without photos no weight can come from one, whatever the model says; and unmarked weights are the user's.
-    const items = parseRecognition(json).map((i) => ({ ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: request.images.length && i.amountFrom === 'photo' ? ('photo' as const) : ('text' as const) }));
+    const items = parseRecognition(json, earlier).map((i) => ({ ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: request.images.length && i.amountFrom === 'photo' ? ('photo' as const) : ('text' as const) }));
     return { items, modelId, usage };
   }
 
@@ -238,8 +241,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Validate and clamp; drop items that cannot be used rather than failing the whole photo. */
-export function parseRecognition(json: unknown): RecognizedItem[] {
+export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedItem[] {
   if (!isObj(json) || !Array.isArray(json.items)) throw new ProviderError('Recognition output has no items array');
+  const labels = earlierLabels(earlier);
   const out: RecognizedItem[] = [];
   for (const it of json.items) {
     if (!isObj(it) || typeof it.name !== 'string' || it.name.trim() === '' || !finite(it.grams) || it.grams <= 0) continue;
@@ -249,10 +253,17 @@ export function parseRecognition(json: unknown): RecognizedItem[] {
       confidence: finite(it.confidence) ? Math.min(1, Math.max(0, it.confidence)) : 0.5,
       kind: it.kind === 'composite' ? 'composite' : 'primitive',
       ...(it.amountFrom === 'photo' || it.amountFrom === 'text' ? { amountFrom: it.amountFrom } : {}),
+      ...repeatOf(it.repeats, labels),
       ...parsePackage(it),
     });
   }
   return out;
+}
+
+/** The label the model gave, as the earlier item's number from 1; unknown labels count as none. */
+function repeatOf(v: unknown, labels: readonly string[]): { repeats: number } | object {
+  const k = typeof v === 'string' ? labels.indexOf(v.trim().toUpperCase()) : -1;
+  return k >= 0 ? { repeats: k + 1 } : {};
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);

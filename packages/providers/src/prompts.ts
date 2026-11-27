@@ -3,7 +3,7 @@
  * asked. The benchmark imports these too, so it measures exactly what the app sends.
  */
 
-import type { DecompositionRequest, Locale } from '@scc/core';
+import { earlierLabels, type DecompositionRequest, type Earlier, type Locale } from '@scc/core';
 
 /** English name of a language, for telling the model what language to answer in. */
 export function languageName(locale: Locale): string {
@@ -55,8 +55,24 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
   ].join('\n');
 }
 
-export function recognitionUserText(hints: readonly string[], note?: string): string {
-  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`] : [])];
+/**
+ * The person's recent meals with every item numbered, so that words referring back to one ("en till skorpa") can be
+ * answered with the item itself. Empty without any.
+ */
+export function earlierText(earlier: Earlier | undefined): string[] {
+  if (!earlier?.meals.length) return [];
+  const labels = earlierLabels(earlier);
+  let n = 0;
+  const meals = earlier.meals.map((m, i) => `Meal ${String.fromCharCode(65 + i)}, ${m.when}: ${m.items.map((e) => `${labels[n++]} ${e.item.label} ${Math.round(e.item.grams)} g`).join('; ')}`);
+  return [
+    `The person's recent meals, newest first. It is now ${earlier.now}.`,
+    ...meals,
+    'When their words refer back to something they had before (another one, more of, the same as; in Swedish "en till", "mer", "samma som igår"), list each earlier item it means with repeats set to its label (such as B2), its name as listed, and grams set to its earlier weight times how many now. A food that was eaten with something on or in it comes with it again: what was spread on it, topped on it, filled or poured in it (butter, cheese, jam, sauce, milk in coffee), unless the words say otherwise. So "en till skorpa", after a rusk with butter and cheese, repeats the rusk, the butter and the cheese. Nothing else from that meal comes along unless the words say so. Take the latest such meal unless the words say which. For every other item, repeats is "".',
+  ];
+}
+
+export function recognitionUserText(hints: readonly string[], note?: string, earlier?: Earlier): string {
+  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`, ...earlierText(earlier)] : [])];
   if (hints.length === 0) return ask.join('\n');
   return [
     ...ask,
@@ -109,9 +125,10 @@ export function recallSystemPrompt(locale: Locale): string {
   ].join('\n');
 }
 
-export function recallUserText(text: string, hints: readonly string[]): string {
+export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier): string {
   return [
     `What the person wrote:\n${text.trim() || '(no text, see the photos)'}`,
+    ...(text.trim() && earlier?.meals.length ? [earlierText(earlier).join('\n')] : []),
     ...(hints.length ? [`For reference, the person often logs: ${hints.join('; ')}. These are hints for naming only.`] : []),
   ].join('\n\n');
 }
@@ -125,12 +142,13 @@ const PACKAGE_FIELDS = {
 };
 
 /** A list of items with more fields per item than the plain recognition. */
-export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean }) {
+export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean }) {
   const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
   const properties = {
     ...base,
     ...(add.amountFrom ? { amountFrom: { type: 'string', enum: ['photo', 'text'] } } : {}),
     ...(add.packages ? PACKAGE_FIELDS : {}),
+    ...(add.repeats ? { repeats: { type: 'string' } } : {}),
   };
   return {
     name,

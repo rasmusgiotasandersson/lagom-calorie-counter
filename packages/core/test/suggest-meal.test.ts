@@ -154,3 +154,35 @@ describe('linking with a model', () => {
     }
   });
 });
+
+describe('words that refer back to an earlier meal', () => {
+  const at = { via: 'photo' as const, loggedAt: 1 };
+  const recipe = { id: 'r1', name: 'Kardemummaskorpa med Bregott och hårdost', ingredients: [{ foodId: 'lmv:1', grams: 20 }], createdAt: 1, updatedAt: 1 };
+  const earlier = {
+    now: '2026-11-27 10:00',
+    meals: [
+      { when: '2026-11-27 08:00', items: [{ item: { id: 'a', label: 'Kardemummaskorpa med Bregott och hårdost', grams: 35, ref: { kind: 'recipe' as const, recipeId: 'r1' }, ...at }, recipe }, { item: { id: 'b', label: 'Kaffe', grams: 200, ref: { kind: 'food' as const, foodId: 'lmv:5' }, ...at } }] },
+      { when: '2026-11-26 08:00', items: [{ item: { id: 'c', label: 'Okänt', grams: 50, ...at } }] },
+    ],
+  };
+  const said = (items: { name: string; grams: number; repeats?: number }[]) =>
+    deps({ recall: { async recall() { return { modelId: 'v', usage, items: items.map((i) => ({ ...i, confidence: 1, kind: 'primitive' as const, amountFrom: 'text' as const })) }; } } } as Partial<SuggestDeps>) as SuggestDeps & { recall: never };
+
+  it('copies the earlier item, a dish as a copy of its own so that the meals stay apart, with the new amount', async () => {
+    const s = await suggestFromRecall(said([{ name: 'skorpa', grams: 70, repeats: 1 }, { name: 'kaffe', grams: 200, repeats: 2 }]), { text: 'två till skorpor och kaffe', images: [], locale: 'sv', hints: [], earlier });
+    const [skorpa, kaffe] = s.items.map((i) => i.item);
+    expect(skorpa).toMatchObject({ label: 'Kardemummaskorpa med Bregott och hårdost', grams: 70, ref: { kind: 'recipe' } });
+    expect(s.recipes).toHaveLength(1);
+    expect(s.recipes[0]).toMatchObject({ name: recipe.name, ingredients: recipe.ingredients });
+    expect(s.recipes[0]!.id).not.toBe('r1');
+    expect(skorpa!.ref).toEqual({ kind: 'recipe', recipeId: s.recipes[0]!.id });
+    expect(kaffe).toMatchObject({ label: 'Kaffe', grams: 200, ref: { kind: 'food', foodId: 'lmv:5' } });
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recall']);
+  });
+
+  it('looks up an earlier item that has no food by its name, and ignores a number that is not there', async () => {
+    const s = await suggestFromRecall(said([{ name: 'grej', grams: 50, repeats: 3 }, { name: 'kokt potatis', grams: 100, repeats: 9 }]), { text: 'samma som igår', images: [], locale: 'sv', hints: [], earlier });
+    expect(s.items[0]!.item).toMatchObject({ label: 'Okänt' });
+    expect(s.items[1]!.item).toMatchObject({ label: 'kokt potatis', ref: { kind: 'food', foodId: 'lmv:1' } });
+  });
+});

@@ -151,6 +151,7 @@ The weigh-ins are assumed evenly spread over the period; the uncertainty is the 
 - Pass the user's recent and frequently logged items as a text list instead of storing photos or embeddings.
 - Hints, not constraints: the prompt says the photo takes priority, to avoid biasing toward past meals.
 - Revisit embeddings or low-res thumbnails only if text hints prove insufficient.
+- Words can refer back to an earlier meal ("en till skorpa", "två till", "samma lunch som igår"). With any words, the last week's meals (at most 12) go with the request, and an item the words mean is copied as it was logged, with what was on or in it (the rusk's butter and cheese) and nothing else from that meal unless the words say so. The amount is the earlier one times how many now. Tested 2026-11-27 on five sentences and then the rusk sentences three times each (about $0.012): after two prompt fixes all were right, including "en till skorpa" with butter and cheese and "en skorpa med bara smör" without the cheese.
 
 ## Models
 

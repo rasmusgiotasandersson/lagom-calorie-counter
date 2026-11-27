@@ -3,7 +3,7 @@
  * on-device food database, a model-backed recipe decomposer. Core logic depends only on these shapes.
  */
 
-import type { Food, Locale } from './model';
+import type { Food, Locale, MealItem, Recipe } from './model';
 import type { LabelReading, PackageReading, Product } from './products';
 import type { ActivityFields } from './profile';
 
@@ -20,7 +20,35 @@ export interface RecognizedItem {
   readonly amountFrom?: 'photo' | 'text';
   /** Set when it is a packaged product, which is looked up rather than estimated. */
   readonly pack?: PackageReading;
+  /** The user's words refer back to this earlier item ("en till skorpa"): its number in the request's `earlier`, from 1. */
+  readonly repeats?: number;
 }
+
+/** Something logged before, with its dish when it is one, so that a repeat is a copy rather than a new guess. */
+export interface EarlierItem {
+  readonly item: MealItem;
+  readonly recipe?: Recipe;
+}
+
+/**
+ * The user's recent meals, newest first, which their words may refer back to. Times are local and in words the model
+ * need not work out ("today 08:05", "yesterday 12:00", "Wednesday 25 November 12:00"): given dates, it took today's
+ * lunch for yesterday's (2026-11-27).
+ */
+export interface Earlier {
+  readonly now: string;
+  readonly meals: readonly { readonly when: string; readonly items: readonly EarlierItem[] }[];
+}
+
+/** Earlier items in the order they are numbered for the model. */
+export const earlierItems = (earlier: Earlier | undefined): readonly EarlierItem[] => earlier?.meals.flatMap((m) => m.items) ?? [];
+
+/**
+ * What the model calls an earlier item: the meal's letter and the item's place in it, "B2". Short labels tied to the
+ * meal, since with one running count it pointed at the wrong item (2026-11-27). Up to 26 meals.
+ */
+export const earlierLabels = (earlier: Earlier | undefined): readonly string[] =>
+  earlier?.meals.flatMap((m, i) => m.items.map((_, k) => `${String.fromCharCode(65 + i)}${k + 1}`)) ?? [];
 
 export interface TokenUsage {
   readonly inputTokens: number;
@@ -45,6 +73,8 @@ export interface RecognitionRequest {
   readonly more?: readonly ImageInput[];
   /** Recently and frequently logged item names, passed as hints the photo overrides (spec: Context hints). */
   readonly hints: readonly string[];
+  /** Only with a note: what it may refer back to. */
+  readonly earlier?: Earlier;
 }
 
 export interface RecognitionResult {
@@ -116,6 +146,7 @@ export interface RecallRequest {
   readonly images: readonly ImageInput[];
   readonly locale: Locale;
   readonly hints: readonly string[];
+  readonly earlier?: Earlier;
 }
 
 export interface RecallModel {

@@ -42,7 +42,7 @@ export default function MealDetail() {
     setLookup((before) => mergeLookup(before, l));
     products.load(s);
     if (s.modelId) setMeal({ ...meal, modelId: s.modelId });
-  });
+  }, id);
   const begin = rec.begin;
 
   useEffect(() => {

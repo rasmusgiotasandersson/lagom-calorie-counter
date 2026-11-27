@@ -8,15 +8,17 @@ import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
 import { detailsOf } from './capture';
 import type { EditorAction, EditorState } from './editor';
+import { loadEarlier } from './earlier';
 import { classifyError, NoApiKeyError, type SuggestErrorKind } from './errors';
 import { addCorrections, canRecognize, correctionsOf, hasUnseenNames, isOwn, mergeRecognized, noteFor, settledOf, type MealSource } from './rerecognize';
 import { productSource } from './use-products';
 
-export function useRecognize(): (source: MealSource, settled?: readonly string[]) => Promise<MealSuggestion> {
+/** `editing` is the saved meal being recognized again, which its own words must not refer back to. */
+export function useRecognize(): (source: MealSource, settled?: readonly string[], editing?: string) => Promise<MealSuggestion> {
   const data = useData();
   const secrets = useSecrets();
   return useCallback(
-    async (source, settled = []) => {
+    async (source, settled = [], editing) => {
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
@@ -25,11 +27,14 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       const help = { details: detailsOf(source.photos), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
+      // Only words can refer back to an earlier meal; a failing read just leaves them out.
+      const earlier = note.trim() ? await loadEarlier(data, Date.now(), editing).catch(() => undefined) : undefined;
+      const more = earlier ? { earlier } : {};
       const images = source.photos.map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
       const suggestion =
         images[0] && !source.recall
-          ? await suggestMeal({ ...deps, vision: model }, { image: images[0], more: images.slice(1), locale, hints, packages: true, ...(note ? { note } : {}) }, help)
-          : await suggestFromRecall({ ...deps, recall: model }, { text: note, images, locale, hints }, help);
+          ? await suggestMeal({ ...deps, vision: model }, { image: images[0], more: images.slice(1), locale, hints, packages: true, ...(note ? { note } : {}), ...more }, help)
+          : await suggestFromRecall({ ...deps, recall: model }, { text: note, images, locale, hints, ...more }, help);
       // Tokens are spent whether or not the meal gets saved, so the ledger is written now.
       const at = Date.now();
       const entries: UsageEntry[] = suggestion.calls.map((call) => ({ ...call, at, mode: 'byok' }));
@@ -63,7 +68,7 @@ export interface Rerecognition {
 }
 
 /** `apply` makes the foods and recipes of a new answer available, before its items are shown. */
-export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAction>, apply: (suggestion: MealSuggestion) => Promise<void>): Rerecognition {
+export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAction>, apply: (suggestion: MealSuggestion) => Promise<void>, editing?: string): Rerecognition {
   const recognize = useRecognize();
   const [source, setSource] = useState<MealSource | null>(null);
   const [known, setKnown] = useState<readonly string[]>([]);
@@ -94,7 +99,7 @@ export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAc
     setError(null);
     setFoundNothing(false);
     try {
-      const suggestion = await recognize(next, settledOf(state));
+      const suggestion = await recognize(next, settledOf(state), editing);
       failed.current = null;
       if (suggestion.items.length === 0) {
         // An empty answer would silently remove everything; the meal stays as it was.
