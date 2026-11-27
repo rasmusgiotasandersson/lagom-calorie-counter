@@ -49,6 +49,11 @@ describe('recognizing again', () => {
     expect(mergeRecognized(s, answer(item('n', 'kyckling'))).map((e) => e.item.id)).toEqual(['n', 'a']);
   });
 
+  it('does not add it twice when the user\'s words renamed it and the answer has its amount', () => {
+    const s = editorReducer(initialState([toEditItem(item('a', 'mandel', 67))]), { type: 'setGrams', id: 'a', grams: 40 });
+    expect(mergeRecognized(s, answer(item('n', 'rostade saltade mandlar', 40))).map((e) => e.item.id)).toEqual(['n']);
+  });
+
   it('a renamed item gives up its old food but keeps what was left of it', () => {
     let s = initialState([toEditItem(item('a', 'ris', 50, { servedGrams: 100 }))]);
     s = rename(s, 'a', 'bulgur');

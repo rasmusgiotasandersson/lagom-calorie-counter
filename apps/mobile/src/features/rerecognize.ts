@@ -68,15 +68,22 @@ export function mergeRecognized(state: EditorState, items: MealSuggestion['items
     return i < 0 ? undefined : old.splice(i, 1)[0];
   };
   const earliest = Math.min(...state.items.map((e) => e.item.loggedAt));
+  // Answer items that are none of the earlier ones by name.
+  const fresh = new Set<EditItem>();
   const merged = items.map((s): EditItem => {
     const before = take(s.item.label);
     if (before && before.touched && !hasNewLabel(before)) return before;
     const loggedAt = before?.item.loggedAt ?? (Number.isFinite(earliest) ? earliest : s.item.loggedAt);
     const item: MealItem = { ...s.item, loggedAt };
-    return toEditItem(before && before.item.servedGrams !== undefined ? withEatenShare({ ...item, servedGrams: item.grams }, before.share) : item, s.kind);
+    const e = toEditItem(before && before.item.servedGrams !== undefined ? withEatenShare({ ...item, servedGrams: item.grams }, before.share) : item, s.kind);
+    if (!before) fresh.add(e);
+    return e;
   });
-  // Never lose what the user set, even if the new answer has another name for it.
-  return [...merged, ...old.filter((e) => e.touched && !isOwn(e) && !hasNewLabel(e)), ...state.items.filter(isOwn)];
+  // Never lose what the user set. A new name in the answer with exactly that amount is the same food under the name the user's
+  // words now give it (mandel became rostade saltade mandlar), so it is not added twice.
+  const answered = new Set([...fresh].map((e) => Math.round(e.item.servedGrams ?? e.item.grams)));
+  const lost = old.filter((e) => e.touched && !isOwn(e) && !hasNewLabel(e) && !answered.has(amountOf(e)));
+  return [...merged, ...lost, ...state.items.filter(isOwn)];
 }
 
 /** Names the user changed that the model has not seen yet. */
