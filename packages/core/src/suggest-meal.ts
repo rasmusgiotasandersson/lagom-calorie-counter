@@ -8,8 +8,9 @@
  *    a recipe the user can view and edit. Decompositions run in parallel; one failing leaves only that item
  *    unresolved.
  * 4. A packaged product is looked up instead: among the products the user has logged before, then in a product
- *    database. A sure match is linked with its label's nutrients and its package's size; otherwise the candidates are
- *    offered and the plain food stands in until one is chosen. With no candidate it is treated as a primitive item.
+ *    database. A sure match is linked with its label's nutrients and its package's size; otherwise
+ *    the model is asked which it is, in the same call that links foods. If it finds none, the plain food stands in and
+ *    the candidates are offered. With no candidate it is treated as a primitive item.
  *    When the photos show the label of the one package in them, the label is read instead of looked up.
  * Every model call's usage is returned, for the usage ledger.
  */
@@ -19,7 +20,7 @@ import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
 import type { FoodDatabase, FoodLinker, FoodMatch, ImageInput, LabelReader, ProductSource, RecallModel, RecallRequest, RecipeDecomposer, RecognitionRequest, RecognitionResult, TokenUsage, VisionModel } from './ports';
-import { labelPer100, packageAmountEaten, packageLabel, productFromLabel, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
+import { labelPer100, packageAmountEaten, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, type ModelProfile } from './suggest';
 
 export interface SuggestDeps {
@@ -176,8 +177,10 @@ type Draft =
   | {
       readonly item: MealItem;
       readonly extra: { readonly kind: 'primitive' | 'composite'; readonly pack?: PackageReading; readonly products?: readonly Product[] };
-      /** The name to link to a food, when it is not the label: a package's product without its brand. */
+      /** The name to link to a food, when it is not the label: for a package, what the model called it before it was named by its label. */
       readonly linkName?: string;
+      /** A package whose product is not sure from its name: the model is asked which of these it is. */
+      readonly ask?: readonly Product[];
       readonly ingredients?: readonly { readonly name: string; readonly grams: number }[];
       readonly candidates?: readonly FoodMatch[];
     };
@@ -199,8 +202,35 @@ const BY_NAME = 5;
  * another kind is ignored. When nothing in the list fits, the model gives a plainer name instead (manchego: hårdost),
  * which the matcher looks up. Without a linker, or when its call fails or finds nothing, the matcher's best is used.
  */
-async function linkFoods(deps: ResolveDeps, all: readonly string[], locale: Locale, calls: ModelCall[]): Promise<ReadonlyMap<string, Link>> {
-  const names = [...new Set(all)];
+interface ProductAsk {
+  /** The draft it belongs to. */
+  readonly at: number;
+  readonly pack: PackageReading;
+  readonly options: readonly Product[];
+  /** The generic food's name, linked by the matcher alone, for when the model finds no product or fails. */
+  readonly stand: string;
+}
+
+/** What the reading on a package says, for the model: the size printed may differ from the product's. */
+const askName = (pack: PackageReading) => [packageLabel(pack), pack.size].filter(Boolean).join(', ');
+const optionName = (p: Product) => [productName(p), p.packageAmount !== undefined ? `${p.packageAmount} ${p.basis}` : undefined].filter(Boolean).join(', ');
+
+async function linkFoods(
+  deps: ResolveDeps,
+  all: readonly string[],
+  locale: Locale,
+  calls: ModelCall[],
+  productAsks: readonly ProductAsk[] = [],
+): Promise<{
+  readonly links: ReadonlyMap<string, Link>;
+  /** By draft: the product the model chose, or the generic food it named when none is the same product. */
+  readonly products: ReadonlyMap<number, Product>;
+  readonly plainer: ReadonlyMap<number, Link>;
+}> {
+  const picked = new Map<number, Product>();
+  const plainer = new Map<number, Link>();
+  const names = [...new Set([...all, ...productAsks.map((p) => p.stand)])];
+  const asked = new Set(all);
   const lists = await Promise.all(
     names.map(async (name) => {
       const found = await findFoods(deps.foods, name, locale, 50);
@@ -214,11 +244,27 @@ async function linkFoods(deps: ResolveDeps, all: readonly string[], locale: Loca
     }),
   );
   const chosen = new Map<string, FoodMatch>();
-  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => (a.list[0]?.score ?? 0) < EXACT_SCORE);
-  if (deps.linker && ask.length) {
+  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && (a.list[0]?.score ?? 0) < EXACT_SCORE);
+  if (deps.linker && (ask.length || productAsks.length)) {
     try {
-      const r = await deps.linker.link({ items: ask.map((a) => ({ name: a.name, options: a.list.map((m) => foodName(m.food, locale)) })), locale });
+      const r = await deps.linker.link({
+        items: [
+          ...ask.map((a) => ({ name: a.name, options: a.list.map((m) => foodName(m.food, locale)) })),
+          ...productAsks.map((p) => ({ name: askName(p.pack), options: p.options.map(optionName), product: true })),
+        ],
+        locale,
+      });
       calls.push({ purpose: 'link', modelId: r.modelId, usage: r.usage });
+      await Promise.all(
+        productAsks.map(async (p, k) => {
+          const { option, plainer: plain } = r.picks[ask.length + k] ?? {};
+          const product = option === undefined ? undefined : p.options[option];
+          if (product) return void picked.set(p.at, product);
+          // None is the same product: the generic food the model names stands in, if the matcher agrees on its kind.
+          const food = plain ? (await findFoods(deps.foods, plain, locale, 1))[0] : undefined;
+          if (food && food.score >= AUTO_MATCH_THRESHOLD) plainer.set(p.at, { foodId: food.food.id, candidates: [food] });
+        }),
+      );
       await Promise.all(
         ask.map(async (a, i) => {
           const { option, plainer } = r.picks[i] ?? {};
@@ -232,7 +278,7 @@ async function linkFoods(deps: ResolveDeps, all: readonly string[], locale: Loca
       // the matcher's choice stands
     }
   }
-  return new Map(
+  const links = new Map(
     names.map((name, i) => {
       const list = lists[i]!;
       const top = chosen.get(name) ?? (list[0] && list[0].score >= AUTO_MATCH_THRESHOLD ? list[0] : undefined);
@@ -240,6 +286,7 @@ async function linkFoods(deps: ResolveDeps, all: readonly string[], locale: Loca
       return [name, { ...(top ? { foodId: top.food.id } : {}), candidates }] as const;
     }),
   );
+  return { links, products: picked, plainer };
 }
 
 async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp): Promise<MealSuggestion> {
@@ -262,8 +309,9 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
           const grams = packageAmountEaten(pack, sure ?? options[0]) ?? item.grams;
           const named = { ...item, label: packageLabel(pack), grams };
           if (sure) return { done: { item: { ...named, ref: { kind: 'food', foodId: sure.id } }, kind: 'primitive', candidates: [], pack, products: options } };
-          // Not sure which product: the plain food stands in, so the item counts, while the products are offered to choose.
-          return { item: named, extra: { kind: 'primitive', pack, products: options }, linkName: pack.product };
+          // Not sure from the name: the model is asked which product it is. Until one is chosen the plain food stands in,
+          // so the item counts, and the products are offered to choose.
+          return { item: named, extra: { kind: 'primitive', pack, products: options }, linkName: item.label, ask: options };
         }
         item = { ...item, grams: packageAmountEaten(pack, undefined) ?? item.grams };
       }
@@ -284,14 +332,20 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       }
     }),
   );
-  const names = drafts.flatMap((d) => ('done' in d ? [] : d.ingredients ? d.ingredients.map((x) => x.name) : [d.linkName ?? d.item.label]));
-  const links = await linkFoods(deps, names, locale, calls);
+  const names = drafts.flatMap((d) => ('done' in d || d.ask ? [] : d.ingredients ? d.ingredients.map((x) => x.name) : [d.linkName ?? d.item.label]));
+  const asks = drafts.flatMap((d, i) => ('ask' in d && d.ask && d.extra.pack ? [{ at: i, pack: d.extra.pack, options: d.ask, stand: d.linkName ?? d.item.label }] : []));
+  const { links, products, plainer } = await linkFoods(deps, names, locale, calls, asks);
 
   const items = drafts.map((d): SuggestedItem => {
     if ('done' in d) return d.done;
     const { item, extra } = d;
     if (!d.ingredients) {
-      const link = links.get(d.linkName ?? item.label)!;
+      const chosen = products.get(drafts.indexOf(d));
+      if (chosen && extra.pack) {
+        const grams = packageAmountEaten(extra.pack, chosen) ?? item.grams;
+        return { item: { ...item, grams, ref: { kind: 'food', foodId: chosen.id } }, candidates: [], ...extra };
+      }
+      const link = plainer.get(drafts.indexOf(d)) ?? links.get(d.linkName ?? item.label)!;
       return { item: link.foodId ? { ...item, ref: { kind: 'food', foodId: link.foodId } } : item, candidates: link.candidates, ...extra };
     }
     const missing: { name: string; grams: number }[] = [];

@@ -81,10 +81,13 @@ export interface RecipeDecomposer {
   decompose(request: DecompositionRequest): Promise<DecompositionResult>;
 }
 
-/** Chooses, for each name, the food that is nearest to it in nutrition. */
+/**
+ * Chooses, for each name, the food that is nearest to it in nutrition. An item marked as a package is a product read off
+ * its package, and its options are products: there the same product is wanted, or none.
+ */
 export interface FoodLinker {
   link(request: {
-    readonly items: readonly { readonly name: string; readonly options: readonly string[] }[];
+    readonly items: readonly { readonly name: string; readonly options: readonly string[]; readonly product?: boolean }[];
     readonly locale: Locale;
   }): Promise<{
     /** By position of the item: an index into its options, or, when none is close, a plainer name to look up. */

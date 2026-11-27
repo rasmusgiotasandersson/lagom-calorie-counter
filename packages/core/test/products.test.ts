@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type PackageReading, type Product } from '../src';
+import { ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product } from '../src';
 
 const product = (id: string, brand: string, name: string, kcal: number, over: Partial<Product> = {}): Product => ({
   id: `product:${id}`, brand, name, basis: 'g', per100g: { ENERC_KCAL: kcal }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1, ...over,
@@ -79,7 +79,7 @@ describe('suggestMeal with packages', () => {
     get: async () => undefined,
     getMany: async () => new Map(),
   };
-  const run = (pack: PackageReading, own: Product[], search: () => Promise<Product[]>) => {
+  const run = (pack: PackageReading, own: Product[], search: () => Promise<Product[]>, linker?: FoodLinker) => {
     let n = 0;
     const usage = { inputTokens: 1, outputTokens: 1 };
     return suggestMeal(
@@ -88,6 +88,7 @@ describe('suggestMeal with packages', () => {
         decomposer: { decompose: async () => { throw new Error('a package is never decomposed'); } },
         foods, profile: { modelId: 'v', gramsFactor: 1.12 }, newId: () => `i${n++}`, now: () => 1,
         products: { own: async () => own, source: { search, byBarcode: async () => undefined } },
+        ...(linker ? { linker } : {}),
       },
       { image: { base64: '', mimeType: 'image/jpeg' }, locale: 'sv', hints: [], packages: true },
     );
@@ -110,6 +111,30 @@ describe('suggestMeal with packages', () => {
     const s = await run(pack, [], async () => [snickers, { ...snickers, id: 'product:8', per100g: { ENERC_KCAL: 380 } }]);
     expect(s.items[0]!.item).toMatchObject({ label: 'Snickers', grams: 50, ref: { kind: 'food', foodId: 'lmv:1' } });
     expect(s.items[0]!.products).toHaveLength(2);
+  });
+  const two = async () => [snickers, { ...snickers, id: 'product:8', packageAmount: 36, per100g: { ENERC_KCAL: 380 } }];
+  const asked: { name: string; options: readonly string[]; product?: boolean }[][] = [];
+  const linker = (pick: { option?: number; plainer?: string } | 'fail'): FoodLinker => ({
+    async link(r) {
+      asked.push([...r.items]);
+      if (pick === 'fail') throw new Error('offline');
+      return { picks: r.items.map((i) => (i.product ? pick : {})), modelId: 'l', usage: { inputTokens: 1, outputTokens: 1 } };
+    },
+  });
+  it('asks the model which product it is, with the sizes, and takes that product\'s size', async () => {
+    asked.length = 0;
+    const s = await run(pack, [], two, linker({ option: 1 }));
+    expect(asked[0]).toEqual([{ name: 'Snickers', options: ['Snickers, 50 g', 'Snickers, 36 g'], product: true }]);
+    expect(s.items[0]!.item).toMatchObject({ grams: 36, ref: { kind: 'food', foodId: 'product:8' } });
+    expect(s.items[0]!.products).toHaveLength(2);
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'link']);
+  });
+  it('takes the generic food the model names when no product is the same, and the plain food when the call fails', async () => {
+    for (const l of [linker({ plainer: 'snickers choklad' }), linker('fail')]) {
+      const s = await run(pack, [], two, l);
+      expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:1' });
+      expect(s.items[0]!.products).toHaveLength(2);
+    }
   });
   it('falls back to a generic food when nothing is found or the lookup fails', async () => {
     for (const search of [async () => [], async () => { throw new Error('offline'); }]) {
