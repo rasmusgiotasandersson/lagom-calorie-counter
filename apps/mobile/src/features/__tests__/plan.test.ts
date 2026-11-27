@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Food, Lookup, Meal, Profile, WeightEntry } from '@scc/core';
-import { assembleHome, buildIntake, weekProgress } from '../plan';
+import { assembleHome, browseFrom, buildIntake, weekProgress } from '../plan';
 
 const food: Food = { id: 'f', source: 'lmv', names: { en: 'f' }, per100g: { ENERC_KCAL: 100 } };
 const lookup: Lookup = { foods: new Map([['f', food]]), recipes: new Map() };
@@ -50,5 +50,13 @@ describe('assembleHome', () => {
     expect(h.result.plan.baseline).toMatchObject({ active: true, day: 3 });
     expect(h.result.plan.weekTargetChanged).toBe(true);
     expect(h.result.plan.budget.todayEaten).toBe(500);
+  });
+});
+
+describe('browseFrom', () => {
+  it('reaches back a while before the first meal, so a new user can still add yesterday', () => {
+    expect(browseFrom('2026-11-27', undefined)).toBe('2026-09-28');
+    expect(browseFrom('2026-11-27', '2026-11-27')).toBe('2026-09-28');
+    expect(browseFrom('2026-11-27', '2026-01-01')).toBe('2026-01-01');
   });
 });

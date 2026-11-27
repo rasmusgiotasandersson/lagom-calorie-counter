@@ -96,7 +96,7 @@ export default function Today() {
         subtitle={isToday ? t('today.isToday') : undefined}
         prevLabel={t('today.prevDay')}
         nextLabel={t('today.nextDay')}
-        canPrev={day > home.firstDay}
+        canPrev={day > home.browseFrom}
         canNext={!isToday}
         onPrev={() => setViewed(stepDay(day, -1, today))}
         onNext={() => setViewed(day >= addDays(today, -1) ? null : stepDay(day, 1, today))}

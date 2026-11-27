@@ -47,6 +47,8 @@ export interface HomeData {
   readonly prefs: DayPrefs;
   /** Never after today. */
   readonly firstDay: LocalDay;
+  /** The earliest day Today can browse to: a while before the first day, so a meal forgotten then can still be added. */
+  readonly browseFrom: LocalDay;
   readonly profile: Profile | undefined;
   readonly goalRate: number | undefined;
   readonly weights: readonly WeightEntry[];
@@ -77,6 +79,14 @@ export function weekProgress(week: readonly LocalDay[], firstDay: LocalDay, toda
   return { done: days.filter((d) => completed.has(d)).length, total: days.length };
 }
 
+/** How far back Today browses before the first logged meal. Enough to catch up on missed days, not a calendar. */
+export const BROWSE_DAYS = 60;
+
+export const browseFrom = (today: LocalDay, firstDay: LocalDay | undefined): LocalDay => {
+  const back = addDays(today, -BROWSE_DAYS);
+  return firstDay !== undefined && firstDay < back ? firstDay : back;
+};
+
 export function assembleHome(raw: RawHome): HomeData {
   const completed = new Set(raw.completedDays);
   const firstDay = raw.firstDay !== undefined && raw.firstDay < raw.today ? raw.firstDay : raw.today;
@@ -95,6 +105,7 @@ export function assembleHome(raw: RawHome): HomeData {
     today: raw.today,
     prefs: raw.prefs,
     firstDay,
+    browseFrom: browseFrom(raw.today, raw.firstDay),
     profile: raw.profile,
     goalRate: raw.goalRate,
     weights: raw.weights,
@@ -119,7 +130,8 @@ export async function loadHome(data: AppData, now: number): Promise<HomeData> {
     data.getWeekTarget(weekOf(today, prefs.weekStart)[0]!),
   ]);
   const from = first !== undefined && first < today ? first : today;
-  const [meals, completedDays] = await Promise.all([data.mealsInDays(from, today), data.completedDays(from, today)]);
+  // No meal is before the first day, but a day browsed to before it can still be ticked complete.
+  const [meals, completedDays] = await Promise.all([data.mealsInDays(from, today), data.completedDays(browseFrom(today, first), today)]);
   const lookup = await loadLookup(data, meals);
   const home = assembleHome({ today, prefs, profile, goalRate, weights, meals, lookup, completedDays: completedDays.map((c) => c.day), firstDay: first, savedWeekTarget });
   if (home.result.ready && home.result.plan.weekTargetChanged) await data.saveWeekTarget(home.result.plan.weekTarget).catch(() => undefined);
