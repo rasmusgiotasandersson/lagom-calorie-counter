@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameMatchScore, suggestFromRecall, suggestMeal, type Food, type FoodDatabase, type SuggestDeps } from '../src';
+import { nameMatchScore, suggestFromRecall, suggestMeal, type Food, type FoodDatabase, type FoodLinker, type SuggestDeps } from '../src';
 
 const food = (id: string, sv: string): Food => ({ id, source: 'lmv', names: { sv }, per100g: { ENERC_KCAL: 100 } });
 const catalog = [food('lmv:1', 'Potatis kokt'), food('lmv:2', 'Köttbullar nöt stekta'), food('lmv:3', 'Gräddsås'), food('lmv:4', 'Lingonsylt'), food('lmv:5', 'Pasta kokt'), food('lmv:6', 'Köttfärssås')];
@@ -118,7 +118,7 @@ describe('suggestMeal', () => {
 
 describe('linking with a model', () => {
   const asked: { name: string; options: readonly string[] }[][] = [];
-  const linker = (pick: (name: string, options: readonly string[]) => number | undefined, plainer?: string): SuggestDeps['linker'] => ({
+  const linker = (pick: (name: string, options: readonly string[]) => number | undefined, plainer?: string): FoodLinker => ({
     async link(r) {
       asked.push([...r.items]);
       return { picks: r.items.map((i) => { const option = pick(i.name, i.options); return option === undefined ? (plainer ? { plainer } : {}) : { option }; }), modelId: 'l', usage };
