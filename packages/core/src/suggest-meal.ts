@@ -9,7 +9,7 @@
  *    unresolved.
  * 4. A packaged product is looked up instead: among the products the user has logged before, then in a product
  *    database. A sure match is linked with its label's nutrients and its package's size; otherwise the candidates are
- *    offered. With no candidate it is treated as a primitive item.
+ *    offered and the plain food stands in until one is chosen. With no candidate it is treated as a primitive item.
  *    When the photos show the label of the one package in them, the label is read instead of looked up.
  * Every model call's usage is returned, for the usage ledger.
  */
@@ -175,7 +175,9 @@ type Draft =
   | { readonly done: SuggestedItem }
   | {
       readonly item: MealItem;
-      readonly extra: { readonly kind: 'primitive' | 'composite'; readonly pack?: PackageReading };
+      readonly extra: { readonly kind: 'primitive' | 'composite'; readonly pack?: PackageReading; readonly products?: readonly Product[] };
+      /** The name to link to a food, when it is not the label: a package's product without its brand. */
+      readonly linkName?: string;
       readonly ingredients?: readonly { readonly name: string; readonly grams: number }[];
       readonly candidates?: readonly FoodMatch[];
     };
@@ -259,7 +261,9 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
         if (options.length) {
           const grams = packageAmountEaten(pack, sure ?? options[0]) ?? item.grams;
           const named = { ...item, label: packageLabel(pack), grams };
-          return { done: { item: sure ? { ...named, ref: { kind: 'food', foodId: sure.id } } : named, kind: 'primitive', candidates: [], pack, products: options } };
+          if (sure) return { done: { item: { ...named, ref: { kind: 'food', foodId: sure.id } }, kind: 'primitive', candidates: [], pack, products: options } };
+          // Not sure which product: the plain food stands in, so the item counts, while the products are offered to choose.
+          return { item: named, extra: { kind: 'primitive', pack, products: options }, linkName: pack.product };
         }
         item = { ...item, grams: packageAmountEaten(pack, undefined) ?? item.grams };
       }
@@ -280,14 +284,14 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       }
     }),
   );
-  const names = drafts.flatMap((d) => ('done' in d ? [] : d.ingredients ? d.ingredients.map((x) => x.name) : [d.item.label]));
+  const names = drafts.flatMap((d) => ('done' in d ? [] : d.ingredients ? d.ingredients.map((x) => x.name) : [d.linkName ?? d.item.label]));
   const links = await linkFoods(deps, names, locale, calls);
 
   const items = drafts.map((d): SuggestedItem => {
     if ('done' in d) return d.done;
     const { item, extra } = d;
     if (!d.ingredients) {
-      const link = links.get(item.label)!;
+      const link = links.get(d.linkName ?? item.label)!;
       return { item: link.foodId ? { ...item, ref: { kind: 'food', foodId: link.foodId } } : item, candidates: link.candidates, ...extra };
     }
     const missing: { name: string; grams: number }[] = [];

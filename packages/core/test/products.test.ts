@@ -106,9 +106,9 @@ describe('suggestMeal with packages', () => {
     const s = await run(pack, [snickers], async () => { throw new Error('searched'); });
     expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'product:1' });
   });
-  it('offers the candidates unlinked when unsure', async () => {
+  it('counts the plain food and offers the candidates when unsure which product', async () => {
     const s = await run(pack, [], async () => [snickers, { ...snickers, id: 'product:8', per100g: { ENERC_KCAL: 380 } }]);
-    expect(s.items[0]!.item.ref).toBeUndefined();
+    expect(s.items[0]!.item).toMatchObject({ label: 'Snickers', grams: 50, ref: { kind: 'food', foodId: 'lmv:1' } });
     expect(s.items[0]!.products).toHaveLength(2);
   });
   it('falls back to a generic food when nothing is found or the lookup fails', async () => {
