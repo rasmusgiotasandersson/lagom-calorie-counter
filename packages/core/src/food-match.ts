@@ -129,12 +129,21 @@ export function foodMatchScore(name: string, candidate: string): number {
   // What it is, as the candidate's main food: every word before it must be accounted for or only be a group's name.
   let is = 0;
   let front: string | undefined;
+  // Found only as the end of a compound whose front the name does not have: a polkagris is not ris, a bananchips not
+  // the plain chips. Kept as a candidate, after the plain food.
+  let compound = false;
   for (const w of c.head) {
+    const before = front;
     // Kokosmjölk is not mjölk.
-    if (VARIED.has(w.text) && !(q.stated && c.number !== undefined) && front !== undefined && bestWord(front, q.head) === 0) break;
+    if (VARIED.has(w.text) && !(q.stated && c.number !== undefined) && before !== undefined && bestWord(before, q.head) === 0) break;
     front = w.front ? w.text : undefined;
-    if (!w.front) is = Math.max(is, same(q.noun, w.text));
-    if (is >= 0.7) break;
+    const here = w.front ? 0 : same(q.noun, w.text);
+    is = Math.max(is, here);
+    if (is >= 0.7) {
+      // Either split off (polka + gris) or one word ending in the name (fläskpannkaka for pannkaka).
+      compound = (before !== undefined && bestWord(before, q.head) === 0) || (here < 1 && w.text.endsWith(q.noun) && w.text.length - q.noun.length >= 3);
+      break;
+    }
     if (!GROUP.has(w.text) && !STATE.has(w.text) && !w.front && bestWord(w.text, q.head) === 0) break;
   }
   if (dryForCooked(name, candidate)) is = 0;
@@ -164,6 +173,6 @@ export function foodMatchScore(name: string, candidate: string): number {
     explained += weight * Math.max(bestText(w, q.side), bestWord(w, q.head));
   }
   const apart = q.number !== undefined && c.number !== undefined ? Math.min(0.4, Math.abs(q.number - c.number) / (q.stated ? 50 : 200)) : 0;
-  const fit = Math.max(0, (0.6 * covered) / sum + (0.4 * explained) / total - apart);
+  const fit = Math.max(0, (0.6 * covered) / sum + (0.4 * explained) / total - apart - (compound ? 0.15 : 0));
   return is >= 0.7 ? AUTO_MATCH_THRESHOLD + (1 - AUTO_MATCH_THRESHOLD) * fit : Math.min(AUTO_MATCH_THRESHOLD - 0.01, 0.55 * fit);
 }
