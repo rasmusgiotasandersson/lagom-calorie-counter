@@ -1,6 +1,7 @@
 /** Recognizing a meal, the first time and again after the user corrects a text. Shared by the screens that edit one. */
 
-import { useCallback, useRef, useState, type Dispatch } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
+import { Keyboard } from 'react-native';
 import { suggestFromRecall, suggestMeal, type MealSuggestion } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
@@ -46,6 +47,8 @@ export interface Rerecognition {
   setDraft(text: string): void;
   readonly busy: boolean;
   readonly error: SuggestErrorKind | null;
+  /** The last answer found no food, so the meal was left as it was. */
+  readonly foundNothing: boolean;
   /** After a name was edited. */
   renamed(): void;
   /** After the note was edited. */
@@ -67,24 +70,45 @@ export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAc
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SuggestErrorKind | null>(null);
+  const [foundNothing, setFoundNothing] = useState(false);
   const running = useRef(false);
+  // What the last failed attempt sent: leaving a field again with nothing new does not pay for the same call twice.
+  const failed = useRef<string | null>(null);
+  // The editor as it is when the answer arrives, not when the call started.
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
 
-  const current = (): MealSource | null => source && { ...source, note: draft, corrections: addCorrections(source.corrections, correctionsOf(state, known)) };
+  const current = (s = state): MealSource | null => source && { ...source, note: draft, corrections: addCorrections(source.corrections, correctionsOf(s, known)) };
+  const sent = (s: EditorState) => { const c = current(s); return c ? noteFor(c, settledOf(s)) : ''; };
 
-  const rerun = async () => {
+  const rerun = async (auto: boolean) => {
     const next = current();
     if (!canRecognize(next) || running.current) return;
+    if (auto && failed.current === sent(state)) return;
+    // A field left focused would take typing that the new answer then overwrites.
+    Keyboard.dismiss();
     running.current = true;
     setBusy(true);
     setError(null);
+    setFoundNothing(false);
     try {
       const suggestion = await recognize(next, settledOf(state));
+      failed.current = null;
+      if (suggestion.items.length === 0) {
+        // An empty answer would silently remove everything; the meal stays as it was.
+        setFoundNothing(true);
+        setSource(next);
+        return;
+      }
       await apply(suggestion);
-      const items = mergeRecognized(state, suggestion.items);
+      const items = mergeRecognized(latest.current, suggestion.items);
       dispatch({ type: 'reset', state: { items } });
       setSource(next);
       setKnown(items.filter((e) => !isOwn(e)).map((e) => e.item.label));
     } catch (e) {
+      failed.current = sent(state);
       setError(classifyError(e));
     } finally {
       running.current = false;
@@ -100,14 +124,17 @@ export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAc
     setDraft,
     busy,
     error,
-    renamed: () => hasUnseenNames(state) && void rerun(),
-    noteEdited: () => noteChanged && void rerun(),
-    rerun: () => void rerun(),
+    foundNothing,
+    renamed: () => hasUnseenNames(state) && void rerun(true),
+    noteEdited: () => noteChanged && void rerun(true),
+    rerun: () => void rerun(false),
     begin: useCallback((s: MealSource | null, labels: readonly string[]) => {
       setSource(canRecognize(s) ? s : null);
       setDraft(s?.note ?? '');
       setKnown(labels);
       setError(null);
+      setFoundNothing(false);
+      failed.current = null;
     }, []),
     pending: unseen && error === null && canRecognize(current()),
     toKeep: () => {

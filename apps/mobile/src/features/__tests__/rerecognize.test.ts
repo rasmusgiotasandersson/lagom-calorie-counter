@@ -54,6 +54,11 @@ describe('recognizing again', () => {
     expect(mergeRecognized(s, answer(item('n', 'rostade saltade mandlar', 40))).map((e) => e.item.id)).toEqual(['n']);
   });
 
+  it('keeps the user\'s own item when the model lists it anyway', () => {
+    const s = editorReducer(start(), { type: 'add', item: manualItem('m', 'banan') });
+    expect(mergeRecognized(s, answer(item('n1', 'ris'), item('n2', 'banan'))).map((e) => e.item.id)).toEqual(['n1', 'm']);
+  });
+
   it('a renamed item gives up its old food but keeps what was left of it', () => {
     let s = initialState([toEditItem(item('a', 'ris', 50, { servedGrams: 100 }))]);
     s = rename(s, 'a', 'bulgur');

@@ -83,7 +83,10 @@ export function mergeRecognized(state: EditorState, items: MealSuggestion['items
   // words now give it (mandel became rostade saltade mandlar), so it is not added twice.
   const answered = new Set([...fresh].map((e) => Math.round(e.item.servedGrams ?? e.item.grams)));
   const lost = old.filter((e) => e.touched && !isOwn(e) && !hasNewLabel(e) && !answered.has(amountOf(e)));
-  return [...merged, ...lost, ...state.items.filter(isOwn)];
+  // The model was told to leave out what the user added; if it listed it anyway, the user's own stays and its goes.
+  const own = state.items.filter(isOwn);
+  const taken = new Set([...lost, ...own].map((e) => key(e.item.label)));
+  return [...merged.filter((e) => !fresh.has(e) || !taken.has(key(e.item.label))), ...lost, ...own];
 }
 
 /** Names the user changed that the model has not seen yet. */

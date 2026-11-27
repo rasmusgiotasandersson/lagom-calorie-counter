@@ -197,7 +197,7 @@ export default function Review() {
       ) : null}
       <RecognitionPanel rec={rec} />
       <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source ? rec.renamed : undefined}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source && !rec.error ? rec.renamed : undefined}>
         {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
       </MealEditor>

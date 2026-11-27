@@ -52,7 +52,7 @@ export default function Recall() {
     const l = await loadLookup(data, [{ ...base.current!, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
     setLookup((before) => mergeLookup(before, l));
     products.load(s);
-    if (base.current) base.current = { ...base.current, modelId: s.modelId };
+    if (base.current && s.modelId) base.current = { ...base.current, modelId: s.modelId };
   });
 
   const suggest = async () => {
@@ -123,7 +123,7 @@ export default function Recall() {
         {day ? <Text style={{ color: c.muted }}>{t('meal.day', { date: formatDay(day) })}</Text> : null}
         <RecognitionPanel rec={rec} />
         <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
-        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source ? rec.renamed : undefined}>
+        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source && !rec.error ? rec.renamed : undefined}>
           {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
           <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
         </MealEditor>

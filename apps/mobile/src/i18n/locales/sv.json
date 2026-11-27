@@ -68,6 +68,7 @@
   "review.addManually": "Lägg till manuellt",
   "rerecognize.note": "Din text (ändra för att tolka om)",
   "rerecognize.busy": "Tolkar om…",
+  "rerecognize.nothing": "Ingen mat hittades den här gången, så måltiden är oförändrad.",
   "review.retry": "Försök igen",
   "error.noKey": "Lägg till din OpenRouter-nyckel i inställningarna för att analysera foton.",
   "error.invalidKey": "OpenRouter avvisade din nyckel. Kontrollera den i inställningarna.",

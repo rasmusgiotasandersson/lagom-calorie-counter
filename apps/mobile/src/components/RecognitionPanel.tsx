@@ -25,6 +25,7 @@ export function RecognitionPanel({ rec }: { rec: Rerecognition }) {
           <Text style={{ color: c.text }}>{t('rerecognize.busy')}</Text>
         </View>
       ) : null}
+      {rec.foundNothing ? <Text style={{ color: c.warn }}>{t('rerecognize.nothing')}</Text> : null}
       {rec.error ? (
         <View style={{ gap: spacing.xs }}>
           <Text style={{ color: c.danger }}>{t(`error.${rec.error}` as 'error.network')}</Text>

@@ -41,7 +41,7 @@ export default function MealDetail() {
     const l = await loadLookup(data, [{ ...meal, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
     setLookup((before) => mergeLookup(before, l));
     products.load(s);
-    setMeal({ ...meal, modelId: s.modelId });
+    if (s.modelId) setMeal({ ...meal, modelId: s.modelId });
   });
   const begin = rec.begin;
 
@@ -134,7 +134,7 @@ export default function MealDetail() {
       </View>
       <RecognitionPanel rec={rec} />
       <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source ? rec.renamed : undefined}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source && !rec.error ? rec.renamed : undefined}>
         {error ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={busy} disabled={state.items.length === 0} onPress={save} />
         <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} />

@@ -283,6 +283,10 @@ export const source = {
     text: 'Recognizing again…',
     note: 'Status shown with a spinner while the app identifies the food again after the user changed a text. Present continuous, ends with an ellipsis character. Max 28 characters.',
   },
+  'rerecognize.nothing': {
+    text: 'No food was found this time, so the meal is unchanged.',
+    note: 'Shown when recognizing the meal again found no food; the earlier items were kept. Calm, factual, one sentence.',
+  },
   'review.retry': {
     text: 'Try again',
     note: 'Button shown after a temporary failure (network problem or model error) that repeats the photo analysis. Imperative, max 16 characters.',
