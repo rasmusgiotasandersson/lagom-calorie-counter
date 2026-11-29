@@ -29,8 +29,10 @@ import { useProducts } from '../features/use-products';
 type Phase = { name: 'compose' } | { name: 'loading' } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
 
 /**
- * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save. Editing the words or a
- * recognized name recognizes the meal again from the same photos. A scanned product skips the model; an unknown barcode asks for photos of the package.
+ * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save. After editing the words
+ * or a recognized name, Recognize again asks the model anew from the same photos. A scanned product skips the model; an
+ * unknown barcode asks for photos of the package. Filling in a day that has passed is the same screen with the day given:
+ * its items are marked as filled in afterwards (spec: Day completion), whether they came from words or photos.
  */
 export default function Review() {
   const { t } = useTranslation();
@@ -82,11 +84,14 @@ export default function Review() {
       setDay(mealDay);
       setLogDay(mealDay);
       setAlt(mealDay === today && !isLocalDay(dayParam) ? alternativeDay(now, prefs.switchMinutes) : undefined);
-      const meal: Meal = { id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, today, now), day: mealDay, items: suggestion.items.map((s) => s.item), ...(suggestion.modelId ? { modelId: suggestion.modelId } : {}) };
+      // An earlier day being filled in: what is logged now was eaten then, so it counts as filled in afterwards.
+      const afterwards = mealDay < today;
+      const items = suggestion.items.map((s) => (afterwards && s.item.via === 'photo' ? { ...s, item: { ...s.item, via: 'recall' as const } } : s));
+      const meal: Meal = { id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, today, now), day: mealDay, items: items.map((s) => s.item), ...(suggestion.modelId ? { modelId: suggestion.modelId } : {}) };
       base.current = meal;
       setLookup(await loadLookup(data, [meal], suggestion.recipes, allOptions(choicesOf(suggestion))));
       loadProducts(suggestion);
-      dispatch({ type: 'reset', state: initialState(suggestion.items.map((s) => toEditItem(s.item, s.kind))) });
+      dispatch({ type: 'reset', state: initialState(items.map((s) => toEditItem(s.item, s.kind))) });
       setPhase({ name: 'ready', recognisedNothing: suggestion.items.length === 0 });
     },
     [data, dayParam, loadProducts],
@@ -142,6 +147,12 @@ export default function Review() {
   if (phase.name === 'compose') {
     return (
       <ScrollView contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
+        {isLocalDay(dayParam) ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{t('recall.forDay', { date: formatDay(dayParam) })}</Text>
+            <Text style={{ color: c.muted }}>{t('recall.intro')}</Text>
+          </View>
+        ) : null}
         {scanned ? <Text style={{ color: c.text, fontSize: 16 }}>{t('compose.unknownBarcode')}</Text> : null}
         <PhotoStrip photos={photos} onChange={setPhotos} />
         <Text style={{ color: c.muted }}>{t('compose.photos.hint')}</Text>

@@ -575,10 +575,6 @@ export const source = {
     text: 'Count toward {{date}} instead',
     note: 'One-tap button on the review screen, shown only when the meal is logged close to the time the day switches (e.g. 03:30 when days start at 04:00), to choose the other day. {{date}} is a weekday and date formatted for the locale. Max 40 characters.',
   },
-  'recall.title': {
-    text: 'Fill in what is missing',
-    note: 'Title of the screen where the user types what they ate and forgot to log. Max 26 characters.',
-  },
   'recall.forDay': {
     text: 'For {{date}}',
     note: 'Line at the top of the fill-in screen that says which day the items will be added to. {{date}} is a weekday and date formatted for the locale.',
@@ -587,21 +583,9 @@ export const source = {
     text: 'Describe what you ate or drank, with amounts the way you would say them. Add photos if you have them.',
     note: 'Instruction above the text box on the fill-in screen. Plain, friendly. Two short sentences.',
   },
-  'recall.placeholder': {
-    text: '1 apple and one small standard Snickers',
-    note: 'Example text shown greyed out inside the empty text box, to show how a description can look: casual, with amounts in everyday units. Replace with an equally natural example in the target language (any common snack or food works).',
-  },
-  'recall.photos': {
-    text: 'Photos (optional)',
-    note: 'Heading above the optional photos on the fill-in screen. Max 24 characters.',
-  },
   'recall.removePhoto': {
     text: 'Remove photo',
     note: 'Accessibility label (read aloud, not shown) of the small x button on a photo thumbnail.',
-  },
-  'recall.suggest': {
-    text: 'Suggest items',
-    note: 'Main button on the fill-in screen that sends the text (and photos) to the AI model and shows the resulting items for editing. Imperative, max 20 characters.',
   },
   'recall.analyzing': {
     text: 'Reading your description…',

@@ -11,11 +11,10 @@ simple-calorie-counter/
 │       ├── src/app/         Screens; each file is a route (Expo Router)
 │       │   ├── _layout.tsx  Navigation stack, data provider, saved language
 │       │   ├── index.tsx    Today: totals, today's meals, take or choose a photo
-│       │   ├── review.tsx   Photo and/or words, then editing the suggestion before saving
+│       │   ├── review.tsx   Photo and/or words, then editing the suggestion before saving; also filling in an earlier day
 │       │   ├── meal/[id].tsx A saved meal: edit or delete
 │       │   ├── leftovers.tsx What was left of a meal: shares by hand or from a photo
 │       │   ├── scan.tsx     Scanning a barcode
-│       │   ├── recall.tsx   Filling gaps: the user's own words and optional photos
 │       │   ├── profile.tsx  Profile, activity in words, goal
 │       │   ├── weight.tsx   Weigh-ins, trend chart, what calibration knows
 │       │   └── settings.tsx Language, day switch, week start, OpenRouter key, model in use, data credits
@@ -108,6 +107,8 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
 ```
 
 **Packages.** An item the model marks as a package skips the correction and the breakdown. `findProducts` (core/suggest-meal.ts) looks in the user's own products, then in `ProductSource`; `core/products.ts` holds the rules for ranking, sizes, plausibility and when a match is sure enough to link. Automatic linking demands word-for-word agreement because variants differ by one word and a whole can of calories (Coca-Cola, Coca-Cola Zero). When no product is sure by name (one extra word is enough: Karl Fazer Mjölkchoklad for Fazer's bar), the candidates go into the meal's single linking call, marked as a package, and the model picks the same product or none; it knows that brand words differ while Zero or lactose-free is another product. The pick sets the package size too. When it picks none it names the generic food, and when the call fails the matcher links what the recognition model called the item (`linkName` on the draft, the brand-free description rather than the product name, which alone can mislead: Risifrutti Jordgubb is not strawberries). So an item is never left without a food, which would count as zero, and the products stay offered. A chosen product is stored in `user.db` (`products` table) with the meal: a private copy, so old meals never change when the online database does, and the next time works offline. It remembers what the model called it (aliases), which is how the app's own product database grows. A product is turned into an ordinary `Food` (`productFood`), so totals, leftovers and saving needed no special case; `FoodsWithProducts` adds them to the bundled foods. Automatic matching of plate food and recipe ingredients excludes products, so cherries on a plate never become a cherry yoghurt. The package rules are a switch in the recognition request (`packages`), so the benchmark still measures the plain one. Photos are kept in two sizes in memory: 640 pixels for the recognition call, as benchmarked, and 1,600 for the label call, which `readPackage` makes only when there is one package with a label in view. `scan.tsx` (expo-camera, which Expo Go includes) finds a barcode among the user's products, then in `ProductSource`, and hands the result to `review.tsx` in memory, as photos are; a known product never touches the model.
+
+**Filling in a day is the same screen.** "Something missing?" on Today opens `review.tsx` with the day given, rather than a screen of its own: the two had become the same flow (words, optional photos, the same suggestion and editor). Items logged for a day that has passed are marked as filled in afterwards (`via: 'recall'`), whether they came from words or a photo, so a day completed later can still be told apart from one logged as it happened (spec: Day completion).
 
 **Edited dishes.** `core/recipe-edit.ts` scales a recipe to the plate and makes the user's version. The first edit creates a new recipe pointing at the original (`basedOnRecipeId`) instead of changing it, so other meals keep theirs, and that pointer is also how the app knows a recipe is the user's own (`AppData.ownRecipe`).
 

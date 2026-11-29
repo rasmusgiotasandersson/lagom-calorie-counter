@@ -83,7 +83,7 @@ export default function Today() {
     await data.setDayComplete(target, complete);
     await load();
   };
-  const fillGaps = (target: LocalDay) => router.push({ pathname: '/recall', params: { day: target } });
+  const fillGaps = (target: LocalDay) => router.push({ pathname: '/review', params: { day: target } });
 
   if (!home || !today || !day) return <ScrollView contentContainerStyle={{ padding: spacing.lg }} />;
 
