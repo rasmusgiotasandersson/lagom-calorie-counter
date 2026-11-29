@@ -6,7 +6,7 @@
  * by one from the product API, which also answers barcode lookups.
  */
 
-import { nameMatchScore, normalizeBarcode, packageLabel, parseQuantity, withSodium, type Locale, type NutrientId, type NutrientVector, type PackageReading, type Product, type ProductSource } from '@scc/core';
+import { availableFromTotal, nameMatchScore, normalizeBarcode, packageLabel, parseQuantity, withSodium, type Locale, type NutrientId, type NutrientVector, type PackageReading, type Product, type ProductSource } from '@scc/core';
 
 const FIELDS = 'code,product_name,brands,quantity,nutriments,countries_tags';
 const HITS = 20;
@@ -26,6 +26,8 @@ const NUTRIENTS: readonly (readonly [string, NutrientId])[] = [
 
 /** Markets whose products are "local" for a language; other locales get no preference. */
 const COUNTRY: Readonly<Record<string, string>> = { sv: 'en:sweden' };
+/** Markets whose labels give total carbohydrate, fibre included. */
+const NORTH_AMERICA = new Set(['en:united-states', 'en:canada', 'en:puerto-rico']);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
@@ -54,6 +56,9 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
   const size = text(p.quantity) ? parseQuantity(String(p.quantity)) : undefined;
   const brand = firstBrand(p.brands);
   const country = COUNTRY[locale.split('-')[0]!];
+  // A product sold only in North America was entered from a label whose carbohydrate includes fibre.
+  const countries = Array.isArray(p.countries_tags) ? p.countries_tags.filter((c): c is string => typeof c === 'string') : [];
+  const american = countries.length > 0 && countries.every((c) => NORTH_AMERICA.has(c));
   return {
     id: `product:${barcode}`,
     name,
@@ -61,7 +66,7 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
     barcode,
     basis: size?.basis ?? 'g',
     ...(size ? { packageAmount: size.amount } : {}),
-    per100g: withSodium(n as NutrientVector),
+    per100g: withSodium(american ? availableFromTotal(n as NutrientVector) : (n as NutrientVector)),
     source: 'off',
     aliases: [],
     createdAt: now,

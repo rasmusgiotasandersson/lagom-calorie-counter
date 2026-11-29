@@ -175,6 +175,14 @@ export interface LabelReading {
 /** Salt on labels is sodium × 2.5 by definition (EU regulation 1169/2011). */
 export const withSodium = (n: NutrientVector): NutrientVector => (n.NACL !== undefined && n.NA === undefined ? { ...n, NA: n.NACL * 400 } : n);
 
+/**
+ * North American labels give total carbohydrate, which includes fibre; the app stores available carbohydrate, the
+ * Nordic and EU definition, with fibre apart (spec: Nutrition model). Without a fibre figure the total stands: the
+ * difference is then unknown, and most such foods have little fibre.
+ */
+export const availableFromTotal = (n: NutrientVector): NutrientVector =>
+  n.CHO !== undefined && n.FIBT !== undefined ? { ...n, CHO: Math.max(0, Math.round((n.CHO - n.FIBT) * 1000) / 1000) } : n;
+
 /** The label's nutrients per 100 g or ml; undefined when it states no usable calories. */
 export function labelPer100(r: LabelReading): { per100g: NutrientVector; basis: ProductBasis } | undefined {
   let scale = 1;

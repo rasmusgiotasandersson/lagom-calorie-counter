@@ -12,6 +12,11 @@ describe('Open Food Facts', () => {
     expect(parseOffProduct({ ...barry, nutriments: { fat_100g: 1 } }, 'sv', 5)).toBeUndefined();
     expect(parseOffProduct({ ...barry, nutriments: { 'energy-kj_100g': 418.4 } }, 'sv', 5)!.per100g.ENERC_KCAL).toBe(100);
   });
+  it('subtracts fibre from the carbohydrate of a product sold only in North America', () => {
+    const us = { ...barry, countries_tags: ['en:united-states'], nutriments: { ...barry.nutriments, fiber_100g: 3 } };
+    expect(parseOffProduct(us, 'sv', 5)!.per100g.CHO).toBe(10);
+    expect(parseOffProduct({ ...us, countries_tags: ['en:united-states', 'en:sweden'] }, 'sv', 5)!.per100g.CHO).toBe(13);
+  });
   it('retries with fewer words, then reads the best hits', async () => {
     const urls: string[] = [];
     const fetch = (async (url: string) => {
@@ -61,5 +66,10 @@ describe('packages from the model', () => {
   });
   it('reads a label, dropping a misread barcode and unreadable numbers', () => {
     expect(parseLabel({ product: 'Öl', brand: '', size: '33 cl', barcode: '7311443210508', per: '100ml', portion: '', kcal: 43, proteinG: null, fatG: 0, alcoholPercent: 5 })).toEqual({ product: 'Öl', size: '33 cl', per: '100ml', nutrients: { ENERC_KCAL: 43, FAT: 0, ALC: expect.closeTo(3.945) } });
+  });
+  it('reads a Nutrition Facts panel as available carbohydrate and salt', () => {
+    const r = parseLabel({ per: 'portion', portion: '30 g', nutritionFacts: true, kcal: 120, carbohydrateG: 22, fibreG: 4, saltG: null, sodiumMg: 200 });
+    expect(r.nutrients).toEqual({ ENERC_KCAL: 120, CHO: 18, FIBT: 4, NACL: 0.5 });
+    expect(parseLabel({ per: '100g', nutritionFacts: false, kcal: 120, carbohydrateG: 22, fibreG: 4 }).nutrients.CHO).toBe(22);
   });
 });

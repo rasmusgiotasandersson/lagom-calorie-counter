@@ -33,7 +33,7 @@ import type {
   TokenUsage,
   VisionModel,
 } from '@scc/core';
-import { earlierLabels, normalizeBarcode } from '@scc/core';
+import { availableFromTotal, earlierLabels, normalizeBarcode } from '@scc/core';
 import {
   ACTIVITY_SCHEMA,
   DECOMPOSITION_SCHEMA,
@@ -302,7 +302,10 @@ export function parseLabel(json: unknown): LabelReading {
   const per = json.per === '100ml' || json.per === 'portion' ? json.per : '100g';
   // Alcohol by volume applies per 100 ml; a ml of alcohol weighs 0.789 g.
   if (per === '100ml' && finite(json.alcoholPercent) && json.alcoholPercent > 0) n.ALC = json.alcoholPercent * 0.789;
-  return { ...texts, ...(barcode ? { barcode } : {}), per, nutrients: n as NutrientVector };
+  // North American labels print sodium rather than salt, and total carbohydrate, fibre included.
+  if (n.NACL === undefined && finite(json.sodiumMg) && json.sodiumMg >= 0) n.NACL = (json.sodiumMg * 2.5) / 1000;
+  const nutrients = json.nutritionFacts === true ? availableFromTotal(n as NutrientVector) : (n as NutrientVector);
+  return { ...texts, ...(barcode ? { barcode } : {}), per, nutrients };
 }
 
 export function parseDecomposition(json: unknown): { name: string; grams: number }[] {

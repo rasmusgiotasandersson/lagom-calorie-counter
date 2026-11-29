@@ -170,12 +170,14 @@ export const LABEL_SYSTEM_PROMPT = [
   '- ingredients: the printed ingredient list, copied in the language it is printed in (one language only), "" if not readable.',
   '- per: what the numbers you copy refer to. Use the column per 100 g or per 100 ml when there is one; otherwise "portion", with the portion as printed in portion (e.g. "30 g"), else "".',
   '- kcal, proteinG, fatG, saturatedFatG, carbohydrateG, sugarsG, fibreG, saltG: the printed numbers, null for any that is not readable. kcal is the number marked kcal, not kJ. "<0.5" counts as 0.5, and "0" or "traces" as 0.',
+  '- sodiumMg: sodium in mg as printed, null if not printed (labels that give salt usually do not).',
   '- alcoholPercent: alcohol by volume in percent, null if not printed.',
+  '- nutritionFacts: true if the table is a North American "Nutrition Facts" panel (its carbohydrate is Total Carbohydrate, fibre included), else false.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
 
 const LABEL_TEXTS = ['product', 'brand', 'size', 'barcode', 'ingredients', 'portion'] as const;
-const LABEL_NUMBERS = ['kcal', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG', 'alcoholPercent'] as const;
+const LABEL_NUMBERS = ['kcal', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG', 'sodiumMg', 'alcoholPercent'] as const;
 
 export const LABEL_SCHEMA = {
   name: 'package_label',
@@ -183,9 +185,10 @@ export const LABEL_SCHEMA = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['per', ...LABEL_TEXTS, ...LABEL_NUMBERS],
+    required: ['per', 'nutritionFacts', ...LABEL_TEXTS, ...LABEL_NUMBERS],
     properties: {
       per: { type: 'string', enum: ['100g', '100ml', 'portion'] },
+      nutritionFacts: { type: 'boolean' },
       ...Object.fromEntries(LABEL_TEXTS.map((k) => [k, { type: 'string' }])),
       ...Object.fromEntries(LABEL_NUMBERS.map((k) => [k, { type: ['number', 'null'] }])),
     },
