@@ -9,7 +9,12 @@ export const ATTRIBUTION =
   'Food data: Livsmedelsverket (Swedish Food Agency), Livsmedelsdatabasen, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). ' +
   'Source: https://www.livsmedelsverket.se/livsmedelsdatabasen. Values were converted to canonical units; names and categories are as published.';
 
-export function writeFoodsDb(target: string, foods: readonly MappedFood[], dataVersion: string): void {
+export const ATTRIBUTION_USDA =
+  'Food data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central (https://fdc.nal.usda.gov), public domain (CC0 1.0). ' +
+  'Datasets: Foundation Foods (October 2026) and SR Legacy (April 2018). Values were converted to canonical units, carbohydrate is available carbohydrate ' +
+  '(fibre subtracted) and energy is recomputed with EU factors; Swedish names are machine translations.';
+
+export function writeFoodsDb(target: string, foods: readonly MappedFood[], dataVersion: string, opts: { usdaAttribution?: string } = {}): void {
   mkdirSync(path.dirname(target), { recursive: true });
   const tmp = `${target}.${process.pid}.tmp`;
   rmSync(tmp, { force: true });
@@ -24,11 +29,15 @@ export function writeFoodsDb(target: string, foods: readonly MappedFood[], dataV
     const name = db.prepare('INSERT INTO food_names (food_id, locale, name, category, origin) VALUES (?, ?, ?, ?, ?)');
     for (const f of foods) {
       food.run(f.id, f.source, f.scientificName, JSON.stringify(f.per100g), f.wastePercent);
-      for (const locale of ['sv', 'en'] as const) name.run(f.id, locale, f.names[locale], f.category[locale], 'source');
+      for (const locale of ['sv', 'en'] as const) {
+        const text = f.names[locale];
+        if (text !== null) name.run(f.id, locale, text, f.category[locale], f.origin[locale]);
+      }
     }
     const meta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
     meta.run('data_version', dataVersion);
     meta.run('attribution', ATTRIBUTION);
+    if (opts.usdaAttribution) meta.run('attribution_usda', opts.usdaAttribution);
     db.exec('COMMIT');
     db.exec('VACUUM');
   } finally {

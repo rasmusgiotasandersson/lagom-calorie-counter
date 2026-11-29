@@ -2,8 +2,10 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFetcher, mapLimit } from './api';
-import { writeFoodsDb } from './db';
-import { mapFood, newStats, type ApiClassification, type ApiFoodSummary, type ApiNutrientValue } from './map';
+import { ATTRIBUTION_USDA, writeFoodsDb } from './db';
+import { mapFood, newStats, type ApiClassification, type ApiFoodSummary, type ApiNutrientValue, type MappedFood } from './map';
+import { mapUsdaFood, newUsdaStats, selectFoods } from './usda';
+import { TRANSLATIONS_FILE, loadTranslations, loadUsda } from './usda-load';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const toolDir = path.resolve(here, '..');
@@ -17,7 +19,14 @@ interface FoodList {
   livsmedel: ApiFoodSummary[];
 }
 
+/** `--usda <dir>`: the folder holding the FoodData Central JSON downloads. */
+function argValue(name: string): string | undefined {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
 async function main() {
+  const usdaDir = argValue('--usda');
   const refresh = process.argv.includes('--refresh');
   const fetcher = createFetcher({ cacheDir: path.join(toolDir, '.cache'), refresh });
   const stats = newStats();
@@ -44,17 +53,31 @@ async function main() {
     return { summary, nameEn, nutrients, classSv, classEn };
   });
 
-  const mapped = foods.map((f) => mapFood(f, stats));
+  const mapped: MappedFood[] = foods.map((f) => mapFood(f, stats));
+  const lmvCount = mapped.length;
+
+  if (usdaDir) {
+    const { foundation, srLegacy } = loadUsda(path.resolve(usdaDir));
+    const { kept, leftOut } = selectFoods(foundation, srLegacy);
+    const translations = loadTranslations(TRANSLATIONS_FILE);
+    const usdaStats = newUsdaStats();
+    const usda = kept.map((f) => mapUsdaFood(f, translations, usdaStats));
+    mapped.push(...usda);
+    const left = [...leftOut].map(([k, v]) => `${k}=${v}`).join(', ') || '(none)';
+    console.log(`USDA: ${foundation.length} Foundation + ${srLegacy.length} SR Legacy read, ${kept.length} kept, left out: ${left}`);
+    console.log(`USDA: Swedish name missing for ${usda.filter((f) => f.names.sv === null).length}, Swedish category missing for ${usda.filter((f) => f.names.sv !== null && !f.category.sv).length}`);
+    console.log(`USDA: carbohydrate unknown (no fibre value) for ${usdaStats.carbUnknown}, energy from USDA's own figure for ${usdaStats.energyFromUsda}, no energy for ${usdaStats.energyMissing}, unit skips: ${[...usdaStats.unitSkips].map(([k, v]) => `${k}=${v}`).join(', ') || '(none)'}`);
+  }
   const dataVersion = new Date().toISOString().slice(0, 10);
-  writeFoodsDb(OUT, mapped, dataVersion);
+  writeFoodsDb(OUT, mapped, dataVersion, usdaDir ? { usdaAttribution: ATTRIBUTION_USDA } : {});
   writeFileSync(VERSION_OUT, JSON.stringify({ dataVersion }, null, 2) + '\n');
 
   const fmt = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(', ') || '(none)';
-  console.log(`Wrote ${OUT}: ${mapped.length} foods, data_version ${dataVersion}`);
+  console.log(`Wrote ${OUT}: ${mapped.length} foods (${lmvCount} lmv), data_version ${dataVersion}`);
   console.log(`Skipped codes (no NutrientId): ${fmt(stats.skippedCodes)}`);
   console.log(`Unknown values omitted: ${fmt(stats.unknownValues)}`);
   console.log(`Value types seen: ${fmt(stats.valueTypes)}`);
-  console.log(`Foods without sv category: ${mapped.filter((f) => !f.category.sv).length}, en: ${mapped.filter((f) => !f.category.en).length}`);
+  console.log(`Foods without sv category: ${mapped.slice(0, lmvCount).filter((f) => !f.category.sv).length}, en: ${mapped.slice(0, lmvCount).filter((f) => !f.category.en).length}`);
 }
 
 main().catch((e) => {

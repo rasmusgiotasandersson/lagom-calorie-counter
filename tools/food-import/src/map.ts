@@ -22,14 +22,17 @@ export interface ApiClassification {
   kod?: string;
 }
 
+/** A food ready to write to foods.db, whichever source it came from. A missing Swedish name means no `sv` row. */
 export interface MappedFood {
   id: string;
-  source: 'lmv';
+  source: 'lmv' | 'usda';
   scientificName: string | null;
   per100g: NutrientVector;
   wastePercent: number | null;
-  names: { sv: string; en: string };
+  names: { sv: string | null; en: string };
   category: { sv: string | null; en: string | null };
+  /** Where each language's name and category came from; Livsmedelsverket's are published, USDA's Swedish ones are machine translations. */
+  origin: { sv: 'source' | 'machine'; en: 'source' | 'machine' };
 }
 
 /** Skipped or dropped entries, keyed by a description, for the end-of-run summary. */
@@ -153,5 +156,6 @@ export function mapFood(input: FoodInputs, stats: MapStats = newStats()): Mapped
     wastePercent,
     names: { sv: input.summary.namn.trim(), en: input.nameEn.trim() },
     category: { sv: mapCategory(input.classSv), en: mapCategory(input.classEn) },
+    origin: { sv: 'source', en: 'source' },
   };
 }
