@@ -30,6 +30,7 @@ describe('reading packages', () => {
   it('scales a label given per portion', () => {
     expect(labelPer100({ per: 'portion', portion: '30 g', nutrients: { ENERC_KCAL: 120, NACL: 0.3 } })).toEqual({ basis: 'g', per100g: { ENERC_KCAL: 400, NACL: 1, NA: 400 } });
     expect(labelPer100({ per: 'portion', nutrients: { ENERC_KCAL: 120 } })).toBeUndefined();
+    expect(labelPer100({ per: 'portion', portion: '330 ml', alcoholPercent: 5, nutrients: { ENERC_KCAL: 142 } })!.per100g).toMatchObject({ ENERC_KCAL: 43.03, ALC: 3.945 });
   });
 });
 

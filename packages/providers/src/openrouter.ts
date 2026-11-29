@@ -320,7 +320,8 @@ export function parseLabel(json: unknown): LabelReading {
   // North American labels print sodium rather than salt, and total carbohydrate, fibre included.
   if (n.NACL === undefined && finite(json.sodiumMg) && json.sodiumMg >= 0) n.NACL = (json.sodiumMg * 2.5) / 1000;
   const nutrients = json.nutritionFacts === true ? availableFromTotal(n as NutrientVector) : (n as NutrientVector);
-  return { ...texts, ...(barcode ? { barcode } : {}), per, nutrients };
+  const abv = finite(json.alcoholPercent) && json.alcoholPercent > 0 && json.alcoholPercent <= 100 ? { alcoholPercent: json.alcoholPercent } : {};
+  return { ...texts, ...(barcode ? { barcode } : {}), per, nutrients, ...abv };
 }
 
 export function parseDecomposition(json: unknown): { name: string; grams: number }[] {

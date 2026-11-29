@@ -170,6 +170,8 @@ export interface LabelReading {
   /** The portion as printed, e.g. "30 g", when the numbers are per portion. */
   readonly portion?: string;
   readonly nutrients: NutrientVector;
+  /** Alcohol by volume, as printed: it holds per 100 ml whatever the table's numbers refer to. */
+  readonly alcoholPercent?: number;
 }
 
 /** Salt on labels is sodium × 2.5 by definition (EU regulation 1169/2011). */
@@ -194,7 +196,9 @@ export function labelPer100(r: LabelReading): { per100g: NutrientVector; basis: 
     basis = portion.basis;
   }
   if (r.nutrients.ENERC_KCAL === undefined) return undefined;
-  const per100g = Object.fromEntries(Object.entries(r.nutrients).map(([k, v]) => [k, Math.round(v! * scale * 1000) / 1000])) as NutrientVector;
+  const scaled = Object.fromEntries(Object.entries(r.nutrients).map(([k, v]) => [k, Math.round(v! * scale * 1000) / 1000])) as NutrientVector;
+  // Alcohol by volume gives grams per 100 ml (0.789 g per ml) even when the table is per portion.
+  const per100g = basis === 'ml' && scaled.ALC === undefined && r.alcoholPercent !== undefined && r.alcoholPercent > 0 ? { ...scaled, ALC: Math.round(r.alcoholPercent * 0.789 * 1000) / 1000 } : scaled;
   return labelIsPlausible(per100g) ? { per100g: withSodium(per100g), basis } : undefined;
 }
 
