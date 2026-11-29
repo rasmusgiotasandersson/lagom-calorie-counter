@@ -8,6 +8,7 @@ Rules that apply to this project only and add to the template's. Keep process in
 
 - The main agent acts as foreman. It keeps design-heavy work itself (data model, package boundaries, interfaces, calibration math) and delegates well-scoped implementation and research to a cheaper model (Sonnet for Claude) as subagents. It writes each subagent's brief, reviews what comes back before committing or reporting it, and stays accountable for the result. The smallest model tier (Haiku) is not used.
 - The owner is the architect and wants to understand what gets built, how and why, not only what it does. [architecture.md](architecture.md) is their map of the code: where things live, how the parts fit, and the reasoning behind each structural choice. Update it in the same commit as any change to structure, dependencies, data model, interfaces or external services. When reporting work, explain the how and why of structural choices, not just the outcome.
+- Paid model test runs (OpenRouter) each get a spend cap, stated before the run, and the actual spend is reported after. Going over the cap by up to a factor of two is acceptable; beyond that, stop and ask. Save results as a run goes, so a stop at the cap keeps what was paid for.
 
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
