@@ -89,7 +89,7 @@ export async function findFoods(foods: FoodDatabase, name: string, locale: Local
       const names = Object.values(m.food.names);
       const own = m.food.names[locale];
       const rate = (n: string) => (withProducts ? Math.max(nameMatchScore(name, n), foodMatchScore(name, n)) : foodMatchScore(name, n));
-      const score = own !== undefined ? rate(own) : Math.max(0, ...names.map(rate));
+      const score = Math.max(own !== undefined ? rate(own) : Math.max(0, ...names.map(rate)), ...(m.food.aliases?.[locale] ?? []).map(rate));
       return { food: m.food, score };
     })
     .filter((m) => m.score > 0)
@@ -201,7 +201,10 @@ interface Link {
 export const nameWords = (name: string): string => name.toLocaleLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean).sort().join(' ');
 /** Only a food named with the same words leaves nothing to choose; any word more can be another kind of food. */
 const words = nameWords;
-const sameWords = (name: string, food: FoodMatch | undefined, locale: Locale): boolean => food !== undefined && words(name) === words(foodName(food.food, locale));
+/** The food's name and its aliases (a repeating food's names) in the locale. */
+const namesIn = (food: Food, locale: Locale): string[] => [foodName(food, locale), ...(food.aliases?.[locale] ?? [])];
+const sameWords = (name: string, food: FoodMatch | undefined, locale: Locale): boolean =>
+  food !== undefined && namesIn(food.food, locale).some((n) => words(name) === words(n));
 const BY_KIND = 8;
 const BY_NAME = 5;
 /** Foods from the gap-filling source (USDA) added after the primary source's list. */
@@ -254,7 +257,7 @@ async function linkFoods(
     const found = all.filter((m) => m.food.source !== 'usda');
     const kind = found.slice(0, BY_KIND);
     const alike = found
-      .map((m) => ({ m, s: nameMatchScore(name, foodName(m.food, locale)) }))
+      .map((m) => ({ m, s: Math.max(...namesIn(m.food, locale).map((n) => nameMatchScore(name, n))) }))
       .filter((x) => x.s > 0 && !kind.includes(x.m))
       .sort((a, b) => b.s - a.s)
       .slice(0, BY_NAME);

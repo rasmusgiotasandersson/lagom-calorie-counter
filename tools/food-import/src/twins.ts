@@ -1,51 +1,36 @@
 /**
- * USDA foods that are a Livsmedelsverket food over again ("Morot, rå" and "Morot"), so the database holds each food once
- * and a Swedish user gets the Swedish values. Only names with the same words count: the nearest Swedish food is often a
- * different one (roasted cashews for raw, pig shoulder for pig liver), and USDA is there for exactly those differences.
+ * USDA foods that are a Livsmedelsverket food over again ("Carrots, raw" and "Morot"), so search offers each food once,
+ * with Swedish values. Which foods those are is a model's judgement, made once by find-twins.ts and cached here; this
+ * module only applies it.
  */
-
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { MappedFood } from './map';
 
-/** Words that only say the food is raw, which Livsmedelsverket mostly leaves unsaid. */
-const RAW: ReadonlySet<string> = new Set(['rå', 'råa', 'rått']);
+/** The committed answers: each judged USDA id, with the Livsmedelsverket id it repeats or null. */
+export const TWINS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data/usda-twins.json');
 
-/** A twin's energy may differ by up to this factor; beyond it the names agree but the foods do not (a mistranslation). */
-const ENERGY_FACTOR = 1.5;
-
-/**
- * A name's words in any order, commas and "rå" aside. "med" and "utan" stay bound to the word after them, so "med skal,
- * utan salt" is not "utan skal, med salt".
- */
-export function twinKey(name: string): string {
-  const words = name
-    .toLowerCase()
-    .replace(/\bm\./g, 'med')
-    .replace(/\bu\./g, 'utan')
-    .replace(/\b(med|utan)[^\p{L}\d%]+/gu, '$1_')
-    .split(/[^\p{L}\d%_]+/u)
-    .filter((w) => w && !RAW.has(w));
-  return [...new Set(words)].sort().join(' ');
+export interface TwinsFile {
+  model: string;
+  twins: Record<string, string | null>;
+  /** Twins far apart in energy, checked again (true: confirmed; false: undone, its twins entry set to null). */
+  rechecked?: Record<string, boolean>;
 }
 
-function closeEnergy(a: MappedFood, b: MappedFood): boolean {
-  const x = a.per100g.ENERC_KCAL ?? 0;
-  const y = b.per100g.ENERC_KCAL ?? 0;
-  return Math.max(x, y) <= ENERGY_FACTOR * Math.min(x, y) || Math.abs(x - y) <= 10;
-}
-
-/** The USDA foods kept, and each one dropped with the Livsmedelsverket food it repeats. */
-export function dropTwins(
-  primary: readonly MappedFood[],
-  usda: readonly MappedFood[],
-): { kept: MappedFood[]; dropped: { usda: MappedFood; twin: MappedFood }[] } {
-  const byKey = new Map<string, MappedFood>();
-  for (const f of primary) if (f.names.sv) byKey.set(twinKey(f.names.sv), f);
-  const kept: MappedFood[] = [];
-  const dropped: { usda: MappedFood; twin: MappedFood }[] = [];
-  for (const f of usda) {
-    const twin = f.names.sv ? byKey.get(twinKey(f.names.sv)) : undefined;
-    if (twin && closeEnergy(f, twin)) dropped.push({ usda: f, twin });
-    else kept.push(f);
+export function loadTwins(file: string = TWINS_FILE): Record<string, string | null> {
+  try {
+    return (JSON.parse(readFileSync(file, 'utf8')) as TwinsFile).twins;
+  } catch {
+    return {};
   }
-  return { kept, dropped };
+}
+
+/** Each USDA food, marked with the Livsmedelsverket food it repeats where the cached answer names one that exists. */
+export function markTwins(primary: readonly MappedFood[], usda: readonly MappedFood[], twins: Readonly<Record<string, string | null>>): MappedFood[] {
+  const ids = new Set(primary.map((f) => f.id));
+  return usda.map((f) => {
+    const twin = twins[f.id];
+    return twin && ids.has(twin) ? { ...f, twinOf: twin } : f;
+  });
 }

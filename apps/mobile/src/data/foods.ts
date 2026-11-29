@@ -46,31 +46,46 @@ function related(q: string, c: string): number {
   return 0;
 }
 
+/** A filter keeping each food once, at its first (best) place: a food is reached through its own name and its aliases. */
+const once = () => {
+  const seen = new Set<string>();
+  return (e: { foodId: string }) => !seen.has(e.foodId) && !!seen.add(e.foodId);
+};
+
 export class SqlFoodDatabase implements FoodDatabase {
   private constructor(
     private readonly db: Db,
     private readonly names: ReadonlyMap<string, ReadonlyMap<string, NameRow>>,
     private readonly byLocale: ReadonlyMap<Locale, readonly Entry[]>,
+    private readonly aliases: ReadonlyMap<string, Readonly<Record<Locale, string[]>>>,
   ) {}
 
   static async open(db: Db): Promise<SqlFoodDatabase> {
-    // A twin (a gap-filling food repeating a primary one) keeps its names, for meals that linked it, but is not searched.
+    // A twin (a gap-filling food a model judged to repeat a primary one) is not offered itself; its names lead to the
+    // primary food instead, as aliases, so "tomato paste" finds the Swedish "Tomato purée conc." through USDA's
+    // "Tomato, paste, canned". It keeps its names for meals that linked it before.
     const rows = await db.all<NameRow & { twin_of: string | null }>(
       'SELECT n.food_id, n.locale, n.name, n.category, f.twin_of FROM food_names n JOIN foods f ON f.id = n.food_id',
     );
     const names = new Map<string, Map<string, NameRow>>();
     const byLocale = new Map<Locale, Entry[]>();
+    const aliases = new Map<string, Record<Locale, string[]>>();
     for (const r of rows) {
       let perFood = names.get(r.food_id);
       if (!perFood) names.set(r.food_id, (perFood = new Map()));
       perFood.set(r.locale, r);
-      if (r.twin_of) continue;
+      const foodId = r.twin_of ?? r.food_id;
+      if (r.twin_of) {
+        const of = aliases.get(r.twin_of) ?? {};
+        (of[r.locale] ??= []).push(r.name);
+        aliases.set(r.twin_of, of);
+      }
       const parsed = parseName(r.name);
       const entries = byLocale.get(r.locale) ?? [];
-      entries.push({ foodId: r.food_id, name: r.name, words: [...parsed.head, ...parsed.side] });
+      entries.push({ foodId, name: r.name, words: [...parsed.head, ...parsed.side] });
       byLocale.set(r.locale, entries);
     }
-    return new SqlFoodDatabase(db, names, byLocale);
+    return new SqlFoodDatabase(db, names, byLocale, aliases);
   }
 
   async search(query: string, locale: Locale, limit = 50): Promise<readonly FoodMatch[]> {
@@ -111,9 +126,9 @@ export class SqlFoodDatabase implements FoodDatabase {
       .map((e) => ({ foodId: e.foodId, score: foodMatchScore(query, e.name), size: e.words.length }))
       .filter((e) => e.score > 0)
       .sort((a, b) => b.score - a.score || a.size - b.size)
+      .filter(once())
       .slice(0, half);
-    const seen = new Set(kind.map((k) => k.foodId));
-    return [...kind, ...scored.filter((s) => !seen.has(s.foodId))].slice(0, limit);
+    return [...kind, ...scored].filter(once()).slice(0, limit);
   }
 
   async get(id: string): Promise<Food | undefined> {
@@ -148,6 +163,7 @@ export class SqlFoodDatabase implements FoodDatabase {
       per100g: JSON.parse(r.per100g) as NutrientVector,
       ...(r.scientific_name ? { scientificName: r.scientific_name } : {}),
       ...(Object.keys(category).length > 0 ? { category } : {}),
+      ...(this.aliases.has(r.id) ? { aliases: this.aliases.get(r.id)! } : {}),
     };
   }
 }

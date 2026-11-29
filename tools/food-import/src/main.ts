@@ -7,7 +7,7 @@ import { ATTRIBUTION_USDA, writeFoodsDb } from './db';
 import { mapFood, newStats, type ApiClassification, type ApiFoodSummary, type ApiNutrientValue, type MappedFood } from './map';
 import { mapUsdaFood, newUsdaStats, selectFoods } from './usda';
 import { TRANSLATIONS_FILE, loadTranslations, loadUsda } from './usda-load';
-import { dropTwins } from './twins';
+import { loadTwins, markTwins } from './twins';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const toolDir = path.resolve(here, '..');
@@ -65,11 +65,13 @@ async function main() {
     const usdaStats = newUsdaStats();
     // A food without energy would count as nothing once linked (a Foundation mayonnaise lists only its fatty acids), so it is left out.
     const withEnergy = kept.map((f) => mapUsdaFood(f, translations, usdaStats)).filter((f) => f.per100g.ENERC_KCAL !== undefined);
-    // A USDA food that is a Livsmedelsverket food over again is marked as its twin: search offers each food once, with
-    // Swedish values, and a meal that already linked the USDA food keeps it.
-    const { kept: usda, dropped } = dropTwins(mapped, withEnergy);
-    mapped.push(...usda, ...dropped.map((d) => ({ ...d.usda, twinOf: d.twin.id })));
-    console.log(`USDA: ${dropped.length} marked as twins of Livsmedelsverket foods, e.g. ${dropped.slice(0, 5).map((d) => `${d.usda.names.sv} = ${d.twin.names.sv}`).join('; ')}`);
+    // A USDA food that a model judged to be a Livsmedelsverket food over again (find-twins.ts) is marked as its twin:
+    // search offers each food once, with Swedish values, and a meal that already linked the USDA food keeps it.
+    const twins = loadTwins();
+    const usda = markTwins(mapped, withEnergy, twins);
+    mapped.push(...usda);
+    const unjudged = usda.filter((f) => !(f.id in twins)).length;
+    console.log(`USDA: ${usda.filter((f) => f.twinOf).length} marked as twins of Livsmedelsverket foods${unjudged ? `, ${unjudged} not yet judged (run find-twins.ts)` : ''}`);
     const left = [...leftOut].map(([k, v]) => `${k}=${v}`).join(', ') || '(none)';
     console.log(`USDA: ${foundation.length} Foundation + ${srLegacy.length} SR Legacy read, ${kept.length} kept, left out: ${left}`);
     console.log(`USDA: Swedish name missing for ${usda.filter((f) => f.names.sv === null).length}, Swedish category missing for ${usda.filter((f) => f.names.sv !== null && !f.category.sv).length}`);

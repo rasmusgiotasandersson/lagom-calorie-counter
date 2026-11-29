@@ -39,6 +39,11 @@ export interface Food {
   /** Translation and matching context (spec: Localization). */
   readonly scientificName?: string;
   readonly category?: LocalizedText;
+  /**
+   * More names for the same food, per locale: those of another source's foods judged to repeat it (a USDA twin's
+   * "Tomato, paste, canned" for Livsmedelsverket's "Tomato purée conc. canned"). Matching reads them like the name.
+   */
+  readonly aliases?: Readonly<Record<Locale, readonly string[]>>;
 }
 
 export interface RecipeIngredient {

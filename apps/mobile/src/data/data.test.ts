@@ -332,7 +332,13 @@ describe('FoodDatabase over the bundled foods.db', () => {
     expect(food.names.sv).toBeTruthy();
     const found = await foods.search(food.names.sv!, 'sv');
     expect(found.some((m) => m.food.id === row.id)).toBe(false);
-    expect(found.some((m) => m.food.id === row.twin_of)).toBe(true);
+    const swedish = found.find((m) => m.food.id === row.twin_of);
+    expect(swedish?.food.aliases?.sv).toContain(food.names.sv);
+  });
+
+  it('finds the Swedish food through a twin name that shares no word with it', async () => {
+    const found = await foods.search('tomato paste', 'en');
+    expect(found.some((m) => m.food.names.en === 'Tomato purée conc. canned')).toBe(true);
   });
 
   it('respects the limit, returns score 0 and nothing for junk or short words', async () => {

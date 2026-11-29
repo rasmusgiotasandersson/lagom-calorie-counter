@@ -6,17 +6,16 @@
  *
  * The key is OPENROUTER_API_KEY from the environment or the git-ignored root .env; it is never printed.
  */
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { mapLimit } from './api';
+import { chatJson, loadApiKey } from './openrouter';
 import { selectFoods } from './usda';
 import { TRANSLATIONS_FILE, loadTranslations, loadUsda } from './usda-load';
 
 const MODEL = 'google/gemini-3.1-flash-lite';
 const BATCH = 50;
 const PARALLEL = 3;
-const here = path.dirname(fileURLToPath(import.meta.url));
 
 const SYSTEM =
   'You translate USDA food names into Swedish for a calorie-counting app. Translate each name to the natural Swedish name that a Swedish food ' +
@@ -26,79 +25,32 @@ const SYSTEM =
   'anything not in the English name. The category is given only as context for ambiguous words. The input is a JSON list of {id, name, category}; ' +
   'answer with JSON only, one {id, sv} per input item, with the id copied unchanged.';
 
-/** The OpenRouter key: env first, then the repo-root .env. */
-function loadApiKey(): string {
-  if (process.env.OPENROUTER_API_KEY) return process.env.OPENROUTER_API_KEY;
-  const text = readFileSync(path.resolve(here, '../../../.env'), 'utf8');
-  for (const raw of text.split(/\r?\n/)) {
-    const m = /^(?:export\s+)?OPENROUTER_API_KEY\s*=\s*(.*)$/.exec(raw.trim());
-    if (m) {
-      const v = m[1]!.replace(/^(["'])(.*)\1$/, '$2').trim();
-      if (v) return v;
-    }
-  }
-  throw new Error('OPENROUTER_API_KEY not found in the environment or the root .env');
-}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 interface Item {
   id: string;
   name: string;
   category: string;
 }
 
-async function callModel(key: string, items: readonly Item[]): Promise<{ translations: Map<string, string>; cost: number }> {
-  const body = {
-    model: MODEL,
-    temperature: 0,
-    usage: { include: true },
-    messages: [
-      { role: 'system', content: SYSTEM },
-      { role: 'user', content: JSON.stringify(items) },
-    ],
-    response_format: {
-      type: 'json_schema',
-      json_schema: {
-        name: 'translations',
-        strict: true,
-        schema: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['translations'],
-          properties: {
-            translations: {
-              type: 'array',
-              items: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['id', 'sv'],
-                properties: { id: { type: 'string' }, sv: { type: 'string' } },
-              },
-            },
-          },
-        },
+const SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['translations'],
+  properties: {
+    translations: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'sv'],
+        properties: { id: { type: 'string' }, sv: { type: 'string' } },
       },
     },
-  };
-  let paid = 0;
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: { cost?: number } };
-      paid += json.usage?.cost ?? 0;
-      const parsed = JSON.parse(json.choices?.[0]?.message?.content ?? '') as { translations: { id: string; sv: string }[] };
-      return { translations: new Map(parsed.translations.map((t) => [t.id, t.sv.trim()])), cost: paid };
-    } catch (e) {
-      if (attempt >= 4) throw e;
-      await sleep(1000 * 2 ** attempt);
-    }
-  }
+  },
+};
+
+async function callModel(key: string, items: readonly Item[]): Promise<{ translations: Map<string, string>; cost: number }> {
+  const r = await chatJson<{ translations: { id: string; sv: string }[] }>(key, MODEL, SYSTEM, JSON.stringify(items), 'translations', SCHEMA);
+  return { translations: new Map(r.value.translations.map((t) => [t.id, t.sv.trim()])), cost: r.cost };
 }
 
 async function main() {
