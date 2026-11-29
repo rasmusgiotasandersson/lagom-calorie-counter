@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,9 +8,10 @@ import { newId, useData } from '../data';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { PhotoStrip } from '../components/PhotoStrip';
+import { PhotoThumb } from '../components/PhotoThumb';
 import { RecognitionPanel } from '../components/RecognitionPanel';
 import { MealEditor } from '../components/MealEditor';
-import { radius, spacing, useTheme } from '../components/theme';
+import { spacing, useTheme } from '../components/theme';
 import { currentLocale, formatDay } from '../i18n';
 import { isLocalDay, mealTimeForDay } from '../features/days';
 import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem } from '../features/editor';
@@ -120,8 +121,6 @@ export default function Review() {
 
   const save = async () => {
     if (!base.current || rec.busy) return;
-    // Something was typed that the meal has not been recognized from yet: show that first.
-    if (rec.pending) return rec.rerun();
     setSaving(true);
     setSaveError(false);
     try {
@@ -161,7 +160,7 @@ export default function Review() {
   if (phase.name === 'loading') {
     return (
       <View style={[styles.center, { gap: spacing.lg }]}>
-        {photos[0] ? <Image source={{ uri: `data:${photos[0].mimeType};base64,${photos[0].base64}` }} style={styles.thumb} /> : null}
+        {photos[0] ? <PhotoThumb photo={photos[0]} height={180} /> : null}
         <ActivityIndicator color={c.primary} />
         <Text style={{ color: c.text, fontSize: 16 }}>{t(photos.length ? 'capture.analyzing' : 'recall.analyzing')}</Text>
       </View>
@@ -198,7 +197,7 @@ export default function Review() {
       ) : null}
       <RecognitionPanel rec={rec} />
       <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source && !rec.error ? rec.renamed : undefined}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
         {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
       </MealEditor>
@@ -209,5 +208,4 @@ export default function Review() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  thumb: { width: 160, height: 160, borderRadius: radius },
 });

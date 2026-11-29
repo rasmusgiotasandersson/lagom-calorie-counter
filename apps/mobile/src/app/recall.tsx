@@ -84,7 +84,6 @@ export default function Recall() {
 
   const save = async () => {
     if (!base.current || rec.busy) return;
-    if (rec.pending) return rec.rerun();
     setSaving(true);
     setSaveError(false);
     try {
@@ -124,7 +123,7 @@ export default function Recall() {
         {day ? <Text style={{ color: c.muted }}>{t('meal.day', { date: formatDay(day) })}</Text> : null}
         <RecognitionPanel rec={rec} />
         <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
-        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source && !rec.error ? rec.renamed : undefined}>
+        <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
           {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
           <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
         </MealEditor>

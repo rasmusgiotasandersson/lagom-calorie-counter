@@ -8,6 +8,9 @@ export interface PendingPhoto {
   readonly mimeType: 'image/jpeg';
   /** The same photo in the size that small print on a package needs. */
   readonly detail?: string;
+  /** Pixel size of `base64`, so it can be shown whole; absent for photos kept before sizes were recorded. */
+  readonly width?: number;
+  readonly height?: number;
 }
 
 let pending: PendingPhoto | null = null;

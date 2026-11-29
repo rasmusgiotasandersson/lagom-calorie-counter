@@ -95,7 +95,6 @@ export default function MealDetail() {
   // were before the leftovers.
   const openLeftovers = async () => {
     if (rec.busy) return;
-    if (rec.pending) return rec.rerun();
     setBusy(true);
     setError(false);
     try {
@@ -111,7 +110,6 @@ export default function MealDetail() {
 
   const save = () => {
     if (rec.busy) return;
-    if (rec.pending) return rec.rerun();
     void run(async () => {
       await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
@@ -136,7 +134,7 @@ export default function MealDetail() {
       </View>
       <RecognitionPanel rec={rec} />
       <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRenamed={rec.source && !rec.error ? rec.renamed : undefined}>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
         {error ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
         <Button title={t('meal.save')} busy={busy} disabled={state.items.length === 0} onPress={save} />
         <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} />

@@ -308,8 +308,20 @@ export const source = {
     note: 'Button shown when no food was recognised, which opens the food picker so the user can add items by hand. Imperative, max 20 characters.',
   },
   'rerecognize.note': {
-    text: 'Your text (edit to recognize again)',
-    note: 'Label above a text box holding what the user wrote about the meal, shown with the result. Editing it makes the app identify the food again from the photo. Max 45 characters.',
+    text: 'Your text',
+    note: 'Label above a text box holding what the user wrote about the meal, shown with the result. The user can edit it and then tap the Recognize again button. Max 45 characters.',
+  },
+  'rerecognize.button': {
+    text: 'Recognize again',
+    note: 'Button that sends the photos and the edited text and names to the AI model again, so it identifies the meal anew. Max 24 characters.',
+  },
+  'rerecognize.pending': {
+    text: 'You have changed the text or a name. Tap Recognize again to have the meal identified with your changes.',
+    note: 'Shown under the Recognize again button when the user has edited the text or an item name since the meal was last identified. "Recognize again" must match the button text.',
+  },
+  'rerecognize.idle': {
+    text: 'Change the text or a name above, then tap Recognize again.',
+    note: 'Shown under the disabled Recognize again button when nothing has changed yet: how to use it. "Recognize again" must match the button text.',
   },
   'rerecognize.busy': {
     text: 'Recognizing again…',

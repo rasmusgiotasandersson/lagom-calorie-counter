@@ -44,7 +44,7 @@ async function shrink(asset: ImagePicker.ImagePickerAsset, deleteSource: boolean
       const rendered = await context.renderAsync();
       const result = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY, base64: true });
       outUri = result.uri;
-      return result.base64 ? { base64: result.base64, mimeType: 'image/jpeg' } : null;
+      return result.base64 ? { base64: result.base64, mimeType: 'image/jpeg', width: result.width, height: result.height } : null;
     } finally {
       context.release();
     }

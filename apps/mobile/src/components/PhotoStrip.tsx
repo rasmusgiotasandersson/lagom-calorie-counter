@@ -1,9 +1,10 @@
-import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PhotoThumb } from './PhotoThumb';
 import { useTranslation } from 'react-i18next';
 import { captureImages } from '../features/capture';
 import type { PendingPhoto } from '../features/pending-photo';
 import { Button } from './Button';
-import { radius, spacing, useTheme } from './theme';
+import { spacing, useTheme } from './theme';
 
 export const MAX_PHOTOS = 4;
 
@@ -26,7 +27,7 @@ export function PhotoStrip({ photos, onChange }: { photos: readonly PendingPhoto
         <View style={styles.thumbs}>
           {photos.map((p, i) => (
             <View key={i}>
-              <Image source={{ uri: `data:${p.mimeType};base64,${p.base64}` }} style={styles.thumb} />
+              <PhotoThumb photo={p} height={120} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('recall.removePhoto')}
@@ -49,6 +50,5 @@ export function PhotoStrip({ photos, onChange }: { photos: readonly PendingPhoto
 
 const styles = StyleSheet.create({
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  thumb: { width: 120, height: 120, borderRadius: radius },
   remove: { position: 'absolute', top: -6, right: -6, width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
