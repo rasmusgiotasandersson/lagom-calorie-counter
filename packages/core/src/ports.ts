@@ -154,7 +154,10 @@ export interface FoodMatch {
 }
 
 export interface FoodDatabase {
-  /** Match a name in `locale` against food names in that locale. */
+  /**
+   * Match a name in `locale` against food names in that locale: up to `limit` from the primary source, then up to a
+   * third as many from a gap-filling source (USDA), so the primary source's results do not depend on the other's.
+   */
   search(query: string, locale: Locale, limit: number): Promise<readonly FoodMatch[]>;
   get(id: string): Promise<Food | undefined>;
   getMany(ids: readonly string[]): Promise<ReadonlyMap<string, Food>>;

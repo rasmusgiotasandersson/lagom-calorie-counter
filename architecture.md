@@ -53,9 +53,11 @@ simple-calorie-counter/
 │       ├── src/openrouter.ts OpenRouter: VisionModel + RecipeDecomposer over one HTTP call each
 │       └── src/models.ts    Model profiles: which model to use and its gram correction factor
 ├── tools/
-│   └── food-import/         Build-time CLI: Livsmedelsverket's API → foods.db
+│   └── food-import/         Build-time CLI: Livsmedelsverket's API and USDA's downloads → foods.db
 │       ├── src/api.ts       Polite fetching: cache in .cache/, 4 requests at a time, retries
 │       ├── src/map.ts       Pure mapping from API JSON to food rows (the part with tests)
+│       ├── src/usda.ts      Pure mapping of USDA FoodData Central; translate-usda.ts makes the Swedish names
+│       ├── data/usda-sv.json The cached Swedish names of USDA foods
 │       ├── src/db.ts        Writes foods.db atomically using core's schema
 │       └── src/main.ts      The command
 │   └── model-bench/         Benchmarks vision models through OpenRouter on Nutrition5k
@@ -129,7 +131,7 @@ Only step 1, the breakdowns in step 3 and the choice in step 4 call a model. Eve
 
 **How the screens and storage are kept apart.** Screens know only `src/data/contract.ts`. The SQLite code sits behind it, and its queries go through a small `Db` interface. On the phone that interface is expo-sqlite; in tests it is Node's built-in SQLite, so the tests run the real migrations and search the real `foods.db`. Screen logic that doesn't need React Native (the editing reducer, totals, error mapping) lives in `src/features/` and is tested the same way.
 
-**Food search runs in memory.** All ~5,200 food names (two languages) are loaded when the app opens. SQLite's case-insensitive search only handles A–Z, so "ÄPPLE" would have missed "Äpple". Searching 5,200 names in JavaScript takes about a millisecond.
+**Food search runs in memory.** All ~18,700 food names (two languages, both sources) are loaded when the app opens. SQLite's case-insensitive search only handles A–Z, so "ÄPPLE" would have missed "Äpple". Searching them in JavaScript takes a few milliseconds.
 
 ## Design principles, and why
 
@@ -152,6 +154,10 @@ Every model call reports token usage, which feeds the usage ledger that cost gua
 **Nutrient ids are a standard.** They are EuroFIR component codes (`PROT`, `FAT`, `VITC`...), the coding Livsmedelsverket publishes and USDA data maps to. Each nutrient has one canonical unit, and importers convert into it. Names for display live in the translation files, not in core.
 
 **How Livsmedelsverket's data is mapped.** The import splits EuroFIR's `ENERC` into kcal and kJ by unit, renames `THIACLHCL` to `THIA`, and stores `WASTE` (inedible share) as a food attribute rather than a nutrient. Codes with no place in the catalog (`WHOLE_x`, `VITD_x`) are skipped and counted. A zero whose value type is "unknown" is dropped as unknown rather than kept as a measured zero, since it may be a placeholder for a gap; that affects 26 values across the whole database. Each food's category is Livsmedelsverket's main food group (e.g. "Grönsaker" / "Vegetables"), which serves as context for translating and matching names.
+
+**How USDA FoodData Central's data is mapped.** USDA fills the gaps of Livsmedelsverket's database (spec: Food database). `tools/food-import` reads the Foundation Foods and SR Legacy downloads when given `--usda <dir>` (`src/usda.ts`, with tests). Nutrients are taken by USDA nutrient number and mapped to the same EuroFIR ids, converted to canonical units. Two conventions make a USDA food count like a Livsmedelsverket one. Carbohydrate is available carbohydrate: USDA's "by difference" figure includes fibre, so fibre is subtracted, and where fibre is unknown the carbohydrate stays unknown (except for animal foods, fats and dairy, and foods under 1 g). Energy is recomputed from the macronutrients with the EU factors (protein and carbohydrate 4 kcal/g, fat 9, fibre 2, alcohol 7), falling back to USDA's own figure only when a macronutrient is unknown, and a food with no energy at all is left out, since linking it would count as nothing. SR Legacy's fast-food, restaurant and baby-food categories and branded products are left out, and where Foundation and SR Legacy share a description the Foundation food wins. USDA has English names only, so each food's Swedish name and category were machine-translated once through OpenRouter ($0.42 for about 6,700 names) and are cached in the committed `tools/food-import/data/usda-sv.json`, so a rebuild never pays twice; their origin is `machine`, so they stay correctable. The data version is the build date plus a fingerprint of the content, so any change replaces the phone's copy and an unchanged rebuild does not.
+
+**USDA as a gap filler, not a rival.** USDA has near-twins of many Swedish foods (milk, bread, minced beef). So `SqlFoodDatabase.search` ranks each source on its own, Livsmedelsverket for the full limit exactly as before and USDA for a third more places after it, and the linking short list is Livsmedelsverket's 13 as always plus USDA's best 4 (`BY_GAP`). Livsmedelsverket's candidates therefore never change because USDA exists, and the model still sees quail, tamarind or black pepper when the Swedish database lacks them.
 
 **Food ids carry their source.** Bundled foods are `lmv:123`; user-created foods get generated ids. Because an id never depends on a database row number, the food database can be rebuilt from a fresh import without breaking any recipe or logged meal that points at it.
 
@@ -185,7 +191,7 @@ All of it is pure functions in core, so it is tested without a phone. Nothing de
 
 | Database | Contains | Written by | Lifecycle |
 |---|---|---|---|
-| `foods.db` | ~2,600 Livsmedelsverket foods: nutrients per 100 g, Swedish and English names, category, scientific name | `tools/food-import`, at build time | Shipped inside the app, read-only on the phone, replaced wholesale on a data update |
+| `foods.db` | ~2,600 Livsmedelsverket foods and ~6,700 USDA foods: nutrients per 100 g, Swedish and English names, category, scientific name (7.5 MB) | `tools/food-import`, at build time | Shipped inside the app, read-only on the phone, replaced wholesale on a data update |
 | `user.db` | Meals, recipes, weight entries, products, estimated foods, the food chosen for each name, name corrections, the usage ledger, settings | The app | Lives on the phone; never replaced |
 
 Splitting them means a food-data update can never touch the user's history, and the user's data stays small and easy to back up, export or sync later. The schemas are plain SQL in `packages/core/src/storage/schema.ts`, so the app (through `expo-sqlite`), the import tool and the tests (through Node's built-in SQLite) all run exactly the same definitions.
@@ -226,6 +232,7 @@ Calories in the benchmark come from Nutrition5k's own ingredient table, matched 
 |---|---|---|---|
 | Expo EAS | Builds the APK, keeps its signing key, serves over-the-air updates | Build time; the installed app checks for updates | The owner's Expo account, signed in on the Mac |
 | Livsmedelsverket open API | Source of `foods.db` | Build time only, never from the phone | None |
+| USDA FoodData Central | Second source of `foods.db` (bulk JSON downloads, public domain) | Build time only, downloaded by hand into the benchmark's cache | None |
 | Open Food Facts | Looking up packaged products by name or barcode; sends only those and a generic client name | At runtime, when a package is not among the user's products | None |
 | Nutrition5k (Google Cloud Storage) | Benchmark photos and weighed truth | Benchmark preparation only | None |
 | OpenRouter | Recognizing photos, decomposing dishes; the benchmark | At runtime, per photo; benchmark runs | The user's own key (BYOK), in secure device storage on the phone; `OPENROUTER_API_KEY` in the git-ignored root `.env` for the benchmark |
@@ -272,6 +279,6 @@ pnpm --filter @scc/mobile start
 
 - User-added foods and name corrections: `user_foods` holds estimates now, but the user cannot add a food of their own yet, and nothing uses `food_name_overrides`.
 - Hosted mode: the Supabase proxy and anonymous accounts.
-- The USDA fallback import and machine translation of missing food names.
+- Machine translation of food names for further languages (USDA's Swedish names are done).
 - The machine-translation script for interface strings: so far the Swedish strings were written by an agent working from the notes and glossary.
 - Synonyms for names the model and Livsmedelsverket use differently (e.g. knäckebröd, which the database calls "hårt bröd").

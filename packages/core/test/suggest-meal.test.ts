@@ -149,6 +149,30 @@ describe('estimates and remembered choices', () => {
     expect(seen).toEqual([['parmesan']]);
   });
 
+  it('adds at most four gap-filling foods after the primary source in the list the model sees', async () => {
+    const usda = Array.from({ length: 6 }, (_, i): Food => ({ id: `usda:${i}`, source: 'usda', names: { sv: `Grej, okänd, sort ${i}` }, per100g: { ENERC_KCAL: 80 } }));
+    const db: FoodDatabase = { ...foods, async search(q) {
+      return [...catalog, ...usda].filter((f) => nameMatchScore(q, f.names.sv!) > 0).map((f) => ({ food: f, score: 0.1 }));
+    } };
+    const asked: { name: string; options: readonly string[] }[] = [];
+    const linker: FoodLinker = { async link(r) { asked.push(...r.items); return { modelId: 'l', usage, picks: r.items.map(() => ({})) }; } };
+    await suggestMeal(deps({ foods: db, linker }), request);
+    const options = asked.find((a) => a.name === 'okänd grej')!.options;
+    expect(options.filter((o) => o.startsWith('Grej, okänd'))).toHaveLength(4);
+  });
+
+  it('links a food with exactly the same words wherever it is in the list, with no model call', async () => {
+    const pepper: Food = { id: 'usda:9', source: 'usda', names: { sv: 'Grej, okänd' }, per100g: { ENERC_KCAL: 250 } };
+    const db: FoodDatabase = { ...foods, async search(q) {
+      return [...catalog, pepper].filter((f) => nameMatchScore(q, f.names.sv!) > 0).map((f) => ({ food: f, score: 0.1 }));
+    } };
+    const asked: string[] = [];
+    const linker: FoodLinker = { async link(r) { asked.push(...r.items.map((i) => i.name)); return { modelId: 'l', usage, picks: r.items.map(() => ({})) }; } };
+    const s = await suggestMeal(deps({ foods: db, linker }), request);
+    expect(s.items[1]!.item.ref).toEqual({ kind: 'food', foodId: 'usda:9' });
+    expect(asked).not.toContain('okänd grej');
+  });
+
   it('offers a remembered food for a close name, marked, for the model to judge', async () => {
     const asked: { name: string; options: readonly string[] }[] = [];
     const linker: FoodLinker = {

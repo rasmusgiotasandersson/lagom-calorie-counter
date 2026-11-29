@@ -62,12 +62,13 @@ async function main() {
     const { kept, leftOut } = selectFoods(foundation, srLegacy);
     const translations = loadTranslations(TRANSLATIONS_FILE);
     const usdaStats = newUsdaStats();
-    const usda = kept.map((f) => mapUsdaFood(f, translations, usdaStats));
+    // A food without energy would count as nothing once linked (a Foundation mayonnaise lists only its fatty acids), so it is left out.
+    const usda = kept.map((f) => mapUsdaFood(f, translations, usdaStats)).filter((f) => f.per100g.ENERC_KCAL !== undefined);
     mapped.push(...usda);
     const left = [...leftOut].map(([k, v]) => `${k}=${v}`).join(', ') || '(none)';
     console.log(`USDA: ${foundation.length} Foundation + ${srLegacy.length} SR Legacy read, ${kept.length} kept, left out: ${left}`);
     console.log(`USDA: Swedish name missing for ${usda.filter((f) => f.names.sv === null).length}, Swedish category missing for ${usda.filter((f) => f.names.sv !== null && !f.category.sv).length}`);
-    console.log(`USDA: carbohydrate unknown (no fibre value) for ${usdaStats.carbUnknown}, energy from USDA's own figure for ${usdaStats.energyFromUsda}, no energy for ${usdaStats.energyMissing}, unit skips: ${[...usdaStats.unitSkips].map(([k, v]) => `${k}=${v}`).join(', ') || '(none)'}`);
+    console.log(`USDA: carbohydrate unknown (no fibre value) for ${usdaStats.carbUnknown}, energy from USDA's own figure for ${usdaStats.energyFromUsda}, no energy (left out) for ${usdaStats.energyMissing}, unit skips: ${[...usdaStats.unitSkips].map(([k, v]) => `${k}=${v}`).join(', ') || '(none)'}`);
   }
   // The date, plus a fingerprint of the content: the app replaces its copy whenever the version differs, so a second
   // build on the same day with other data must get another version, and an unchanged rebuild the same one.

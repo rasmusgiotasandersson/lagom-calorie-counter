@@ -327,7 +327,9 @@ describe('FoodDatabase over the bundled foods.db', () => {
 
   it('respects the limit, returns score 0 and nothing for junk or short words', async () => {
     const r = await foods.search('potatis', 'sv', 7);
-    expect(r).toHaveLength(7);
+    expect(r.slice(0, 7).every((m) => m.food.source === 'lmv')).toBe(true);
+    expect(r.slice(7).every((m) => m.food.source === 'usda')).toBe(true);
+    expect(r.length).toBeLessThanOrEqual(10);
     expect(r.every((m) => m.score === 0)).toBe(true);
     expect(await foods.search('zzzzqx', 'sv', 10)).toEqual([]);
     expect(await foods.search('a', 'sv', 10)).toEqual([]);

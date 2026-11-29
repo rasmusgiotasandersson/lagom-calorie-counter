@@ -204,6 +204,8 @@ const words = nameWords;
 const sameWords = (name: string, food: FoodMatch | undefined, locale: Locale): boolean => food !== undefined && words(name) === words(foodName(food.food, locale));
 const BY_KIND = 8;
 const BY_NAME = 5;
+/** Foods from the gap-filling source (USDA) added after the primary source's list. */
+const BY_GAP = 4;
 /** How alike a name must be to a remembered one for that food to be offered to the model. */
 const CLOSE_CHOICE = 0.5;
 
@@ -245,15 +247,18 @@ async function linkFoods(
   const plainer = new Map<number, Link>();
   const names = [...new Set([...all, ...productAsks.map((p) => p.stand)])];
   const asked = new Set(all);
+  // The primary source's list as it always was, then USDA's best few, which fill its gaps (tamarind, black pepper) and
+  // never crowd it out (spec: Food database).
   const shortlist = async (name: string): Promise<FoodMatch[]> => {
-    const found = await findFoods(deps.foods, name, locale, 50);
+    const all = await findFoods(deps.foods, name, locale, 70);
+    const found = all.filter((m) => m.food.source !== 'usda');
     const kind = found.slice(0, BY_KIND);
     const alike = found
       .map((m) => ({ m, s: nameMatchScore(name, foodName(m.food, locale)) }))
       .filter((x) => x.s > 0 && !kind.includes(x.m))
       .sort((a, b) => b.s - a.s)
       .slice(0, BY_NAME);
-    return [...kind, ...alike.map((x) => x.m)];
+    return [...kind, ...alike.map((x) => x.m), ...all.filter((m) => m.food.source === 'usda').slice(0, BY_GAP)];
   };
   const lists = await Promise.all(names.map(shortlist));
   const chosen = new Map<string, FoodMatch>();
@@ -280,7 +285,14 @@ async function linkFoods(
     const was = notes.get(name)?.get(m.food.id);
     return was ? `${foodName(m.food, locale)} (chosen before for "${was}")` : foodName(m.food, locale);
   };
-  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && !chosen.has(a.name) && !sameWords(a.name, a.list[0], locale));
+  // A food named with exactly the same words leaves nothing to choose, wherever it is in the list (the gap-filling
+  // source's "Svartpeppar" after the primary source's dried spices); the primary source comes first, so it wins a tie.
+  const exactIn = (name: string, list: readonly FoodMatch[]) => list.find((m) => sameWords(name, m, locale));
+  names.forEach((name, i) => {
+    const exact = asked.has(name) && !chosen.has(name) ? exactIn(name, lists[i]!) : undefined;
+    if (exact) chosen.set(name, exact);
+  });
+  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && !chosen.has(a.name));
   if (deps.linker && (ask.length || productAsks.length)) {
     try {
       const r = await deps.linker.link({
@@ -315,8 +327,8 @@ async function linkFoods(
       }
       if (again.length) {
         for (const g of again) g.list = await shortlist(g.plainer);
-        const exact = (g: (typeof again)[number]) => sameWords(g.plainer, g.list[0], locale);
-        for (const g of again) if (exact(g)) chosen.set(g.name, g.list[0]!);
+        const exact = (g: (typeof again)[number]) => exactIn(g.plainer, g.list) !== undefined;
+        for (const g of again) if (exact(g)) chosen.set(g.name, exactIn(g.plainer, g.list)!);
         const second = again.filter((g) => g.list.length && !exact(g));
         if (second.length) {
           try {

@@ -1,7 +1,11 @@
 /**
- * FoodDatabase over the bundled foods.db. The ~5,000 names are read into memory once (a few hundred KB) and
+ * FoodDatabase over the bundled foods.db. The ~19,000 names are read into memory once (about a megabyte) and
  * searched in JavaScript: SQLite's LIKE only folds ASCII case, so Å/Ä/Ö/É would not match, and one pass over the
- * names is instant. Nutrient JSON is read from SQLite on demand. Core's findFoods re-ranks what search returns.
+ * names takes a few milliseconds. Nutrient JSON is read from SQLite on demand. Core's findFoods re-ranks what search returns.
+ *
+ * USDA foods fill the gaps of the primary source (spec: Food database): each source is searched on its own, the primary
+ * one for the full limit as before, USDA for a third more places after it, so the primary source's results never change
+ * because USDA has many near-twins of them.
  */
 
 import { foodMatchScore, parseName, wordMatch, type Food, type FoodDatabase, type FoodMatch, type FoodSource, type Locale, type NutrientVector } from '@scc/core';
@@ -30,6 +34,7 @@ interface Entry {
 
 const MIN_WORD = 3;
 const CHUNK = 500;
+const isGap = (foodId: string) => foodId.startsWith('usda:');
 
 /** Could this candidate word be the query word in another form, or part of a compound? Generous on purpose. */
 function related(q: string, c: string): number {
@@ -65,10 +70,24 @@ export class SqlFoodDatabase implements FoodDatabase {
   }
 
   async search(query: string, locale: Locale, limit = 50): Promise<readonly FoodMatch[]> {
-    const parsed = parseName(query);
-    const words = [...parsed.head, ...parsed.side].filter((w) => w.length >= MIN_WORD);
     const entries = this.byLocale.get(locale);
     if (!entries) return [];
+    const top = [
+      ...this.rank(query, entries.filter((e) => !isGap(e.foodId)), limit),
+      ...this.rank(query, entries.filter((e) => isGap(e.foodId)), Math.ceil(limit / 3)),
+    ];
+    const foods = await this.getMany(top.map((t) => t.foodId));
+    const out: FoodMatch[] = [];
+    for (const t of top) {
+      const food = foods.get(t.foodId);
+      if (food) out.push({ food, score: 0 });
+    }
+    return out;
+  }
+
+  private rank(query: string, entries: readonly Entry[], limit: number): { foodId: string }[] {
+    const parsed = parseName(query);
+    const words = [...parsed.head, ...parsed.side].filter((w) => w.length >= MIN_WORD);
 
     const scored: { foodId: string; score: number; size: number }[] = [];
     for (const e of entries) {
@@ -90,14 +109,7 @@ export class SqlFoodDatabase implements FoodDatabase {
       .sort((a, b) => b.score - a.score || a.size - b.size)
       .slice(0, half);
     const seen = new Set(kind.map((k) => k.foodId));
-    const top = [...kind, ...scored.filter((s) => !seen.has(s.foodId))].slice(0, limit);
-    const foods = await this.getMany(top.map((t) => t.foodId));
-    const out: FoodMatch[] = [];
-    for (const t of top) {
-      const food = foods.get(t.foodId);
-      if (food) out.push({ food, score: 0 });
-    }
-    return out;
+    return [...kind, ...scored.filter((s) => !seen.has(s.foodId))].slice(0, limit);
   }
 
   async get(id: string): Promise<Food | undefined> {
