@@ -325,6 +325,16 @@ describe('FoodDatabase over the bundled foods.db', () => {
     expect((await names('äpple', 'sv')).some((x) => /^Äpple/.test(x))).toBe(true);
   });
 
+  it('offers a USDA twin of a Swedish food only by id, never in search', async () => {
+    const twin = openNodeDb(FOODS_PATH, { readOnly: true });
+    const row = (await twin.all<{ id: string; twin_of: string }>("SELECT id, twin_of FROM foods WHERE twin_of IS NOT NULL LIMIT 1"))[0]!;
+    const food = (await foods.get(row.id))!;
+    expect(food.names.sv).toBeTruthy();
+    const found = await foods.search(food.names.sv!, 'sv');
+    expect(found.some((m) => m.food.id === row.id)).toBe(false);
+    expect(found.some((m) => m.food.id === row.twin_of)).toBe(true);
+  });
+
   it('respects the limit, returns score 0 and nothing for junk or short words', async () => {
     const r = await foods.search('potatis', 'sv', 7);
     expect(r.slice(0, 7).every((m) => m.food.source === 'lmv')).toBe(true);

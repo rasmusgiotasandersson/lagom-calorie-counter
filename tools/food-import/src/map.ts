@@ -33,6 +33,8 @@ export interface MappedFood {
   category: { sv: string | null; en: string | null };
   /** Where each language's name and category came from; Livsmedelsverket's are published, USDA's Swedish ones are machine translations. */
   origin: { sv: 'source' | 'machine'; en: 'source' | 'machine' };
+  /** The Livsmedelsverket food this USDA food repeats; such a food is kept for old meals but not searched. */
+  twinOf?: string;
 }
 
 /** Skipped or dropped entries, keyed by a description, for the end-of-run summary. */

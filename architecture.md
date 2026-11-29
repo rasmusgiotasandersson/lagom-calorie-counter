@@ -56,6 +56,7 @@ simple-calorie-counter/
 │       ├── src/api.ts       Polite fetching: cache in .cache/, 4 requests at a time, retries
 │       ├── src/map.ts       Pure mapping from API JSON to food rows (the part with tests)
 │       ├── src/usda.ts      Pure mapping of USDA FoodData Central; translate-usda.ts makes the Swedish names
+│       ├── src/twins.ts     Which USDA foods repeat a Livsmedelsverket food
 │       ├── data/usda-sv.json The cached Swedish names of USDA foods
 │       ├── src/db.ts        Writes foods.db atomically using core's schema
 │       └── src/main.ts      The command
@@ -160,6 +161,8 @@ Every model call reports token usage, which feeds the usage ledger that cost gua
 
 **USDA as a gap filler, not a rival.** USDA has near-twins of many Swedish foods (milk, bread, minced beef). So `SqlFoodDatabase.search` ranks each source on its own, Livsmedelsverket for the full limit exactly as before and USDA for a third more places after it, and the linking short list is Livsmedelsverket's 13 as always plus USDA's best 4 (`BY_GAP`). Livsmedelsverket's candidates therefore never change because USDA exists, and the model still sees quail, tamarind or black pepper when the Swedish database lacks them.
 
+**Each food once: USDA twins.** About 170 USDA foods are a Livsmedelsverket food over again ("Morot, rå" and "Morot", "Kalv, bräss, rått" and "Kalv bräss rå"). The import tool marks each as a twin (`foods.twin_of`, the Livsmedelsverket food's id), and `SqlFoodDatabase` leaves twins out of search, so a Swedish user gets the Swedish values. A twin needs the same words in its name, in any order, ignoring commas and "rå", with "med" and "utan" kept with the word after them, and an energy within a factor of 1.5 (`src/twins.ts`). The name matcher's "same kind of food" is too loose for this: it pairs raw cashews with roasted and pig liver with pig shoulder, which are exactly the differences USDA is there to fill. A twin is marked, not deleted, because a meal stores only the id of its food: a meal that linked the USDA food before keeps its values, and a remembered choice of it still works. Livsmedelsverket lists nearly every nutrient for every food (57 on average against USDA's 32), so there is nothing to take over from the twin.
+
 **Food ids carry their source.** Bundled foods are `lmv:123`; user-created foods get generated ids. Because an id never depends on a database row number, the food database can be rebuilt from a fresh import without breaking any recipe or logged meal that points at it.
 
 ## How the plan is made
@@ -192,7 +195,7 @@ All of it is pure functions in core, so it is tested without a phone. Nothing de
 
 | Database | Contains | Written by | Lifecycle |
 |---|---|---|---|
-| `foods.db` | ~2,600 Livsmedelsverket foods and ~6,700 USDA foods: nutrients per 100 g, Swedish and English names, category, scientific name (7.5 MB) | `tools/food-import`, at build time | Shipped inside the app, read-only on the phone, replaced wholesale on a data update |
+| `foods.db` | ~2,600 Livsmedelsverket foods and ~6,700 USDA foods (about 170 of them marked as twins of Swedish foods and left out of search): nutrients per 100 g, Swedish and English names, category, scientific name (7.5 MB) | `tools/food-import`, at build time | Shipped inside the app, read-only on the phone, replaced wholesale on a data update |
 | `user.db` | Meals, recipes, weight entries, products, estimated foods, the food chosen for each name, name corrections, the usage ledger, settings | The app | Lives on the phone; never replaced |
 
 Splitting them means a food-data update can never touch the user's history, and the user's data stays small and easy to back up, export or sync later. The schemas are plain SQL in `packages/core/src/storage/schema.ts`, so the app (through `expo-sqlite`), the import tool and the tests (through Node's built-in SQLite) all run exactly the same definitions.

@@ -25,10 +25,10 @@ export function writeFoodsDb(target: string, foods: readonly MappedFood[], dataV
       db.exec(`PRAGMA user_version = ${i + 1}`);
     });
     db.exec('BEGIN');
-    const food = db.prepare('INSERT INTO foods (id, source, scientific_name, per100g, waste_percent) VALUES (?, ?, ?, ?, ?)');
+    const food = db.prepare('INSERT INTO foods (id, source, scientific_name, per100g, waste_percent, twin_of) VALUES (?, ?, ?, ?, ?, ?)');
     const name = db.prepare('INSERT INTO food_names (food_id, locale, name, category, origin) VALUES (?, ?, ?, ?, ?)');
     for (const f of foods) {
-      food.run(f.id, f.source, f.scientificName, JSON.stringify(f.per100g), f.wastePercent);
+      food.run(f.id, f.source, f.scientificName, JSON.stringify(f.per100g), f.wastePercent, f.twinOf ?? null);
       for (const locale of ['sv', 'en'] as const) {
         const text = f.names[locale];
         if (text !== null) name.run(f.id, locale, text, f.category[locale], f.origin[locale]);

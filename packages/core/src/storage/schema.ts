@@ -36,6 +36,11 @@ export const FOODS_MIGRATIONS: readonly string[] = [
 
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- data version, source attributions
   `,
+  `
+  -- A gap-filling food that repeats a primary-source food (USDA "Morot, rå", Livsmedelsverket "Morot"): kept so meals
+  -- that linked it keep their values, left out of search so each food is offered once, with the primary source's values.
+  ALTER TABLE foods ADD COLUMN twin_of TEXT REFERENCES foods(id);
+  `,
 ];
 
 export const USER_MIGRATIONS: readonly string[] = [

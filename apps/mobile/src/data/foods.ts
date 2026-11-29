@@ -54,13 +54,17 @@ export class SqlFoodDatabase implements FoodDatabase {
   ) {}
 
   static async open(db: Db): Promise<SqlFoodDatabase> {
-    const rows = await db.all<NameRow>('SELECT food_id, locale, name, category FROM food_names');
+    // A twin (a gap-filling food repeating a primary one) keeps its names, for meals that linked it, but is not searched.
+    const rows = await db.all<NameRow & { twin_of: string | null }>(
+      'SELECT n.food_id, n.locale, n.name, n.category, f.twin_of FROM food_names n JOIN foods f ON f.id = n.food_id',
+    );
     const names = new Map<string, Map<string, NameRow>>();
     const byLocale = new Map<Locale, Entry[]>();
     for (const r of rows) {
       let perFood = names.get(r.food_id);
       if (!perFood) names.set(r.food_id, (perFood = new Map()));
       perFood.set(r.locale, r);
+      if (r.twin_of) continue;
       const parsed = parseName(r.name);
       const entries = byLocale.get(r.locale) ?? [];
       entries.push({ foodId: r.food_id, name: r.name, words: [...parsed.head, ...parsed.side] });
