@@ -11,6 +11,8 @@ import { Chip } from '../components/Chip';
 import { radius, spacing, TOUCH, useTheme } from '../components/theme';
 import { formatDay, setLanguage, supportedLocales, type SourceKey } from '../i18n';
 import { clockLabel, stepSwitch } from '../features/days';
+import { loadCarbStyle, type CarbStyle } from '../features/carbs';
+import { getLocales } from 'expo-localization';
 
 /** 2026-11-22 is a Sunday, so day 22 + d is the weekday numbered d (0 = Sunday). */
 const SUNDAY_BASE = '2026-11-22';
@@ -26,6 +28,7 @@ export default function Settings() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<DayPrefs>(DEFAULT_DAY_PREFS);
+  const [carbs, setCarbs] = useState<CarbStyle | null>(null);
 
   useEffect(() => {
     secrets.getApiKey().then((k) => setHasKey(!!k)).catch(() => setHasKey(false));
@@ -33,7 +36,13 @@ export default function Settings() {
 
   useEffect(() => {
     data.getSetting('dayPrefs').then((p) => p && setPrefs(p)).catch(() => undefined);
+    loadCarbStyle(data, getLocales().map((l) => l.regionCode)).then(setCarbs).catch(() => undefined);
   }, [data]);
+
+  const chooseCarbs = (style: CarbStyle) => {
+    setCarbs(style);
+    data.setSetting('carbs', style).catch(() => undefined);
+  };
 
   const changePrefs = (next: DayPrefs) => {
     setPrefs(next);
@@ -103,6 +112,13 @@ export default function Settings() {
           ))}
         </View>
         <Text style={{ color: c.muted }}>{t('settings.week.hint')}</Text>
+        <Text style={[styles.heading, { color: c.text }]}>{t('settings.carbs.title')}</Text>
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+          {(['available', 'total'] as const).map((style) => (
+            <Chip key={style} label={t(style === 'total' ? 'settings.carbs.total' : 'settings.carbs.available')} selected={carbs === style} onPress={() => chooseCarbs(style)} />
+          ))}
+        </View>
+        <Text style={{ color: c.muted }}>{t('settings.carbs.hint')}</Text>
       </View>
 
       <View style={card}>

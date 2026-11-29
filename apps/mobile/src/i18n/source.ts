@@ -239,6 +239,26 @@ export const source = {
     text: 'Carbs',
     note: 'Label under a number showing the grams of carbohydrates in the day total. Informal short form of carbohydrates, max 14 characters.',
   },
+  'macro.carbs.total': {
+    text: 'Total carbs',
+    note: 'Label under a number showing the grams of carbohydrates in the day total, counted the North American way: fibre included. Informal short form, max 14 characters.',
+  },
+  'settings.carbs.title': {
+    text: 'Carbohydrates',
+    note: 'Heading of the settings section that chooses how carbohydrates are counted in the totals.',
+  },
+  'settings.carbs.available': {
+    text: 'Without fibre',
+    note: 'Choice button: carbohydrates are shown without dietary fibre, as in the Nordic countries and the EU. Max 18 characters.',
+  },
+  'settings.carbs.total': {
+    text: 'With fibre',
+    note: 'Choice button: carbohydrates are shown with dietary fibre included (total carbohydrate), as on North American labels. Max 18 characters.',
+  },
+  'settings.carbs.hint': {
+    text: 'Nordic and EU labels count carbohydrates without fibre; North American labels count them with fibre. This changes only how carbohydrates are shown, not calories.',
+    note: 'Explanation under the carbohydrate choice in settings.',
+  },
   'unit.grams': {
     text: '{{value}} g',
     note: 'An amount in grams, e.g. "150 g". {{value}} is a number already formatted for the active locale. Keep the abbreviation "g".',

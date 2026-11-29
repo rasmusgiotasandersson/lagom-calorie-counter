@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { getLocales } from 'expo-localization';
+import { loadCarbStyle, shownCarbs, type CarbStyle } from '../features/carbs';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, type LocalDay } from '@scc/core';
@@ -30,12 +32,14 @@ export default function Today() {
   const [viewed, setViewed] = useState<LocalDay | null>(null);
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [carbStyle, setCarbStyle] = useState<CarbStyle>('available');
   const alive = useRef(true);
 
   const load = useCallback(async () => {
-    const [h, key] = await Promise.all([loadHome(data, Date.now()), secrets.getApiKey()]);
+    const [h, key, carbs] = await Promise.all([loadHome(data, Date.now()), secrets.getApiKey(), loadCarbStyle(data, getLocales().map((l) => l.regionCode))]);
     if (!alive.current) return;
     setHome(h);
+    setCarbStyle(carbs);
     setHasKey(!!key);
   }, [data, secrets]);
 
@@ -121,7 +125,7 @@ export default function Today() {
             [
               ['macro.protein', totals.protein],
               ['macro.fat', totals.fat],
-              ['macro.carbs', totals.carbs],
+              [carbStyle === 'total' ? 'macro.carbs.total' : 'macro.carbs', shownCarbs(totals, carbStyle)],
             ] as const
           ).map(([key, v]) => (
             <View key={key} style={{ flex: 1 }}>

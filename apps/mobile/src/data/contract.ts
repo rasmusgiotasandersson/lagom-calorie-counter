@@ -3,6 +3,7 @@
  * sqlite.ts and the key store in secrets.ts. Records are core's types, so screens and core speak the same language.
  */
 
+import type { CarbStyle } from '../features/carbs';
 import type { DayCompletion, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekTarget, WeightEntry } from '@scc/core';
 
 export interface UsageEntry extends ModelCall {
@@ -17,6 +18,8 @@ export interface Settings {
   profile: Profile;
   /** kg/week; unset until the user chooses a goal. */
   goalRate: number;
+  /** How carbohydrate is shown; unset means the default for the phone's region. */
+  carbs: CarbStyle;
 }
 
 export interface AppData {

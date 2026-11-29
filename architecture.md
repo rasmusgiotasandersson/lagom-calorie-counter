@@ -210,6 +210,8 @@ Numbers inside strings are formatted by code with the active locale, never typed
 
 Adding a language: write `locales/<code>.json` (machine-translated with the notes and glossary) and add one line to `locales.ts`. The check then holds it to the same rules.
 
+**Carbohydrate is shown by region.** Stored values are always available carbohydrate with fibre apart (spec: Nutrition model); `features/carbs.ts` decides only what Today shows: the same, or total carbohydrate with fibre added, as North American labels count it. The default comes from the phone's region (expo-localization), so a Swede using the app in English still sees the Nordic way, and the choice in settings (`carbs`) overrides it. Calories never depend on it.
+
 Food names don't go through these files: they come from the food database in the user's language. The model is told the user's language, so its suggestions match those names directly.
 
 ## Choosing the model: the benchmark

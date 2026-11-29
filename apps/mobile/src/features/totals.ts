@@ -6,7 +6,9 @@ export interface Totals {
   readonly kcal: number;
   readonly protein: number;
   readonly fat: number;
+  /** Available carbohydrate, fibre excluded (the stored definition). */
   readonly carbs: number;
+  readonly fibre: number;
 }
 
 export const EMPTY_LOOKUP: Lookup = { foods: new Map(), recipes: new Map() };
@@ -17,6 +19,7 @@ function toTotals(nutrients: NutrientVector): Totals {
     protein: nutrients.PROT ?? 0,
     fat: nutrients.FAT ?? 0,
     carbs: nutrients.CHO ?? 0,
+    fibre: nutrients.FIBT ?? 0,
   };
 }
 
@@ -32,6 +35,7 @@ export function dayTotals(meals: readonly Meal[], lookup: Lookup): Totals {
     protein: sum((t) => t.protein),
     fat: sum((t) => t.fat),
     carbs: sum((t) => t.carbs),
+    fibre: sum((t) => t.fibre),
   };
 }
 
