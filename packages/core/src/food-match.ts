@@ -49,7 +49,7 @@ function unique(ws: readonly Word[]): Word[] {
 }
 
 /** What a model or user calls it, in the database's words. */
-const renamed = (w: string): Word[] => (SAME[w] ? SAME[w].split(' ').flatMap(split) : split(w));
+const renamedWord = (w: string): Word[] => (SAME[w] ? SAME[w].split(' ').flatMap(split) : split(w));
 
 const parsedCandidates = new Map<string, Name>();
 
@@ -73,10 +73,14 @@ interface Query extends Name {
   readonly front: string | undefined;
 }
 
-let lastQuery: { readonly name: string; readonly query: Query | undefined } | undefined;
+/** The last name parsed, per reading: a search scores one name against every food, both ways. */
+const lastQuery: { [literal: string]: { readonly name: string; readonly query: Query | undefined } | undefined } = {};
 
-function parseQuery(name: string): Query | undefined {
-  if (lastQuery?.name === name) return lastQuery.query;
+/** `literal` reads the name's own words, without the database's stand-ins (SAME). */
+function parseQuery(name: string, literal = false): Query | undefined {
+  const cached = lastQuery[String(literal)];
+  if (cached?.name === name) return cached.query;
+  const renamed = literal ? split : renamedWord;
   const segments = name.replace(/\s(i|in)\s/giu, ', ').split(/[,(]/).map((s) => parseName(s));
   let noun: string | undefined;
   let front: string | undefined;
@@ -94,7 +98,7 @@ function parseQuery(name: string): Query | undefined {
   const side = segments.flatMap((s) => s.side).flatMap((w) => renamed(w).map((x) => x.text));
   const stated = firstNumber(segments.flatMap((g) => g.head).map((text) => ({ text, front: false })));
   const query = noun ? { head, side, noun, front, number: stated ?? firstNumber(head), stated: stated !== undefined, heated: head.some((w) => HEATED.has(w.text)), dry: false } : undefined;
-  lastQuery = { name, query };
+  lastQuery[String(literal)] = { name, query };
   return query;
 }
 
@@ -120,11 +124,31 @@ function candidateWeight(w: Word, noun: string): number {
 /** Dry pasta or beans have several times the energy of cooked ones. */
 export const dryForCooked = (name: string, candidate: string): boolean => parseQuery(name)?.heated === true && parseCandidate(candidate).dry;
 
-/** 0..1. From AUTO_MATCH_THRESHOLD up it is the same kind of food. */
+/**
+ * 0..1. From AUTO_MATCH_THRESHOLD up it is the same kind of food. The name is read both with the database's stand-ins
+ * (svartpeppar as a dried spice, spiskummin) and as written, and the better reading counts: a stand-in is for when the
+ * database lacks the food, and must not hide the food itself when it is there (USDA's Svartpeppar).
+ */
 export function foodMatchScore(name: string, candidate: string): number {
   const c = parseCandidate(candidate);
+  if (c.head.length === 0) return 0;
   const q = parseQuery(name);
-  if (!q || c.head.length === 0) return 0;
+  const read = q ? scoreQuery(name, q, c) : 0;
+  return hasStandIn(name) ? Math.max(read, scoreQuery(name, parseQuery(name, true), c)) : read;
+}
+
+let lastStandIn: { readonly name: string; readonly has: boolean } | undefined;
+/** Whether any word of the name has a stand-in; without one the name reads the same both ways. */
+function hasStandIn(name: string): boolean {
+  if (lastStandIn?.name === name) return lastStandIn.has;
+  const p = parseName(name.replace(/[,(]/g, ' '));
+  const has = [...p.head, ...p.side].some((w) => SAME[w] !== undefined);
+  lastStandIn = { name, has };
+  return has;
+}
+
+function scoreQuery(name: string, q: Query | undefined, c: Name): number {
+  if (!q) return 0;
 
   // What it is, as the candidate's main food: every word before it must be accounted for or only be a group's name.
   let is = 0;
@@ -146,7 +170,7 @@ export function foodMatchScore(name: string, candidate: string): number {
     }
     if (!GROUP.has(w.text) && !STATE.has(w.text) && !w.front && bestWord(w.text, q.head) === 0) break;
   }
-  if (dryForCooked(name, candidate)) is = 0;
+  if (q.heated && c.dry) is = 0;
   if (q.front && bestWord(q.front, c.head) === 0) is = 0;
 
   let sum = 0;

@@ -52,3 +52,11 @@ describe('foodMatchScore', () => {
     expect(link('ost, parmesan, riven')).toMatch(/parmesan/);
   });
 });
+
+describe('stand-ins', () => {
+  it('lets the food itself match when the database has it, and the stand-in when it does not', () => {
+    expect(foodMatchScore('svartpeppar', 'Svartpeppar')).toBe(1);
+    expect(foodMatchScore('svartpeppar', 'Spiskummin frö torkad')).toBeGreaterThanOrEqual(AUTO_MATCH_THRESHOLD);
+    expect(foodMatchScore('oregano, torkad', 'Oregano, torkad')).toBe(1);
+  });
+});
