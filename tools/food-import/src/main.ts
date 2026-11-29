@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,7 +69,10 @@ async function main() {
     console.log(`USDA: Swedish name missing for ${usda.filter((f) => f.names.sv === null).length}, Swedish category missing for ${usda.filter((f) => f.names.sv !== null && !f.category.sv).length}`);
     console.log(`USDA: carbohydrate unknown (no fibre value) for ${usdaStats.carbUnknown}, energy from USDA's own figure for ${usdaStats.energyFromUsda}, no energy for ${usdaStats.energyMissing}, unit skips: ${[...usdaStats.unitSkips].map(([k, v]) => `${k}=${v}`).join(', ') || '(none)'}`);
   }
-  const dataVersion = new Date().toISOString().slice(0, 10);
+  // The date, plus a fingerprint of the content: the app replaces its copy whenever the version differs, so a second
+  // build on the same day with other data must get another version, and an unchanged rebuild the same one.
+  const fingerprint = createHash('sha256').update(JSON.stringify(mapped)).digest('hex').slice(0, 8);
+  const dataVersion = `${new Date().toISOString().slice(0, 10)}+${fingerprint}`;
   writeFoodsDb(OUT, mapped, dataVersion, usdaDir ? { usdaAttribution: ATTRIBUTION_USDA } : {});
   writeFileSync(VERSION_OUT, JSON.stringify({ dataVersion }, null, 2) + '\n');
 
