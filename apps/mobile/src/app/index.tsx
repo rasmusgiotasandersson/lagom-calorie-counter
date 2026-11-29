@@ -126,6 +126,8 @@ export default function Today() {
               ['macro.protein', totals.protein],
               ['macro.fat', totals.fat],
               [carbStyle === 'total' ? 'macro.carbs.total' : 'macro.carbs', shownCarbs(totals, carbStyle)],
+              // Shown only on days with some: most days have none, and a zero would be noise.
+              ...(totals.alcohol >= 0.5 ? ([['macro.alcohol', totals.alcohol]] as const) : []),
             ] as const
           ).map(([key, v]) => (
             <View key={key} style={{ flex: 1 }}>

@@ -10,7 +10,7 @@ describe('carbohydrate display', () => {
     expect(defaultCarbStyle([])).toBe('available');
   });
   it('adds fibre only for the total style, and a saved choice wins over the region', async () => {
-    const t = { kcal: 0, protein: 0, fat: 0, carbs: 40, fibre: 6 };
+    const t = { kcal: 0, protein: 0, fat: 0, carbs: 40, fibre: 6, alcohol: 0 };
     expect(shownCarbs(t, 'available')).toBe(40);
     expect(shownCarbs(t, 'total')).toBe(46);
     expect(await loadCarbStyle({ getSetting: async () => 'available' }, ['US'])).toBe('available');

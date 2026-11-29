@@ -23,6 +23,7 @@
   "estimate.badge": "Uppskattad",
   "estimate.hint": "Finns inte i livsmedelsdatabasen · uppskattat till {{kcal}} kcal per 100 g. Tryck på livsmedlet för att välja ett annat.",
   "estimate.short": "uppskattat",
+  "macro.alcohol": "Alkohol",
   "macro.carbs.total": "Kolhydr. totalt",
   "settings.carbs.title": "Kolhydrater",
   "settings.carbs.available": "Utan fibrer",

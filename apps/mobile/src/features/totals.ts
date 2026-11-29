@@ -9,6 +9,8 @@ export interface Totals {
   /** Available carbohydrate, fibre excluded (the stored definition). */
   readonly carbs: number;
   readonly fibre: number;
+  /** Grams of alcohol, which give 7 kcal each and are already in kcal. */
+  readonly alcohol: number;
 }
 
 export const EMPTY_LOOKUP: Lookup = { foods: new Map(), recipes: new Map() };
@@ -20,6 +22,7 @@ function toTotals(nutrients: NutrientVector): Totals {
     fat: nutrients.FAT ?? 0,
     carbs: nutrients.CHO ?? 0,
     fibre: nutrients.FIBT ?? 0,
+    alcohol: nutrients.ALC ?? 0,
   };
 }
 
@@ -36,6 +39,7 @@ export function dayTotals(meals: readonly Meal[], lookup: Lookup): Totals {
     fat: sum((t) => t.fat),
     carbs: sum((t) => t.carbs),
     fibre: sum((t) => t.fibre),
+    alcohol: sum((t) => t.alcohol),
   };
 }
 

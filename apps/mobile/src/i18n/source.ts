@@ -239,6 +239,10 @@ export const source = {
     text: 'Carbs',
     note: 'Label under a number showing the grams of carbohydrates in the day total. Informal short form of carbohydrates, max 14 characters.',
   },
+  'macro.alcohol': {
+    text: 'Alcohol',
+    note: 'Label under a number showing the grams of alcohol in the day total, shown only on days with some. One word, max 14 characters.',
+  },
   'macro.carbs.total': {
     text: 'Total carbs',
     note: 'Label under a number showing the grams of carbohydrates in the day total, counted the North American way: fibre included. Informal short form, max 14 characters.',
