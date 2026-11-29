@@ -137,9 +137,31 @@ describe('linking with a model', () => {
     expect(asked).toHaveLength(1);
   });
 
-  it('ignores a pick of another kind when the kind is known', async () => {
+  it('takes the model\'s pick over the words, even of another kind than the words suggest', async () => {
     const s = await suggestMeal(deps({ ...one('stekta köttbullar med lingonsylt'), linker: linker((_, o) => o.indexOf('Lingonsylt')) }), request);
-    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:2' });
+    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
+  });
+
+  it('takes a plainer name that is exactly a food without asking again', async () => {
+    asked.length = 0;
+    const s = await suggestMeal(deps({ ...one('ragù'), linker: linker(() => undefined, 'köttfärssås') }), request);
+    expect(asked).toHaveLength(1);
+    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:6' });
+  });
+
+  it('asks again from the plainer name\'s list when nothing listed fits, in one more call', async () => {
+    asked.length = 0;
+    const l = linker((name, o) => (name.startsWith('köttfärssås, hemlagad (') ? o.indexOf('Köttfärssås') : undefined), 'köttfärssås, hemlagad');
+    const s = await suggestMeal(deps({ ...one('ragù'), linker: l }), request);
+    expect(asked.map((a) => a.map((i) => i.name))).toEqual([['ragù'], ['köttfärssås, hemlagad (ragù)']]);
+    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:6' });
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'link', 'link']);
+  });
+
+  it('asks about a name whose words only appear inside a longer food name', async () => {
+    asked.length = 0;
+    await suggestMeal(deps({ ...one('köttbullar'), linker: linker(() => 0) }), request);
+    expect(asked).toHaveLength(1);
   });
 
   it('looks up the plainer name when nothing listed fits', async () => {

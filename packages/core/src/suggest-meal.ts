@@ -190,17 +190,21 @@ interface Link {
   readonly candidates: readonly FoodMatch[];
 }
 
-/** From here up the words leave nothing to choose, so the model is not asked. */
-const EXACT_SCORE = 0.995;
+/** The words of a name in any order, so that "kokt potatis" is "Potatis, kokt". */
+const words = (name: string): string => name.toLocaleLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean).sort().join(' ');
+/** Only a food named with the same words leaves nothing to choose; any word more can be another kind of food. */
+const sameWords = (name: string, food: FoodMatch | undefined, locale: Locale): boolean => food !== undefined && words(name) === words(foodName(food.food, locale));
 const BY_KIND = 8;
 const BY_NAME = 5;
 
 /**
  * Each name to a food. The matcher makes a short list of the same kind of food plus those with a similar name; the
  * model picks from it, since it knows what words mean. Whole-database lists were tried and were worse and dearer
- * (spec: Nutrition data). The matcher has the last word on what kind of food it is: where it finds that kind, a pick of
- * another kind is ignored. When nothing in the list fits, the model gives a plainer name instead (manchego: hårdost),
- * which the matcher looks up. Without a linker, or when its call fails or finds nothing, the matcher's best is used.
+ * (spec: Nutrition data). The matcher only vetoes dry for cooked: a veto on the kind of food was wrong every time it
+ * overruled the model (white toast: toast with cheese and ham; sour cream: whipping cream). When nothing in the list fits, the model gives a plainer name instead (manchego: hårdost),
+ * and picks once more from that name's list, in a second call for all such names: the matcher's best for a plainer name
+ * can still be the wrong food (bread: gluten-free ciabatta). Without a linker, or when its call fails or finds nothing,
+ * the matcher's best is used.
  */
 interface ProductAsk {
   /** The draft it belongs to. */
@@ -231,20 +235,19 @@ async function linkFoods(
   const plainer = new Map<number, Link>();
   const names = [...new Set([...all, ...productAsks.map((p) => p.stand)])];
   const asked = new Set(all);
-  const lists = await Promise.all(
-    names.map(async (name) => {
-      const found = await findFoods(deps.foods, name, locale, 50);
-      const kind = found.slice(0, BY_KIND);
-      const alike = found
-        .map((m) => ({ m, s: nameMatchScore(name, foodName(m.food, locale)) }))
-        .filter((x) => x.s > 0 && !kind.includes(x.m))
-        .sort((a, b) => b.s - a.s)
-        .slice(0, BY_NAME);
-      return [...kind, ...alike.map((x) => x.m)];
-    }),
-  );
+  const shortlist = async (name: string): Promise<FoodMatch[]> => {
+    const found = await findFoods(deps.foods, name, locale, 50);
+    const kind = found.slice(0, BY_KIND);
+    const alike = found
+      .map((m) => ({ m, s: nameMatchScore(name, foodName(m.food, locale)) }))
+      .filter((x) => x.s > 0 && !kind.includes(x.m))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, BY_NAME);
+    return [...kind, ...alike.map((x) => x.m)];
+  };
+  const lists = await Promise.all(names.map(shortlist));
   const chosen = new Map<string, FoodMatch>();
-  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && (a.list[0]?.score ?? 0) < EXACT_SCORE);
+  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && !sameWords(a.name, a.list[0], locale));
   if (deps.linker && (ask.length || productAsks.length)) {
     try {
       const r = await deps.linker.link({
@@ -265,15 +268,39 @@ async function linkFoods(
           if (food && food.score >= AUTO_MATCH_THRESHOLD) plainer.set(p.at, { foodId: food.food.id, candidates: [food] });
         }),
       );
-      await Promise.all(
-        ask.map(async (a, i) => {
-          const { option, plainer } = r.picks[i] ?? {};
-          const pick = option === undefined ? (plainer ? (await findFoods(deps.foods, plainer, locale, 1))[0] : undefined) : a.list[option];
-          if (!pick || dryForCooked(a.name, foodName(pick.food, locale))) return;
-          const kindKnown = (a.list[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD;
-          if (option === undefined ? pick.score >= AUTO_MATCH_THRESHOLD : pick.score >= AUTO_MATCH_THRESHOLD || !kindKnown) chosen.set(a.name, pick);
-        }),
-      );
+      // The model's pick stands, except dry for cooked, which the words tell for certain and costs several times the energy.
+      const take = (name: string, list: readonly FoodMatch[], option: number | undefined): FoodMatch | undefined => {
+        const pick = option === undefined ? undefined : list[option];
+        return pick && !dryForCooked(name, foodName(pick.food, locale)) ? pick : undefined;
+      };
+      const again: { name: string; plainer: string; list: FoodMatch[] }[] = [];
+      for (const [i, a] of ask.entries()) {
+        const { option, plainer } = r.picks[i] ?? {};
+        const pick = take(a.name, a.list, option);
+        if (pick) chosen.set(a.name, pick);
+        else if (option === undefined && plainer) again.push({ name: a.name, plainer, list: [] });
+      }
+      if (again.length) {
+        for (const g of again) g.list = await shortlist(g.plainer);
+        const exact = (g: (typeof again)[number]) => sameWords(g.plainer, g.list[0], locale);
+        for (const g of again) if (exact(g)) chosen.set(g.name, g.list[0]!);
+        const second = again.filter((g) => g.list.length && !exact(g));
+        if (second.length) {
+          try {
+            // Asked by the plainer name, with the name it stands for, so the model still knows what was eaten.
+            const r2 = await deps.linker.link({ items: second.map((g) => ({ name: `${g.plainer} (${g.name})`, options: g.list.map((m) => foodName(m.food, locale)) })), locale });
+            calls.push({ purpose: 'link', modelId: r2.modelId, usage: r2.usage });
+            second.forEach((g, k) => {
+              const pick = take(g.plainer, g.list, r2.picks[k]?.option);
+              if (pick) chosen.set(g.name, pick);
+            });
+          } catch {
+            // the matcher's choice below stands
+          }
+        }
+        // Still nothing: the plainer name's best, where the matcher is sure of its kind.
+        for (const g of again) if (!chosen.has(g.name) && (g.list[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD) chosen.set(g.name, g.list[0]!);
+      }
     } catch {
       // the matcher's choice stands
     }
