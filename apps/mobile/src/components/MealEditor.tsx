@@ -217,6 +217,12 @@ function ItemRow({ edit, lookup, dispatch, products, onRenamed, onChoose, onIngr
           </Text>
         </View>
       ) : null}
+      {food?.source === 'estimate' ? (
+        <View style={styles.recipeRow}>
+          <Text style={[styles.badge, { color: c.warn, borderColor: c.warn }]}>{t('estimate.badge')}</Text>
+          <Text style={{ color: c.muted, flex: 1 }}>{t('estimate.hint', { kcal: fmtKcal(food.per100g.ENERC_KCAL ?? 0) })}</Text>
+        </View>
+      ) : null}
       {whole !== undefined && edit.baseGrams !== whole ? (
         <Button title={t('product.whole', { amount: fmtGrams(whole), unit: product!.basis })} variant="ghost" onPress={() => dispatch({ type: 'setBase', id: item.id, grams: whole })} />
       ) : null}
@@ -256,7 +262,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRenamed, onChoose, onIngr
             <View style={{ gap: spacing.sm }}>
               {ingredientsAt(recipe, shown).map((ing, i, all) => {
                 const f = lookup.foods.get(ing.foodId);
-                const name = f ? (pickText(f.names, locale) ?? f.id) : ing.foodId;
+                const name = f ? `${pickText(f.names, locale) ?? f.id}${f.source === 'estimate' ? ` (${t('estimate.short')})` : ''}` : ing.foodId;
                 return (
                   <View key={i} style={styles.ingredient}>
                     <Pressable accessibilityRole="button" onPress={() => onPickIngredient({ kind: 'replace', index: i }, name)} style={styles.match}>

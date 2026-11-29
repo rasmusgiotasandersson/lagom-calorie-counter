@@ -1,9 +1,10 @@
 /** AppData over user.db (plus the bundled foods). Platform-free: takes a Db, an id generator and a clock. */
 
-import type { DayCompletion, FoodDatabase, ItemRef, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekTarget, WeightEntry } from '@scc/core';
+import type { DayCompletion, Food, FoodDatabase, ItemRef, LinkChoice, Locale, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekTarget, WeightEntry } from '@scc/core';
 import type { AppData, Settings, UsageEntry } from './contract';
 import type { Db, SqlValue } from './db';
 import { loadProducts, upsertProduct } from './products';
+import { loadChoices, rememberChoices, saveUserFoods } from './user-foods';
 
 interface MealRow {
   id: string;
@@ -227,6 +228,18 @@ export class SqlAppData implements AppData {
     const wanted = dishName.trim().toLowerCase();
     const row = rows.find((r) => r.name.trim().toLowerCase() === wanted) ?? rows.find((r) => r.original.trim().toLowerCase() === wanted);
     return row ? (await this.getRecipes([row.id])).get(row.id) : undefined;
+  }
+
+  async saveFoods(foods: readonly Food[]): Promise<void> {
+    await saveUserFoods(this.db, foods, this.now());
+  }
+
+  async choices(locale: Locale): Promise<LinkChoice[]> {
+    return loadChoices(this.db, locale);
+  }
+
+  async rememberChoices(choices: readonly LinkChoice[], locale: Locale): Promise<void> {
+    await rememberChoices(this.db, choices, locale, this.now());
   }
 
   async recentItemNames(limit: number): Promise<string[]> {

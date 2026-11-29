@@ -1,7 +1,8 @@
-/** The user's packaged goods in user.db, and the food database the app uses: bundled foods plus these. Platform-free. */
+/** The user's packaged goods in user.db, and the food database the app uses: bundled foods plus these and the user's own foods (estimates). Platform-free. */
 
 import { productFood, productName, nameMatchScore, type Food, type FoodDatabase, type FoodMatch, type Locale, type NutrientVector, type Product, type ProductBasis } from '@scc/core';
 import type { Db } from './db';
+import { loadUserFoods, searchUserFoods } from './user-foods';
 
 interface ProductRow {
   id: string;
@@ -46,7 +47,7 @@ export async function upsertProduct(db: Db, p: Product): Promise<void> {
   );
 }
 
-/** Bundled foods plus the user's products. The products are few, so they are read and scored whole. */
+/** Bundled foods plus the user's products and own foods. Those are few, so they are read and scored whole. */
 export class FoodsWithProducts implements FoodDatabase {
   constructor(
     private readonly foods: FoodDatabase,
@@ -54,12 +55,12 @@ export class FoodsWithProducts implements FoodDatabase {
   ) {}
 
   async search(query: string, locale: Locale, limit: number): Promise<readonly FoodMatch[]> {
-    const [bundled, products] = await Promise.all([this.foods.search(query, locale, limit), loadProducts(this.userDb)]);
+    const [bundled, products, userFoods] = await Promise.all([this.foods.search(query, locale, limit), loadProducts(this.userDb), loadUserFoods(this.userDb)]);
     const own = products.flatMap((p) => {
       const score = nameMatchScore(query, productName(p));
       return score > 0 ? [{ food: productFood(p), score }] : [];
     });
-    return [...own, ...bundled];
+    return [...own, ...searchUserFoods(userFoods, query, locale), ...bundled];
   }
 
   async get(id: string): Promise<Food | undefined> {
@@ -67,10 +68,13 @@ export class FoodsWithProducts implements FoodDatabase {
   }
 
   async getMany(ids: readonly string[]): Promise<ReadonlyMap<string, Food>> {
-    const out = new Map(await this.foods.getMany(ids.filter((id) => !id.startsWith('product:'))));
+    const user = (id: string) => id.startsWith('product:') || id.startsWith('estimate:') || id.startsWith('user:');
+    const out = new Map(await this.foods.getMany(ids.filter((id) => !user(id))));
     if (ids.some((id) => id.startsWith('product:'))) {
       for (const p of await loadProducts(this.userDb)) if (ids.includes(p.id)) out.set(p.id, productFood(p));
     }
+    const own = ids.filter((id) => user(id) && !id.startsWith('product:'));
+    for (const f of await loadUserFoods(this.userDb, own)) out.set(f.id, f);
     return out;
   }
 }

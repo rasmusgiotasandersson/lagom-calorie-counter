@@ -5,6 +5,7 @@
 
 import type { Food, Locale, MealItem, Recipe } from './model';
 import type { LabelReading, PackageReading, Product } from './products';
+import type { NutrientVector } from './nutrients';
 import type { ActivityFields } from './profile';
 
 /** One item the vision model sees in a photo. */
@@ -125,6 +126,25 @@ export interface FoodLinker {
     readonly modelId: string;
     readonly usage: TokenUsage;
   }>;
+}
+
+/**
+ * A model's estimate of what foods contain, per 100 g, for names no food fits. Asked in the app's definitions: available
+ * carbohydrate with fibre apart, energy with fibre at 2 kcal/g (spec: Nutrition model). By position of the name;
+ * undefined where it gave nothing usable.
+ */
+export interface NutrientEstimator {
+  estimate(request: { readonly names: readonly string[]; readonly locale: Locale }): Promise<{
+    readonly per100g: readonly (NutrientVector | undefined)[];
+    readonly modelId: string;
+    readonly usage: TokenUsage;
+  }>;
+}
+
+/** A food the user chose for a name, or that was estimated for it: the next time the name comes, it is the same food. */
+export interface LinkChoice {
+  readonly label: string;
+  readonly foodId: string;
 }
 
 export interface FoodMatch {

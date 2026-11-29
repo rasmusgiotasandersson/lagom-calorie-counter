@@ -19,9 +19,10 @@ import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
 import { labelPer100, packageAmountEaten, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, type ModelProfile } from './suggest';
+import type { NutrientVector } from './nutrients';
 
 export interface SuggestDeps {
   readonly vision: VisionModel;
@@ -33,12 +34,16 @@ export interface SuggestDeps {
   readonly labels?: LabelReader;
   /** The user's own version of a dish, edited earlier. */
   readonly ownRecipe?: (dishName: string) => Promise<Recipe | undefined>;
+  /** For names no food fits: the model's own estimate of the nutrients, which becomes a food of its own. */
+  readonly estimator?: NutrientEstimator;
+  /** Foods the user chose for names before, and estimates made for them, in the user's language. */
+  readonly choices?: (locale: Locale) => Promise<readonly LinkChoice[]>;
   readonly newId: () => string;
   readonly now: () => number;
 }
 
 export interface ModelCall {
-  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label' | 'link';
+  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label' | 'link' | 'estimate';
   readonly modelId: string;
   readonly usage: TokenUsage;
 }
@@ -59,6 +64,8 @@ export interface MealSuggestion {
   readonly items: readonly SuggestedItem[];
   /** New recipes for composite dishes; save them together with the meal. */
   readonly recipes: readonly Recipe[];
+  /** Foods estimated by the model for names no food fitted (source "estimate"); items and recipes may point at them. */
+  readonly foods: readonly Food[];
   /** Ingredient names from decompositions that matched no food and were left out of their recipe. */
   readonly unmatchedIngredients: readonly string[];
   readonly calls: readonly ModelCall[];
@@ -191,11 +198,14 @@ interface Link {
 }
 
 /** The words of a name in any order, so that "kokt potatis" is "Potatis, kokt". */
-const words = (name: string): string => name.toLocaleLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean).sort().join(' ');
+export const nameWords = (name: string): string => name.toLocaleLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean).sort().join(' ');
 /** Only a food named with the same words leaves nothing to choose; any word more can be another kind of food. */
+const words = nameWords;
 const sameWords = (name: string, food: FoodMatch | undefined, locale: Locale): boolean => food !== undefined && words(name) === words(foodName(food.food, locale));
 const BY_KIND = 8;
 const BY_NAME = 5;
+/** How alike a name must be to a remembered one for that food to be offered to the model. */
+const CLOSE_CHOICE = 0.5;
 
 /**
  * Each name to a food. The matcher makes a short list of the same kind of food plus those with a similar name; the
@@ -247,12 +257,35 @@ async function linkFoods(
   };
   const lists = await Promise.all(names.map(shortlist));
   const chosen = new Map<string, FoodMatch>();
-  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && !sameWords(a.name, a.list[0], locale));
+  // What the user chose before (and earlier estimates): the same words link at once, and a name close to a remembered
+  // one gets that food at the head of its list, marked, for the model to judge (spec: photo names vary).
+  const remembered = (await deps.choices?.(locale).catch(() => undefined)) ?? [];
+  const before = remembered.length ? await deps.foods.getMany([...new Set(remembered.map((c) => c.foodId))]).catch(() => new Map<string, Food>()) : new Map<string, Food>();
+  const notes = new Map<string, Map<string, string>>();
+  names.forEach((name, i) => {
+    const known = remembered.filter((c) => before.has(c.foodId));
+    const same = known.find((c) => words(c.label) === words(name));
+    if (same && asked.has(name)) return void chosen.set(name, { food: before.get(same.foodId)!, score: 1 });
+    const close = known
+      .map((c) => ({ c, s: nameMatchScore(name, c.label) }))
+      .filter((x) => x.s >= CLOSE_CHOICE)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 2);
+    if (!close.length) return;
+    const ids = new Set(close.map((x) => x.c.foodId));
+    lists[i] = [...close.map((x) => ({ food: before.get(x.c.foodId)!, score: x.s })), ...lists[i]!.filter((m) => !ids.has(m.food.id))];
+    notes.set(name, new Map(close.map((x) => [x.c.foodId, x.c.label])));
+  });
+  const option = (name: string, m: FoodMatch) => {
+    const was = notes.get(name)?.get(m.food.id);
+    return was ? `${foodName(m.food, locale)} (chosen before for "${was}")` : foodName(m.food, locale);
+  };
+  const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && !chosen.has(a.name) && !sameWords(a.name, a.list[0], locale));
   if (deps.linker && (ask.length || productAsks.length)) {
     try {
       const r = await deps.linker.link({
         items: [
-          ...ask.map((a) => ({ name: a.name, options: a.list.map((m) => foodName(m.food, locale)) })),
+          ...ask.map((a) => ({ name: a.name, options: a.list.map((m) => option(a.name, m)) })),
           ...productAsks.map((p) => ({ name: askName(p.pack), options: p.options.map(optionName), product: true })),
         ],
         locale,
@@ -386,7 +419,9 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   );
   const names = drafts.flatMap((d) => ('done' in d || d.ask ? [] : d.ingredients ? d.ingredients.map((x) => x.name) : [d.linkName ?? d.item.label]));
   const asks = drafts.flatMap((d, i) => ('ask' in d && d.ask && d.extra.pack ? [{ at: i, pack: d.extra.pack, options: d.ask, stand: d.linkName ?? d.item.label }] : []));
-  const { links, products, plainer } = await linkFoods(deps, names, locale, calls, asks);
+  const linked = await linkFoods(deps, names, locale, calls, asks);
+  const { products, plainer } = linked;
+  const { links, foods } = await estimateMissing(deps, linked.links, locale, calls);
 
   const items = drafts.map((d): SuggestedItem => {
     if ('done' in d) return d.done;
@@ -415,5 +450,40 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     return { item: { ...item, ref: { kind: 'recipe', recipeId: recipe.id } }, candidates: d.candidates ?? [], ...(missing.length ? { missing } : {}), ...extra };
   });
 
-  return { items, recipes, unmatchedIngredients, calls, modelId: recognition.modelId };
+  return { items, recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
+}
+
+/**
+ * Names still without a food get the model's own estimate, in one call for the meal, so an item never counts as nothing
+ * when a food is merely missing from the database. The estimate becomes a food of its own, kept with the user's data,
+ * and stays first among candidates the user can switch to. Without an estimator, or when its call fails, the names stay
+ * for the user to choose, as before.
+ */
+async function estimateMissing(deps: ResolveDeps, links: ReadonlyMap<string, Link>, locale: Locale, calls: ModelCall[]): Promise<{ links: ReadonlyMap<string, Link>; foods: Food[] }> {
+  const missing = [...links].filter(([, l]) => !l.foodId).map(([name]) => name);
+  if (!deps.estimator || !missing.length) return { links, foods: [] };
+  try {
+    const r = await deps.estimator.estimate({ names: missing, locale });
+    calls.push({ purpose: 'estimate', modelId: r.modelId, usage: r.usage });
+    const out = new Map(links);
+    const foods: Food[] = [];
+    missing.forEach((name, i) => {
+      const per100g = r.per100g[i];
+      if (!per100g || !(per100g.ENERC_KCAL! >= 0)) return;
+      const food = estimatedFood(`estimate:${deps.newId()}`, name, locale, per100g);
+      foods.push(food);
+      out.set(name, { foodId: food.id, candidates: [{ food, score: 1 }, ...links.get(name)!.candidates].slice(0, CANDIDATES) });
+    });
+    return { links: out, foods };
+  } catch {
+    return { links, foods: [] };
+  }
+}
+
+/** A model's estimate as a food. Energy in kJ follows from kcal, and sodium from salt, where the model gave only one. */
+export function estimatedFood(id: string, name: string, locale: Locale, per100g: NutrientVector): Food {
+  const n: Record<string, number> = { ...(per100g as Record<string, number>) };
+  if (n.ENERC_KCAL !== undefined && n.ENERC_KJ === undefined) n.ENERC_KJ = Math.round(n.ENERC_KCAL * 4.184 * 10) / 10;
+  if (n.NACL !== undefined && n.NA === undefined) n.NA = Math.round(n.NACL * 400 * 10) / 10;
+  return { id, source: 'estimate', names: { [locale]: name }, per100g: n as NutrientVector };
 }

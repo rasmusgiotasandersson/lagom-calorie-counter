@@ -318,6 +318,7 @@ export const LINK_SYSTEM_PROMPT = [
   'A name may give, in brackets, what was eaten when it is itself the plainer name of it: pick for what was eaten.',
   'A name marked (package) was read off a package, with its brand, and its list holds products from a product database. Give the number of the one that is the same product: brand words and word order may differ, and so may the package size, but the variant must be the same (Zero, light, sugar-free, lactose-free, flavour, fat content). Give 0 if none is, with plainer as above for the generic food it is.',
   'Names may be abbreviated: in Swedish "m." is with, "u." is without, "el." is or; in English "w/" is with, "w/o" is without.',
+  'A food marked (chosen before for "...") is the one the user chose for that other name. Take it when the two names mean the same food; otherwise judge it like the rest.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
 
@@ -345,3 +346,39 @@ export const LINK_SCHEMA = {
     },
   },
 } as const;
+
+/**
+ * Nutrients per 100 g for names no food fits (spec: Nutrition model). Tested 2026-11-29 on 200 database foods: energy
+ * within 25% for 86%, the macros for 63-77%, vitamins and minerals rougher. The definitions are the app's own, so an
+ * estimate counts the same way as a database food.
+ */
+export const ESTIMATE_NUTRIENTS = {
+  ENERC_KCAL: 'energy (kcal)', PROT: 'protein (g)', FAT: 'fat (g)', CHO: 'available carbohydrate (g)', FIBT: 'dietary fibre (g)', SUGAR: 'total sugars (g)',
+  FASAT: 'saturated fat (g)', FAMS: 'monounsaturated fat (g)', FAPU: 'polyunsaturated fat (g)', ALC: 'alcohol (g)', WATER: 'water (g)', NACL: 'salt (g)',
+  CHORL: 'cholesterol (mg)', VITA: 'vitamin A (µg RAE)', VITD: 'vitamin D (µg)', VITE: 'vitamin E (mg)', THIA: 'thiamin (mg)', RIBF: 'riboflavin (mg)',
+  NIA: 'niacin (mg)', VITB6: 'vitamin B6 (mg)', FOL: 'folate (µg)', VITB12: 'vitamin B12 (µg)', VITC: 'vitamin C (mg)', CA: 'calcium (mg)', FE: 'iron (mg)',
+  K: 'potassium (mg)', MG: 'magnesium (mg)', P: 'phosphorus (mg)', SE: 'selenium (µg)', ZN: 'zinc (mg)', ID: 'iodine (µg)',
+} as const;
+
+export const ESTIMATE_SYSTEM_PROMPT = [
+  'You estimate the nutrient content of foods for a nutrition-tracking app, per 100 g of the food as named (as eaten if it says cooked or fried, raw if raw). The foods are missing from its database, so give your best estimate of the typical, everyday version.',
+  'Use the Nordic and EU definitions: carbohydrate is available carbohydrate, excluding dietary fibre (never total carbohydrate by difference); fibre is total dietary fibre, given separately; energy counts protein and carbohydrate at 4 kcal/g, fat 9, alcohol 7 and fibre 2. Salt is sodium × 2.5.',
+  `For each numbered name give every field as a number: ${Object.entries(ESTIMATE_NUTRIENTS).map(([k, v]) => `${k} = ${v}`).join('; ')}. Give your best estimate even when unsure; 0 only when the food has essentially none.`,
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+export const ESTIMATE_SCHEMA = {
+  name: 'nutrient_estimates',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['foods'],
+    properties: {
+      foods: {
+        type: 'array',
+        items: { type: 'object', additionalProperties: false, required: Object.keys(ESTIMATE_NUTRIENTS), properties: Object.fromEntries(Object.keys(ESTIMATE_NUTRIENTS).map((k) => [k, { type: 'number' }])) },
+      },
+    },
+  },
+};

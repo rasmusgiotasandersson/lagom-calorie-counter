@@ -73,3 +73,11 @@ describe('packages from the model', () => {
     expect(parseLabel({ per: '100g', nutritionFacts: false, kcal: 120, carbohydrateG: 22, fibreG: 4 }).nutrients.CHO).toBe(22);
   });
 });
+
+describe('nutrient estimates', () => {
+  it('keeps usable values by position and drops a food without plausible energy', async () => {
+    const { parseEstimates } = await import('../src');
+    const out = parseEstimates({ foods: [{ ENERC_KCAL: 250, PROT: 10, CHO: -1, VITC: 3 }, { ENERC_KCAL: 5000 }] }, 3);
+    expect(out).toEqual([{ ENERC_KCAL: 250, PROT: 10, VITC: 3 }, undefined, undefined]);
+  });
+});

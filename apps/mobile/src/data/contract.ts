@@ -3,7 +3,7 @@
  * sqlite.ts and the key store in secrets.ts. Records are core's types, so screens and core speak the same language.
  */
 
-import type { DayCompletion, DayPrefs, FoodDatabase, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekTarget, WeightEntry } from '@scc/core';
+import type { DayCompletion, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekTarget, WeightEntry } from '@scc/core';
 
 export interface UsageEntry extends ModelCall {
   readonly at: number;
@@ -38,6 +38,16 @@ export interface AppData {
   getRecipes(ids: readonly string[]): Promise<ReadonlyMap<string, Recipe>>;
   /** The user's latest edited version of a dish, by its title or the title the model gave it. */
   ownRecipe(dishName: string): Promise<Recipe | undefined>;
+
+  /**
+   * Keep foods made for the user's data (a model's estimates), as soon as they are made: meals and recipes being edited
+   * already point at them, and the same name finds them again.
+   */
+  saveFoods(foods: readonly Food[]): Promise<void>;
+  /** The food chosen for each name before, latest first. */
+  choices(locale: Locale): Promise<LinkChoice[]>;
+  /** Remember foods chosen for names, replacing an earlier choice for the same words. */
+  rememberChoices(choices: readonly LinkChoice[], locale: Locale): Promise<void>;
 
   /** Names of recently and frequently logged items, newest first, for model hints (spec: Context hints). */
   recentItemNames(limit: number): Promise<string[]>;

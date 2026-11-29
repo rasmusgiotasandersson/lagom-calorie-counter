@@ -3,7 +3,7 @@
  * Edits recompute locally with no model call (spec: Core user flow, step 5).
  */
 
-import { withIngredients, eatenShare, servedGrams, withEatenShare, type ItemRef, type Meal, type MealItem, type Recipe, type RecipeIngredient } from '@scc/core';
+import { withIngredients, eatenShare, servedGrams, withEatenShare, type ItemRef, type LinkChoice, type Meal, type MealItem, type Recipe, type RecipeIngredient } from '@scc/core';
 
 export interface EditItem {
   readonly item: MealItem;
@@ -16,6 +16,8 @@ export interface EditItem {
   readonly kind: 'primitive' | 'composite';
   /** The user set its amount, food or ingredients. */
   readonly touched: boolean;
+  /** The user chose its food; the choice is remembered for the name when the meal is saved. */
+  readonly chosen?: boolean;
 }
 
 export interface EditorState {
@@ -76,7 +78,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'link':
       return update(state, action.id, (e) => {
         const label = action.label ?? e.item.label;
-        return { ...e, touched: true, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
+        return { ...e, touched: true, chosen: true, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
       });
     case 'reset':
       return action.state;
@@ -119,4 +121,17 @@ export function buildMeal(base: Meal, state: EditorState, now: number, fallbackL
     updatedAt: now,
     items: state.items.map((e) => ({ ...e.item, label: e.item.label.trim() || fallbackLabel })),
   };
+}
+
+/**
+ * The foods the user chose, by the names they were chosen for: the name shown and the one the model gave, which is
+ * what the next photo is likely to say. Products are left out; they remember their own names.
+ */
+export function linkChoicesOf(state: EditorState): LinkChoice[] {
+  return state.items.flatMap((e) => {
+    const ref = e.item.ref;
+    if (!e.chosen || ref?.kind !== 'food' || ref.foodId.startsWith('product:')) return [];
+    const labels = [...new Set([e.item.label, e.item.suggested?.label].filter((l): l is string => !!l?.trim()))];
+    return labels.map((label) => ({ label, foodId: ref.foodId }));
+  });
 }

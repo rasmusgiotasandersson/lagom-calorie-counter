@@ -116,6 +116,53 @@ describe('suggestMeal', () => {
   });
 });
 
+describe('estimates and remembered choices', () => {
+  const estimator = (seen: string[][] = []) => ({
+    async estimate(r: { names: readonly string[] }) {
+      seen.push([...r.names]);
+      return { modelId: 'e', usage, per100g: r.names.map((n) => (n === 'parmesan' ? { ENERC_KCAL: 400, NACL: 1.5 } : { ENERC_KCAL: 50 })) };
+    },
+  });
+
+  it('estimates the names no food fits, in one call, as foods of their own', async () => {
+    const seen: string[][] = [];
+    const s = await suggestMeal(deps({ estimator: estimator(seen) }), request);
+    expect(seen).toEqual([['okänd grej', 'parmesan']]);
+    expect(s.foods.map((f) => [f.names.sv, f.source])).toEqual([['okänd grej', 'estimate'], ['parmesan', 'estimate']]);
+    expect(s.foods[1]!.per100g).toMatchObject({ ENERC_KCAL: 400, ENERC_KJ: 1673.6, NA: 600 });
+    expect(s.items[1]!.item.ref).toEqual({ kind: 'food', foodId: s.foods[0]!.id });
+    expect(s.recipes[0]!.ingredients).toContainEqual({ foodId: s.foods[1]!.id, grams: 6 });
+    expect(s.unmatchedIngredients).toEqual([]);
+    expect(s.calls.map((c) => c.purpose)).toContain('estimate');
+  });
+
+  it('leaves the names for the user when the estimate fails', async () => {
+    const s = await suggestMeal(deps({ estimator: { estimate: () => Promise.reject(new Error('offline')) } }), request);
+    expect(s.items[1]!.item.ref).toBeUndefined();
+    expect(s.foods).toEqual([]);
+  });
+
+  it('links a name chosen before at once, with no model call for it', async () => {
+    const seen: string[][] = [];
+    const s = await suggestMeal(deps({ estimator: estimator(seen), choices: async () => [{ label: 'Grej, okänd', foodId: 'lmv:4' }] }), request);
+    expect(s.items[1]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
+    expect(seen).toEqual([['parmesan']]);
+  });
+
+  it('offers a remembered food for a close name, marked, for the model to judge', async () => {
+    const asked: { name: string; options: readonly string[] }[] = [];
+    const linker: FoodLinker = {
+      async link(r) {
+        asked.push(...r.items);
+        return { modelId: 'l', usage, picks: r.items.map(() => ({ option: 0 })) };
+      },
+    };
+    const s = await suggestMeal(deps({ linker, choices: async () => [{ label: 'okänd grej, stor', foodId: 'lmv:4' }] }), request);
+    expect(asked.find((a) => a.name === 'okänd grej')!.options[0]).toBe('Lingonsylt (chosen before for "okänd grej, stor")');
+    expect(s.items[1]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
+  });
+});
+
 describe('linking with a model', () => {
   const asked: { name: string; options: readonly string[] }[][] = [];
   const linker = (pick: (name: string, options: readonly string[]) => number | undefined, plainer?: string): FoodLinker => ({

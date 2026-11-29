@@ -23,7 +23,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const hints = await data.recentItemNames(20);
-      const deps = { decomposer: model, linker: model, foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n) };
+      const deps = { decomposer: model, linker: model, estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n) };
       const help = { details: detailsOf(source.photos), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
@@ -39,6 +39,12 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       const at = Date.now();
       const entries: UsageEntry[] = suggestion.calls.map((call) => ({ ...call, at, mode: 'byok' }));
       data.logUsage(entries).catch(() => undefined);
+      // Estimates are kept at once, so the items pointing at them resolve, and remembered by their names, so the same
+      // name is the same food next time instead of a new estimate.
+      if (suggestion.foods.length) {
+        await data.saveFoods(suggestion.foods);
+        await data.rememberChoices(suggestion.foods.map((f) => ({ label: f.names[locale] ?? '', foodId: f.id })), locale).catch(() => undefined);
+      }
       return suggestion;
     },
     [data, secrets],

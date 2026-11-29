@@ -9,8 +9,8 @@ import { Button } from '../../components/Button';
 import { RecognitionPanel } from '../../components/RecognitionPanel';
 import { MealEditor } from '../../components/MealEditor';
 import { spacing, useTheme } from '../../components/theme';
-import { buildMeal, editorReducer, initialState, referencedRecipes, toEditItem } from '../../features/editor';
-import { formatDay } from '../../i18n';
+import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem } from '../../features/editor';
+import { currentLocale, formatDay } from '../../i18n';
 import { stepDay } from '../../features/days';
 import { loadLookup, mergeLookup } from '../../features/lookup';
 import { dropSource, keepSource, loadSource } from '../../features/photo-cache';
@@ -100,6 +100,7 @@ export default function MealDetail() {
     setError(false);
     try {
       await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       await keep();
       router.replace({ pathname: '/leftovers', params: { id: meal.id } });
     } catch {
@@ -113,6 +114,7 @@ export default function MealDetail() {
     if (rec.pending) return rec.rerun();
     void run(async () => {
       await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       await keep();
     });
   };

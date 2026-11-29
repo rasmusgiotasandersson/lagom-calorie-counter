@@ -174,6 +174,21 @@ export const USER_MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE products ADD COLUMN ingredients TEXT;  -- the printed ingredient list, when photographed
   `,
+  `
+  -- A user food is the user's own or a model's estimate for a name no food fitted (FoodSource user | estimate).
+  ALTER TABLE user_foods ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+
+  -- The food chosen for a name, so the same words link to it next time (spec: remembering corrections). Keyed by the
+  -- name's words in any order, so one name has one choice: the latest.
+  CREATE TABLE food_choices (
+    locale TEXT NOT NULL,
+    words TEXT NOT NULL,
+    label TEXT NOT NULL,              -- the name as it was given
+    food_id TEXT NOT NULL,            -- bundled, user or estimated food
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (locale, words)
+  );
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

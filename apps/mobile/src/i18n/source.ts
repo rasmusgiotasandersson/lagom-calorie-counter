@@ -91,6 +91,18 @@ export const source = {
     text: 'ml',
     note: 'Unit label beside the amount field for a packaged drink, which is measured in millilitres. The usual abbreviation, max 8 characters.',
   },
+  'estimate.badge': {
+    text: 'Estimated',
+    note: 'Small badge on a food item whose nutrition values the AI model estimated itself, because no food in the database fitted the name. One word, max 12 characters.',
+  },
+  'estimate.hint': {
+    text: 'Not in the food database · estimated at {{kcal}} kcal per 100 g. Tap the food to choose another.',
+    note: 'Explains the Estimated badge under a food item: no database food fitted, so the AI estimated the nutrition values; kcal is calories per 100 grams. The user can tap the food name above to pick a database food instead.',
+  },
+  'estimate.short': {
+    text: 'estimated',
+    note: 'Lower-case word added after an ingredient name in a dish, in brackets, when its nutrition values were estimated by the AI rather than taken from the food database.',
+  },
   'product.badge': {
     text: 'Product',
     note: 'Small badge on a food item that is a packaged product (a specific branded article) whose nutrition values come from its label. One word, max 12 characters.',

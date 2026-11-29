@@ -91,9 +91,11 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
                  1. VisionModel.recognize ─────────── OpenRouter, your key
                  2. × gram correction (model profile)
                  3. composite dish ──▶ RecipeDecomposer ──▶ ingredient names
-                 4. all names at once, linkFoods: matcher makes a short list ──▶ FoodLinker picks
+                 4. all names at once, linkFoods: a name chosen before ──▶ that food
+                      the rest: matcher makes a short list ──▶ FoodLinker picks
                       food found ──────▶ linked; a dish's ingredients become a new recipe
-                      none of its kind ▶ left for you to choose (candidates shown)
+                      none of its kind ▶ NutrientEstimator: the model's own estimate, a food of its own
+                      no estimate ─────▶ left for you to choose (candidates shown)
                                    │
                                    ▼
  MealEditor: rename, grams, ×0.5/×1/×1.5, choose food, add, remove
@@ -118,6 +120,10 @@ Only step 1, the breakdowns in step 3 and the choice in step 4 call a model. Eve
 **What is linked automatically.** An ingredient left out is as wrong as a wrong one, because the dish is then scaled up from the rest. So `food-match.ts` first asks what the food *is* (the noun of the name's first part: "nötkött, högrev" is nöt, "gul lök" is lök). A candidate that is that food is always linkable, and the other words (cut, preparation, fat content) pick among those candidates: a cut the database lacks becomes the animal's plain meat. A candidate that is another food is never linked, however many words agree. An item with no such candidate is left for the user, visibly, on its own row.
 
 **The model picks, the matcher guards.** `linkFoods` (core/suggest-meal.ts) gives the model up to 13 foods per name from the matcher and lets it choose, since no word list knows that an almond flake is an almond. It is one call per meal, after the breakdowns, and only for names the words do not settle: a food named with exactly the same words, in any order. A name whose words only appear inside a longer food name is still asked, since one word more can make it another food (white bread: "Bread white w/o sugar gluten free e.g. ciabatta"). If nothing on the list fits, the model gives a plainer name (manchego: hårdost; toast: vitt bröd) and picks again from that name's list, in one more call for all such names; the matcher's own best for a plainer name is used only when that second answer is also none. The matcher vetoes only dry for cooked, which the words tell for certain. It used to veto a pick of another kind than its words suggested too, but on 130 test names that veto overruled the model 7 times and was wrong every time (white toast became toast with cheese and ham, sour cream became whipping cream, chicken heart became lamb heart), so it was dropped. If the call fails or there is no model, the matcher's own best is used, so linking never depends on the network. `FoodLinker` is a port like the others, and its answer is only a position in a list, so a wrong answer can never invent a nutrient value.
+
+**Estimates for what the database lacks.** A name still without a food after linking gets the model's own estimate of its nutrients per 100 g (`estimateMissing` in core/suggest-meal.ts, through the `NutrientEstimator` port), in one call for the meal, so an item is never left counting as nothing merely because the database lacks the food. The estimate becomes an ordinary `Food` with source `estimate` and an `estimate:` id, so totals, recipes, leftovers and editing needed no special case; it is asked in the app's own definitions (available carbohydrate, fibre apart, fibre at 2 kcal/g), so it counts like a database food. The app keeps it in `user.db` (`user_foods`) as soon as it is made, since the items being edited already point at it, and shows it with an "Estimated" badge; the database candidates stay offered. When the estimate fails, the name is left for the user as before. Tested on 200 database foods: energy within 25% for 86%, the macros for 63-77%, vitamins and minerals rougher (spec: Nutrition model).
+
+**Remembering what the user chose.** When the user picks a food for an item, the choice is kept for the name (`food_choices` in `user.db`, one row per name's words in any order, latest wins), under both the name shown and the one the model gave, which is what the next photo will likely say again. An estimate is remembered by its name too, so the same name is the same food rather than a new estimate each time. Linking takes a remembered name with the same words at once, with no model call. A name merely close to a remembered one gets that food at the head of its short list, marked "chosen before for ...", and the model judges whether the two mean the same food: photo names vary between photos of the same food (44% repeat word for word without hints, 93% with them), so an exact lookup alone would miss many, and a fuzzy rule deciding alone would be the brittle matching the model replaced. The recent-names hints already carry the user's corrected names to the photo model, which is what makes names converge. Products are left out: they remember their own names (aliases).
 
 **How names are matched.** The database puts the main food first, then preparation; "m."/"w/" introduces accompaniments and "u."/"w/o" exclusions. Swedish compounds are split: cutting off a part leaves the food ("fläskfilé" is fläsk), cutting off a base leaves only a description ("rödlök" is lök, "smördeg" is not smör). Cooking words count little, except that dry is never linked for cooked. Some nouns are too varied to stand for each other (sås, olja): there the front of the compound must match too. The word lists, and the database's words for what others call something else (zucchini, squash; one dried spice stands for all), are data in `food-words.ts`. They are mostly Swedish; English gets the structure but a thin list. `match.ts` still compares names as equals, for products and for what the user types in search. `SqlFoodDatabase.search` fills half its places with `food-match` results, since the right food may share no word with the name.
 
@@ -180,7 +186,7 @@ All of it is pure functions in core, so it is tested without a phone. Nothing de
 | Database | Contains | Written by | Lifecycle |
 |---|---|---|---|
 | `foods.db` | ~2,600 Livsmedelsverket foods: nutrients per 100 g, Swedish and English names, category, scientific name | `tools/food-import`, at build time | Shipped inside the app, read-only on the phone, replaced wholesale on a data update |
-| `user.db` | Meals, recipes, weight entries, the user's own foods and name corrections, the usage ledger, settings | The app | Lives on the phone; never replaced |
+| `user.db` | Meals, recipes, weight entries, products, estimated foods, the food chosen for each name, name corrections, the usage ledger, settings | The app | Lives on the phone; never replaced |
 
 Splitting them means a food-data update can never touch the user's history, and the user's data stays small and easy to back up, export or sync later. The schemas are plain SQL in `packages/core/src/storage/schema.ts`, so the app (through `expo-sqlite`), the import tool and the tests (through Node's built-in SQLite) all run exactly the same definitions.
 
@@ -264,7 +270,7 @@ pnpm --filter @scc/mobile start
 
 ## Not built yet
 
-- Personal recipe editing and saving a corrected recipe as your own; user-added foods and name corrections (the tables exist in user.db, but nothing uses them yet).
+- User-added foods and name corrections: `user_foods` holds estimates now, but the user cannot add a food of their own yet, and nothing uses `food_name_overrides`.
 - Hosted mode: the Supabase proxy and anonymous accounts.
 - The USDA fallback import and machine translation of missing food names.
 - The machine-translation script for interface strings: so far the Swedish strings were written by an agent working from the notes and glossary.

@@ -21,6 +21,7 @@ import type {
   LeftoversEstimator,
   LeftoversRequest,
   LeftoversResult,
+  NutrientEstimator,
   Locale,
   NutrientVector,
   PackageReading,
@@ -37,6 +38,9 @@ import { availableFromTotal, earlierLabels, normalizeBarcode } from '@scc/core';
 import {
   ACTIVITY_SCHEMA,
   DECOMPOSITION_SCHEMA,
+  ESTIMATE_NUTRIENTS,
+  ESTIMATE_SCHEMA,
+  ESTIMATE_SYSTEM_PROMPT,
   LINK_SCHEMA,
   LINK_SYSTEM_PROMPT,
   linkUserText,
@@ -86,7 +90,7 @@ interface ChatResponse {
 
 const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -136,6 +140,17 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       LINK_SCHEMA,
     );
     return { picks: parseLinks(json, request.items.map((i) => i.options.length)), modelId, usage };
+  }
+
+  async estimate(request: Parameters<NutrientEstimator['estimate']>[0]): ReturnType<NutrientEstimator['estimate']> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: ESTIMATE_SYSTEM_PROMPT },
+        { role: 'user', content: request.names.map((n, i) => `${i + 1}. ${n}`).join('\n') },
+      ],
+      ESTIMATE_SCHEMA,
+    );
+    return { per100g: parseEstimates(json, request.names.length), modelId, usage };
   }
 
   async recall(request: RecallRequest): Promise<RecognitionResult> {
@@ -313,6 +328,18 @@ export function parseDecomposition(json: unknown): { name: string; grams: number
   return json.ingredients
     .filter((i): i is { name: string; grams: number } => isObj(i) && typeof i.name === 'string' && i.name.trim() !== '' && finite(i.grams) && i.grams > 0)
     .map((i) => ({ name: i.name.trim(), grams: i.grams }));
+}
+
+/** Estimates by position; a food without a usable energy figure gives nothing, and a negative or odd value is left out. */
+export function parseEstimates(json: unknown, count: number): (NutrientVector | undefined)[] {
+  if (!isObj(json) || !Array.isArray(json.foods)) throw new ProviderError('Estimate output has no foods array');
+  return Array.from({ length: count }, (_, i) => {
+    const f = (json.foods as unknown[])[i];
+    if (!isObj(f) || !finite(f.ENERC_KCAL) || f.ENERC_KCAL < 0 || f.ENERC_KCAL > 900) return undefined;
+    const n: Record<string, number> = {};
+    for (const k of Object.keys(ESTIMATE_NUTRIENTS)) if (finite(f[k]) && f[k] >= 0) n[k] = f[k];
+    return n as NutrientVector;
+  });
 }
 
 /** The choice by item; empty for none, or for a number outside the item's list. */
