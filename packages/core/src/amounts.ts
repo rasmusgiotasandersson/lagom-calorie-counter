@@ -1,0 +1,77 @@
+/**
+ * Amounts learned from the user's corrections (spec: Remembering amounts). The benchmark's gram correction is one
+ * factor for all foods; a food the model keeps misjudging (palt, dense and round) gets the user's own factor instead:
+ * what they logged against what the model saw, the last few times they photographed it with the same model.
+ *
+ * A ratio rather than a usual portion, so two palt one day and three the next still scale with the photo. Which earlier
+ * item is the same food is not judged here: it is the food linked (by the user or the linking model), or for a dish
+ * without one, the same words in its name.
+ */
+
+import type { Meal, MealItem } from './model';
+
+/** One photographed item: what the model estimated and what the user let stand or set. */
+export interface PastAmount {
+  readonly foodId?: string;
+  /** The name's words in any order (nameWords). */
+  readonly words: string;
+  readonly modelId: string;
+  /** The model's own grams, before any correction. */
+  readonly raw: number;
+  /** What was on the plate: the served grams when leftovers were logged. */
+  readonly logged: number;
+  readonly at: number;
+}
+
+/** The newest this many items of a food count; older habits may have changed. */
+const RECENT = 5;
+/** Ratios beyond these are typos or a different thing altogether, not a misjudged weight. */
+const MIN_RATIO = 0.25;
+const MAX_RATIO = 4;
+
+/** The words of a name in any order, so that "kokt potatis" is "Potatis, kokt". */
+export const nameWords = (name: string): string => name.toLocaleLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean).sort().join(' ');
+
+const foodOf = (item: MealItem): string | undefined => (item.ref?.kind === 'food' ? item.ref.foodId : undefined);
+
+/** The photographed items of saved meals, newest first. */
+export function pastAmounts(meals: readonly Meal[]): PastAmount[] {
+  const out: PastAmount[] = [];
+  for (const m of meals) {
+    if (m.deletedAt !== undefined || !m.modelId) continue;
+    for (const i of m.items) {
+      const raw = i.suggested?.grams ?? 0;
+      const logged = i.servedGrams ?? i.grams;
+      if (i.via !== 'photo' || !(raw > 0) || !(logged > 0)) continue;
+      const foodId = foodOf(i);
+      out.push({ ...(foodId ? { foodId } : {}), words: nameWords(i.label), modelId: m.modelId, raw, logged, at: m.eatenAt });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
+const median = (xs: readonly number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+};
+
+/**
+ * The factor for a new estimate of this item: the median of the user's recent ratios, pulled toward the general factor
+ * as if that were one more observation, so a single correction moves the estimate halfway and five move it most of the
+ * way. Undefined when the user has no history for it with this model.
+ */
+export function learnedFactor(past: readonly PastAmount[], item: MealItem, modelId: string, general: number): number | undefined {
+  const mine = past.filter((p) => p.modelId === modelId);
+  const foodId = foodOf(item);
+  const byFood = foodId ? mine.filter((p) => p.foodId === foodId) : [];
+  const words = nameWords(item.label);
+  const same = byFood.length ? byFood : mine.filter((p) => p.words === words);
+  const ratios = same
+    .map((p) => p.logged / p.raw)
+    .filter((r) => r >= MIN_RATIO && r <= MAX_RATIO)
+    .slice(0, RECENT);
+  if (!ratios.length) return undefined;
+  const n = ratios.length;
+  return Math.exp((n * Math.log(median(ratios)) + Math.log(general)) / (n + 1));
+}

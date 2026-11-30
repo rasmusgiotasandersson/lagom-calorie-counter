@@ -2,6 +2,7 @@
  * From photo to an editable meal suggestion, through core's interfaces only (spec: Core user flow, steps 2–4).
  *
  * 1. The vision model lists items with grams; the model profile's gram correction is applied (suggestedItems).
+ *    Once each item is linked, a food the user has corrected before gets their own factor instead (amounts.ts).
  * 2. A primitive item is linked to a food (linkFoods). With no food of its kind it is left for the user to pick from
  *    the candidates, rather than silently attaching the wrong nutrients.
  * 3. A composite dish is decomposed into ingredients by a model, each ingredient linked the same way, and saved as
@@ -15,6 +16,7 @@
  * Every model call's usage is returned, for the usage ledger.
  */
 
+import { learnedFactor, nameWords, type PastAmount } from './amounts';
 import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
@@ -38,6 +40,8 @@ export interface SuggestDeps {
   readonly estimator?: NutrientEstimator;
   /** Foods the user chose for names before, and estimates made for them, in the user's language. */
   readonly choices?: (locale: Locale) => Promise<readonly LinkChoice[]>;
+  /** Items the user photographed before, newest first: their corrections teach each food's amounts. */
+  readonly pastAmounts?: () => Promise<readonly PastAmount[]>;
   readonly newId: () => string;
   readonly now: () => number;
 }
@@ -197,8 +201,6 @@ interface Link {
   readonly candidates: readonly FoodMatch[];
 }
 
-/** The words of a name in any order, so that "kokt potatis" is "Potatis, kokt". */
-export const nameWords = (name: string): string => name.toLocaleLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean).sort().join(' ');
 /** Only a food named with the same words leaves nothing to choose; any word more can be another kind of food. */
 const words = nameWords;
 /** The food's name and its aliases (a repeating food's names) in the locale. */
@@ -387,6 +389,15 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const unmatchedIngredients: string[] = [];
   const read = await readPackage(deps, recognition, locale, help, calls);
   const before = earlierItems(earlier);
+  // Amounts judged from the photo, scaled by what the user logged for the same food before, in place of the general
+  // gram correction. Stated amounts, packages and repeats of an earlier item are known rather than judged.
+  const past = deps.pastAmounts && purpose === 'recognize' ? await deps.pastAmounts().catch(() => []) : [];
+  const learn = (item: MealItem, i: number): MealItem => {
+    const r = recognition.items[i]!;
+    if (!past.length || r.amountFrom === 'text' || r.pack || r.repeats !== undefined || item.suggested === undefined) return item;
+    const f = learnedFactor(past, item, recognition.modelId, deps.profile.gramsFactor);
+    return f === undefined ? item : { ...item, grams: Math.round(item.suggested.grams * f) };
+  };
 
   // First what each item is made of, then all names are linked to foods at once, in a single call for the whole meal.
   const drafts = await Promise.all(
@@ -419,6 +430,7 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       const printed = pack && read && !labelPer100(read.label) ? read.label.ingredients : undefined;
       const extra = { kind, ...(pack ? { pack } : {}) };
       if ((kind === 'primitive' || pack) && !printed) return { item, extra };
+      if (!pack) item = learn(item, i);
       const candidates = await findFoods(deps.foods, item.label, locale);
       try {
         const d = await dishIngredients(deps, item.label, item.grams, locale, note, printed, calls);
@@ -465,7 +477,10 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     return { item: { ...item, ref: { kind: 'recipe', recipeId: recipe.id } }, candidates: d.candidates ?? [], ...(missing.length ? { missing } : {}), ...extra };
   });
 
-  return { items, recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
+  // A food is known only once linked; a dish was scaled before its breakdown, so its recipe has the same weight.
+  const learned = items.map((s, i) => (s.item.ref?.kind === 'recipe' ? s : { ...s, item: learn(s.item, i) }));
+
+  return { items: learned, recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
 }
 
 /**

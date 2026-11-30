@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { Keyboard } from 'react-native';
-import { suggestFromRecall, suggestMeal, type MealSuggestion } from '@scc/core';
+import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestMeal, type MealSuggestion } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
@@ -12,6 +12,13 @@ import { loadEarlier } from './earlier';
 import { classifyError, NoApiKeyError, type SuggestErrorKind } from './errors';
 import { addCorrections, canRecognize, correctionsOf, hasUnseenNames, isOwn, mergeRecognized, noteFor, settledOf, type MealSource } from './rerecognize';
 import { productSource } from './use-products';
+
+/** How far back corrections teach amounts: a season of meals, a few thousand items at most. */
+const AMOUNT_DAYS = 90;
+const loadPastAmounts = async (data: ReturnType<typeof useData>) => {
+  const today = dayOf(Date.now(), 0);
+  return pastAmounts(await data.mealsInDays(addDays(today, -AMOUNT_DAYS), addDays(today, 1)));
+};
 
 /** `editing` is the saved meal being recognized again, which its own words must not refer back to. */
 export function useRecognize(): (source: MealSource, settled?: readonly string[], editing?: string) => Promise<MealSuggestion> {
@@ -23,7 +30,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const hints = await data.recentItemNames(20);
-      const deps = { decomposer: model, linker: model, estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n) };
+      const deps = { decomposer: model, linker: model, estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n), pastAmounts: () => loadPastAmounts(data) };
       const help = { details: detailsOf(source.photos), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
