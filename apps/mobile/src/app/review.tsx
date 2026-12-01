@@ -107,6 +107,7 @@ export default function Review() {
       begin(source, suggestion.items.map((i) => i.item.label));
       await present(suggestion);
     } catch (e) {
+      console.warn('Recognition failed:', e); // the message shown is generic; the dev log tells which
       setPhase({ name: 'error', kind: classifyError(e) });
     }
   }, [recognize, begin, note, photos, scanned, present]);

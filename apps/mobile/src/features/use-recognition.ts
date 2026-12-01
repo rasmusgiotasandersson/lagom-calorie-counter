@@ -118,6 +118,7 @@ export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAc
       setSource(next);
       setKnown(items.filter((e) => !isOwn(e)).map((e) => e.item.label));
     } catch (e) {
+      console.warn('Recognition failed:', e); // the message shown is generic; the dev log tells which
       setError(classifyError(e));
     } finally {
       running.current = false;
