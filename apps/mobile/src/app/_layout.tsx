@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { DataProvider, useData } from '../data';
 import { setLanguage, supportedLocales } from '../i18n';
 import { useTheme } from '../components/theme';
+import { ToastProvider } from '../components/Toast';
 import { purgeSources } from '../features/photo-cache';
 
 /** Applies the saved language (if any) before the first screen shows. */
@@ -94,7 +95,9 @@ export default function RootLayout() {
   return (
     <DataProvider fallback={<Loading />} renderError={(e) => <StartupError error={e} />}>
       <LocaleGate>
-        <Screens />
+        <ToastProvider>
+          <Screens />
+        </ToastProvider>
       </LocaleGate>
     </DataProvider>
   );

@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, alternativeDay, dayOf, productName, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
+import { DEFAULT_DAY_PREFS, addDays, dayOf, productName, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
 import { newId, useData } from '../data';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { PhotoStrip } from '../components/PhotoStrip';
 import { PhotoThumb } from '../components/PhotoThumb';
 import { RecognitionPanel } from '../components/RecognitionPanel';
-import { MealEditor } from '../components/MealEditor';
+import { MealEditor, mealKcal } from '../components/MealEditor';
+import { SaveBar } from '../components/SaveBar';
 import { spacing, useTheme } from '../components/theme';
 import { currentLocale, formatDay } from '../i18n';
-import { isLocalDay, mealTimeForDay } from '../features/days';
+import { isLocalDay, mealTimeForDay, stepDay } from '../features/days';
+import { useDiscardGuard } from '../features/use-discard-guard';
+import { useRenaming } from '../features/use-renaming';
 import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem } from '../features/editor';
 import { clearPendingPackage, getPendingPackage } from '../features/pending-package';
 import { classifyError, isRetryable, type SuggestErrorKind } from '../features/errors';
@@ -29,10 +32,10 @@ import { useProducts } from '../features/use-products';
 type Phase = { name: 'compose' } | { name: 'loading' } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
 
 /**
- * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save. After editing the words
- * or a recognized name, Recognize again asks the model anew from the same photos. A scanned product skips the model; an
- * unknown barcode asks for photos of the package. Filling in a day that has passed is the same screen with the day given:
- * its items are marked as filled in afterwards (spec: Day completion), whether they came from words or photos.
+ * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save, laid out as a saved
+ * meal is. A changed text offers Update, which asks the model anew from the same photos; a renamed item is resolved
+ * alone. A scanned product skips the model; an unknown barcode asks for photos of the package. A meal for a day that
+ * has passed is marked as filled in afterwards when saved (spec: Day completion), whether it came from words or photos.
  */
 export default function Review() {
   const { t } = useTranslation();
@@ -52,12 +55,11 @@ export default function Review() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const base = useRef<Meal | null>(null);
-  // A day passed in (photo for an earlier day) is used as is; otherwise the meal counts toward the day it is logged on,
-  // with a one-tap switch near the day boundary.
+  // A day passed in (logging on an earlier day shown on Today) is used as is; otherwise the meal counts toward the day
+  // it is logged on. Either can be moved a day, as on a saved meal.
   const { day: dayParam } = useLocalSearchParams<{ day?: string }>();
   const [day, setDay] = useState<LocalDay | null>(null);
-  const [alt, setAlt] = useState<LocalDay | undefined>(undefined);
-  const [logDay, setLogDay] = useState<LocalDay | null>(null);
+  const [today, setToday] = useState<LocalDay | null>(null);
   const started = useRef(false);
 
   const onFoodPicked = (food: Food) =>
@@ -82,11 +84,8 @@ export default function Review() {
       const today = dayOf(now, prefs.switchMinutes);
       const mealDay = isLocalDay(dayParam) && dayParam <= today ? dayParam : today;
       setDay(mealDay);
-      setLogDay(mealDay);
-      setAlt(mealDay === today && !isLocalDay(dayParam) ? alternativeDay(now, prefs.switchMinutes) : undefined);
-      // An earlier day being filled in: what is logged now was eaten then, so it counts as filled in afterwards.
-      const afterwards = mealDay < today;
-      const items = suggestion.items.map((s) => (afterwards && s.item.via === 'live' ? { ...s, item: { ...s.item, via: 'recall' as const } } : s));
+      setToday(today);
+      const items = suggestion.items;
       const meal: Meal = { id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, today, now), day: mealDay, items: items.map((s) => s.item), ...(suggestion.modelId ? { modelId: suggestion.modelId } : {}) };
       base.current = meal;
       setLookup(await loadLookup(data, [meal], suggestion.recipes, allOptions(choicesOf(suggestion))));
@@ -125,22 +124,42 @@ export default function Review() {
     Promise.resolve(scannedMeal).then(present).catch(() => setPhase({ name: 'error', kind: 'network' }));
   }, [scanned, present]);
 
-  const save = async () => {
-    if (!base.current || rec.busy) return;
+  const renaming = useRenaming(dispatch, (s) => base.current && loadLookup(data, [{ ...base.current, items: s.items.map((i) => i.item) }], s.recipes).then((l) => setLookup((before) => mergeLookup(before, l))));
+  // A new meal is unsaved from the first photo or word.
+  const guard = useDiscardGuard(phase.name !== 'compose' || photos.length > 0 || note.trim() !== '');
+
+  const store = async (typed: boolean) => {
+    if (!base.current) return;
     setSaving(true);
     setSaveError(false);
     try {
-      const meal = buildMeal({ ...base.current, day: day ?? base.current.day }, state, Date.now(), t('item.name'));
+      const mealDay = day ?? base.current.day;
+      const built = buildMeal({ ...base.current, day: mealDay }, state, Date.now(), t('item.name'));
+      // Logged for a day that had passed: what is logged now was eaten then, so it counts as filled in afterwards.
+      const meal = today && mealDay < today ? { ...built, items: built.items.map((i) => (i.via === 'live' ? { ...i, via: 'recall' as const } : i)) } : built;
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
       await data.saveMeal(meal, recipes, products.toSave(state));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
-      const keep = rec.toKeep();
+      const keep = rec.toKeep(typed);
       if (keep) await keepSource(meal.id, keep).catch(() => undefined);
+      guard.leave();
       router.replace('/');
     } catch {
       setSaveError(true);
       setSaving(false);
     }
+  };
+  const save = () => {
+    if (rec.busy || renaming.busy) return;
+    // A changed text the meal was not updated from is never dropped without a word.
+    if (rec.pending) {
+      return Alert.alert(t('save.pending.title'), t('save.pending.body'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('save.pending.without'), onPress: () => void store(false) },
+        { text: t('rerecognize.button'), onPress: rec.rerun },
+      ]);
+    }
+    void store(true);
   };
 
   const pad = { padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl };
@@ -191,27 +210,30 @@ export default function Review() {
   }
 
   return (
-    <ScrollView contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={{ ...pad, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
       {phase.recognisedNothing && state.items.length === 0 ? (
         <View style={{ gap: spacing.xs }}>
           <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{t('review.noFood.title')}</Text>
           <Text style={{ color: c.muted }}>{t('review.noFood.hint')}</Text>
         </View>
       ) : null}
-      {day ? (
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: c.muted }}>{t('meal.day', { date: formatDay(day) })}</Text>
-          {alt && logDay ? <Button title={t('review.day.switch', { date: formatDay(day === logDay ? alt : logDay) })} variant="secondary" onPress={() => setDay(day === logDay ? alt : logDay)} /> : null}
+      {day && today ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{t('meal.day', { date: formatDay(day) })}</Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button title={t('meal.day.earlier')} variant="secondary" style={{ flex: 1 }} onPress={() => setDay(addDays(day, -1))} />
+            <Button title={t('meal.day.later')} variant="secondary" style={{ flex: 1 }} disabled={day >= today} onPress={() => setDay(stepDay(day, 1, today))} />
+          </View>
         </View>
       ) : null}
       <RecognitionPanel rec={rec} />
       <View pointerEvents={rec.busy ? 'none' : 'auto'} style={{ opacity: rec.busy ? 0.5 : 1 }}>
-      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools}>
-        {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
-        <Button title={t('meal.save')} busy={saving} disabled={state.items.length === 0} onPress={() => void save()} />
-      </MealEditor>
+      <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRename={renaming.rename} relinking={renaming.pending} />
       </View>
     </ScrollView>
+    <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.length === 0 || rec.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} />
+    </View>
   );
 }
 

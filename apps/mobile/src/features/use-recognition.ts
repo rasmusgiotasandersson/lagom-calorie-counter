@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { Keyboard } from 'react-native';
-import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestMeal, type MealSuggestion } from '@scc/core';
+import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestMeal, suggestNamed, type Locale, type MealSuggestion } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
@@ -10,7 +10,7 @@ import { detailsOf } from './capture';
 import type { EditorAction, EditorState } from './editor';
 import { loadEarlier } from './earlier';
 import { classifyError, NoApiKeyError, type SuggestErrorKind } from './errors';
-import { addCorrections, canRecognize, correctionsOf, hasUnseenNames, isOwn, mergeRecognized, noteFor, settledOf, type MealSource } from './rerecognize';
+import { addCorrections, canRecognize, correctionsOf, isOwn, mergeRecognized, noteFor, settledOf, type MealSource } from './rerecognize';
 import { productSource } from './use-products';
 
 /** How far back corrections teach amounts: a season of meals, a few thousand items at most. */
@@ -19,6 +19,44 @@ const loadPastAmounts = async (data: ReturnType<typeof useData>) => {
   const today = dayOf(Date.now(), 0);
   return pastAmounts(await data.mealsInDays(addDays(today, -AMOUNT_DAYS), addDays(today, 1)));
 };
+
+type AppData = ReturnType<typeof useData>;
+
+/** What resolving names needs, around one model; the same for a whole meal and for one renamed item. */
+const resolveDeps = (data: AppData, model: OpenRouterModel) => ({ decomposer: model, linker: model, estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n), pastAmounts: () => loadPastAmounts(data) });
+
+/** Spent tokens go to the ledger, and estimates are kept and remembered by their names, so the same name is the same food next time. */
+async function keepResult(data: AppData, suggestion: MealSuggestion, locale: Locale): Promise<void> {
+  const at = Date.now();
+  const entries: UsageEntry[] = suggestion.calls.map((call) => ({ ...call, at, mode: 'byok' }));
+  data.logUsage(entries).catch(() => undefined);
+  if (suggestion.foods.length) {
+    await data.saveFoods(suggestion.foods);
+    await data.rememberChoices(suggestion.foods.map((f) => ({ label: f.names[locale] ?? '', foodId: f.id })), locale).catch(() => undefined);
+  }
+}
+
+/**
+ * One renamed item resolved alone: renaming changes only that item. Without a key the matcher alone links it, as linking
+ * never depends on the network.
+ */
+export function useRelink(): (item: { readonly name: string; readonly grams: number; readonly kind: 'primitive' | 'composite' }) => Promise<MealSuggestion> {
+  const data = useData();
+  const secrets = useSecrets();
+  return useCallback(
+    async (item) => {
+      const apiKey = await secrets.getApiKey().catch(() => null);
+      const locale = currentLocale();
+      const deps = apiKey
+        ? resolveDeps(data, new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId }))
+        : { foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, choices: (l: string) => data.choices(l), decomposer: { decompose: () => Promise.reject(new NoApiKeyError()) } };
+      const suggestion = await suggestNamed(deps, item, locale);
+      await keepResult(data, suggestion, locale);
+      return suggestion;
+    },
+    [data, secrets],
+  );
+}
 
 /** `editing` is the saved meal being recognized again, which its own words must not refer back to. */
 export function useRecognize(): (source: MealSource, settled?: readonly string[], editing?: string) => Promise<MealSuggestion> {
@@ -30,7 +68,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const hints = await data.recentItemNames(20);
-      const deps = { decomposer: model, linker: model, estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n), pastAmounts: () => loadPastAmounts(data) };
+      const deps = resolveDeps(data, model);
       const help = { details: detailsOf(source.photos), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
@@ -42,16 +80,8 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
         images[0]
           ? await suggestMeal({ ...deps, vision: model }, { image: images[0], more: images.slice(1), locale, hints, packages: true, ...(note ? { note } : {}), ...more }, help)
           : await suggestFromRecall({ ...deps, recall: model }, { text: note, images, locale, hints, ...more }, help);
-      // Tokens are spent whether or not the meal gets saved, so the ledger is written now.
-      const at = Date.now();
-      const entries: UsageEntry[] = suggestion.calls.map((call) => ({ ...call, at, mode: 'byok' }));
-      data.logUsage(entries).catch(() => undefined);
-      // Estimates are kept at once, so the items pointing at them resolve, and remembered by their names, so the same
-      // name is the same food next time instead of a new estimate.
-      if (suggestion.foods.length) {
-        await data.saveFoods(suggestion.foods);
-        await data.rememberChoices(suggestion.foods.map((f) => ({ label: f.names[locale] ?? '', foodId: f.id })), locale).catch(() => undefined);
-      }
+      // Tokens are spent whether or not the meal gets saved, and the items already point at the estimates: both kept now.
+      await keepResult(data, suggestion, locale);
       return suggestion;
     },
     [data, secrets],
@@ -69,12 +99,14 @@ export interface Rerecognition {
   readonly foundNothing: boolean;
   /** Recognize again with what was typed: only on the user's tap, never on leaving a field, since each run is a paid call. */
   rerun(): void;
+  /** Put the text back as it was recognized, dropping what was typed since. */
+  revert(): void;
   /** Start from a first answer or a saved meal. */
   begin(source: MealSource | null, labels: readonly string[]): void;
-  /** Whether something typed has not been recognized yet (and recognizing it did not just fail). */
+  /** Whether the text was changed and not recognized yet (and recognizing it did not just fail). Names are not: renaming an item changes only that item. */
   readonly pending: boolean;
-  /** What to keep with the saved meal. */
-  toKeep(): MealSource | null;
+  /** What to keep with the saved meal; `typed` false keeps the text as it was last recognized. */
+  toKeep(typed?: boolean): MealSource | null;
 }
 
 /** `apply` makes the foods and recipes of a new answer available, before its items are shown. */
@@ -127,7 +159,6 @@ export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAc
   };
 
   const noteChanged = source !== null && draft.trim() !== source.note.trim();
-  const unseen = source !== null && (noteChanged || hasUnseenNames(state));
   return {
     source,
     draft,
@@ -143,9 +174,10 @@ export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAc
       setError(null);
       setFoundNothing(false);
     }, []),
-    pending: unseen && error === null && canRecognize(current()),
-    toKeep: () => {
-      const s = current();
+    pending: noteChanged && error === null && canRecognize(current()),
+    revert: () => setDraft(source?.note ?? ''),
+    toKeep: (typed = true) => {
+      const s = typed ? current() : source && { ...source, corrections: addCorrections(source.corrections, correctionsOf(state, known)) };
       return s && { ...s, touched: state.items.filter((e) => e.touched).map((e) => e.item.id) };
     },
   };

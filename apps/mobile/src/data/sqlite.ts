@@ -198,6 +198,10 @@ export class SqlAppData implements AppData {
     await this.db.run('UPDATE meals SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL', [t, t, id]);
   }
 
+  async restoreMeal(id: string): Promise<void> {
+    await this.db.run('UPDATE meals SET deleted_at = NULL, updated_at = ? WHERE id = ?', [this.now(), id]);
+  }
+
   async getRecipes(ids: readonly string[]): Promise<ReadonlyMap<string, Recipe>> {
     const out = new Map<string, Recipe>();
     for (const chunk of chunks([...new Set(ids)])) {
@@ -296,6 +300,10 @@ export class SqlAppData implements AppData {
   async deleteWeight(id: string): Promise<void> {
     const t = this.now();
     await this.db.run('UPDATE weight_entries SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL', [t, t, id]);
+  }
+
+  async restoreWeight(id: string): Promise<void> {
+    await this.db.run('UPDATE weight_entries SET deleted_at = NULL, updated_at = ? WHERE id = ?', [this.now(), id]);
   }
 
   async weights(): Promise<WeightEntry[]> {

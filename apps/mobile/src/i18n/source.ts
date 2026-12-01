@@ -283,14 +283,6 @@ export const source = {
     text: 'Delete meal',
     note: 'Destructive button on the meal screen that removes the saved meal from the food log. Imperative, max 20 characters.',
   },
-  'meal.delete.title': {
-    text: 'Delete this meal?',
-    note: 'Title of the confirmation dialog shown before a saved meal is deleted. A question, max 30 characters.',
-  },
-  'meal.delete.body': {
-    text: 'It will be removed from your log.',
-    note: 'Body of the confirmation dialog before deleting a saved meal. Calm, factual. One line.',
-  },
   'meal.saveFailed': {
     text: 'Could not save the meal. Try again.',
     note: 'Error shown when saving a meal to the on-device database fails. Short, neutral. One line.',
@@ -313,19 +305,11 @@ export const source = {
   },
   'rerecognize.note': {
     text: 'Your text',
-    note: 'Label above a text box holding what the user wrote about the meal, shown with the result. The user can edit it and then tap the Recognize again button. Max 45 characters.',
+    note: 'Label above a text box holding what the user wrote about the meal, shown with the result. After changing it, an Update button appears under it. Max 45 characters.',
   },
   'rerecognize.button': {
-    text: 'Recognize again',
-    note: 'Button that sends the photos and the edited text and names to the AI model again, so it identifies the meal anew. Max 24 characters.',
-  },
-  'rerecognize.pending': {
-    text: 'You have changed the text or a name. Tap Recognize again to have the meal identified with your changes.',
-    note: 'Shown under the Recognize again button when the user has edited the text or an item name since the meal was last identified. "Recognize again" must match the button text.',
-  },
-  'rerecognize.idle': {
-    text: 'Change the text or a name above, then tap Recognize again.',
-    note: 'Shown under the disabled Recognize again button when nothing has changed yet: how to use it. "Recognize again" must match the button text.',
+    text: 'Update',
+    note: 'Button under the meal\'s text box, shown only after the user changed the text: sends the photos and the new text to the AI model, which identifies the whole meal anew. Also an answer in the dialog asking whether to update before saving. Max 16 characters.',
   },
   'rerecognize.busy': {
     text: 'Recognizing again…',
@@ -369,7 +353,7 @@ export const source = {
   },
   'item.rematch': {
     text: 'Find match',
-    note: 'Small button shown on a food item whose name the user changed, to look up a matching food for the new name in the food database. Imperative, max 16 characters.',
+    note: 'Small button on a food item whose new name could not be matched automatically (offline, say): opens the food search for the new name. Imperative, max 16 characters.',
   },
   'item.remove': {
     text: 'Remove',
@@ -438,10 +422,6 @@ export const source = {
   'common.save': {
     text: 'Save',
     note: 'Generic confirm button that stores what was just edited (used on the settings, weight and leftovers screens). Imperative, max 12 characters.',
-  },
-  'common.delete': {
-    text: 'Delete',
-    note: 'Small button next to a stored entry (a weigh-in) that removes it. Imperative, max 12 characters.',
   },
   'today.prevDay': {
     text: 'Previous day',
@@ -570,10 +550,6 @@ export const source = {
   'meal.day.later': {
     text: 'Move to the day after',
     note: 'Button on a saved meal that makes it count toward the next day. Imperative, max 28 characters. Disabled when the meal already counts toward today.',
-  },
-  'review.day.switch': {
-    text: 'Count toward {{date}} instead',
-    note: 'One-tap button on the review screen, shown only when the meal is logged close to the time the day switches (e.g. 03:30 when days start at 04:00), to choose the other day. {{date}} is a weekday and date formatted for the locale. Max 40 characters.',
   },
   'recall.forDay': {
     text: 'For {{date}}',
@@ -779,14 +755,6 @@ export const source = {
     text: 'Remove session',
     note: 'Accessibility label (read aloud, not shown) of the button that removes an exercise session.',
   },
-  'profile.save': {
-    text: 'Save profile',
-    note: 'Button that stores the profile. Imperative, max 20 characters.',
-  },
-  'profile.saved': {
-    text: 'Saved.',
-    note: 'Short confirmation shown after the profile or a choice was stored. One word.',
-  },
   'profile.saveFailed': {
     text: 'Could not save. Try again.',
     note: 'Shown when storing the profile or goal failed. Calm, max 36 characters.',
@@ -890,14 +858,6 @@ export const source = {
   'weight.delete': {
     text: 'Delete weigh-in',
     note: 'Accessibility label (read aloud, not shown) of the button that removes one weigh-in from the list.',
-  },
-  'weight.delete.title': {
-    text: 'Delete this weigh-in?',
-    note: 'Title of the confirmation dialog before a weigh-in is removed. Short question.',
-  },
-  'weight.delete.body': {
-    text: 'It is removed from your weight trend.',
-    note: 'Body of the confirmation dialog before a weigh-in is removed. One short sentence.',
   },
   'weight.chart.label': {
     text: 'Weight chart: weigh-ins as dots and the trend as a line',
@@ -1014,6 +974,66 @@ export const source = {
   'scan.allow': {
     text: 'Allow camera',
     note: 'Button on the barcode scanning screen that asks the system for camera permission. Imperative, max 20 characters.',
+  },
+  'rerecognize.revert': {
+    text: 'Undo change',
+    note: 'Ghost button next to Update under the meal\'s text box: puts the text back as it was. Max 16 characters.',
+  },
+  'item.relinking': {
+    text: 'Finding a food for the new name…',
+    note: 'Status with a spinner on a food item while a food is looked up for the name the user just typed. Ends with an ellipsis character. Max 40 characters.',
+  },
+  'item.change': {
+    text: 'Change',
+    note: 'Short link text after the name of the food an item is matched to; tapping opens the food search to choose another. Also read aloud as a hint. Max 12 characters.',
+  },
+  'save.pending.title': {
+    text: 'Update from your text first?',
+    note: 'Title of a dialog when the user taps Save after changing the meal\'s text without updating the meal from it. A question, max 40 characters.',
+  },
+  'save.pending.body': {
+    text: 'You changed the text, but the meal has not been updated from it.',
+    note: 'Body of the dialog asking whether to update the meal from the changed text before saving. One sentence.',
+  },
+  'save.pending.without': {
+    text: 'Save without',
+    note: 'Dialog answer: save the meal as it is and drop the text change. Max 20 characters.',
+  },
+  'discard.title': {
+    text: 'Discard changes?',
+    note: 'Title of a dialog when the user goes back from a screen with unsaved changes (a new or edited meal, leftovers). A question, max 30 characters.',
+  },
+  'discard.body': {
+    text: 'What you changed here has not been saved.',
+    note: 'Body of the dialog about leaving with unsaved changes. One short sentence.',
+  },
+  'discard.keep': {
+    text: 'Keep editing',
+    note: 'Dialog answer that stays on the screen with the changes. Max 20 characters.',
+  },
+  'discard.confirm': {
+    text: 'Discard',
+    note: 'Destructive dialog answer that leaves the screen and drops the unsaved changes. Max 16 characters.',
+  },
+  'common.undo': {
+    text: 'Undo',
+    note: 'Action in a brief notice at the bottom of the screen that reverses what was just done, such as deleting. Max 10 characters.',
+  },
+  'meal.deleted': {
+    text: 'Meal deleted',
+    note: 'Brief notice at the bottom of the screen after a meal was deleted, next to an Undo action. Max 30 characters.',
+  },
+  'weight.deleted': {
+    text: 'Weigh-in deleted',
+    note: 'Brief notice at the bottom of the screen after a weigh-in was deleted, next to an Undo action. Max 30 characters.',
+  },
+  'weight.save': {
+    text: 'Save weigh-in',
+    note: 'Button label that saves changes to an existing weigh-in being edited; replaces "Add weigh-in" while editing. Short, imperative.',
+  },
+  'weight.edit': {
+    text: 'Edit weigh-in',
+    note: 'Accessibility label (read aloud, not shown) of a weigh-in row in the list; tapping it loads that weigh-in into the form above for editing.',
   },
 } as const satisfies Record<string, { text: string; note: string }>;
 

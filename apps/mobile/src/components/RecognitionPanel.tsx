@@ -7,7 +7,7 @@ import { Button } from './Button';
 import { Field } from './Field';
 import { spacing, useTheme } from './theme';
 
-/** What the meal was recognized from: the photos and the words, which can be changed and then recognized again with the button. */
+/** What the meal was recognized from: the photos and the words. A changed text offers Update, which recognizes the whole meal again from it. */
 export function RecognitionPanel({ rec }: { rec: Rerecognition }) {
   const { t } = useTranslation();
   const c = useTheme();
@@ -20,10 +20,11 @@ export function RecognitionPanel({ rec }: { rec: Rerecognition }) {
         ))}
       </View>
       <Field label={t('rerecognize.note')} value={rec.draft} onChangeText={rec.setDraft} editable={!rec.busy} multiline placeholder={t('compose.placeholder')} />
-      {!rec.busy && !rec.error ? (
-        <View style={{ gap: spacing.xs }}>
-          <Button title={t('rerecognize.button')} variant="secondary" disabled={!rec.pending} onPress={rec.rerun} />
-          <Text style={{ color: rec.pending ? c.warn : c.muted }}>{t(rec.pending ? 'rerecognize.pending' : 'rerecognize.idle')}</Text>
+      {rec.pending && !rec.busy ? (
+        // Only for a changed text, right under it: the whole meal is recognized again from it, a paid call, so it waits for a tap.
+        <View style={{ flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' }}>
+          <Button title={t('rerecognize.revert')} variant="ghost" onPress={rec.revert} />
+          <Button title={t('rerecognize.button')} onPress={rec.rerun} />
         </View>
       ) : null}
       {rec.busy ? (

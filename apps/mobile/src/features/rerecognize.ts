@@ -87,5 +87,3 @@ export function mergeRecognized(state: EditorState, items: MealSuggestion['items
   return [...merged.filter((e) => !fresh.has(e) || !taken.has(key(e.item.label))), ...lost, ...own];
 }
 
-/** Names the user changed that the model has not seen yet. */
-export const hasUnseenNames = (state: EditorState): boolean => state.items.some((e) => !isOwn(e) && hasNewLabel(e));

@@ -1,10 +1,9 @@
 import { useRef, useState, type Dispatch, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ingredientTotal, ingredientsAt, pickText, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup, type Recipe, type RecipeIngredient } from '@scc/core';
 import { currentLocale, formatNumber } from '../i18n';
-import { editedRecipe, manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
-import { isOwn } from '../features/rerecognize';
+import { editedRecipe, hasNewLabel, manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
 import { parseDecimal } from '../features/number';
 import { amountFor } from '../features/products';
 import type { ProductTools } from '../features/use-products';
@@ -30,12 +29,18 @@ interface Props {
   /** A dish's edited ingredients, so the parent can add the recipe to the lookup. */
   onRecipe: (recipe: Recipe) => void;
   products: ProductTools;
-  /** A name was edited and the meal can be recognized again from it. */
-  onRenamed?: (() => void) | undefined;
+  /** A name was edited: resolve that item alone. */
+  onRename?: ((e: EditItem) => void) | undefined;
+  /** Items whose new name is being resolved. */
+  relinking?: ReadonlySet<string>;
   children?: ReactNode;
 }
 
-export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, onRecipe, products, onRenamed, children }: Props) {
+/** The meal's calories as edited, for the save bar. */
+export const mealKcal = (state: EditorState, lookup: Lookup): number =>
+  resolveMeal({ id: '', createdAt: 0, updatedAt: 0, eatenAt: 0, day: '', items: itemsOf(state) }, lookup).nutrients.ENERC_KCAL ?? 0;
+
+export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, onRecipe, products, onRename, relinking, children }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   /** Which item the picker is choosing for; null when closed. */
@@ -84,9 +89,6 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
     setPicking({ id: item.id, query: '' });
   };
 
-  const total = resolveMeal({ id: '', createdAt: 0, updatedAt: 0, eatenAt: 0, day: '', items: itemsOf(state) }, lookup);
-  const kcal = total.nutrients.ENERC_KCAL ?? 0;
-
   return (
     <View style={{ gap: spacing.md }}>
       <Text style={[styles.heading, { color: c.text }]}>{t('items.heading')}</Text>
@@ -97,18 +99,14 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
           lookup={lookup}
           dispatch={dispatch}
           products={products}
-          onRenamed={isOwn(e) ? undefined : onRenamed}
+          onRename={onRename ? () => onRename(e) : undefined}
+          relinking={relinking?.has(e.item.id) ?? false}
           onChoose={() => setPicking({ id: e.item.id, query: e.item.label })}
           onIngredients={(recipe, list) => setIngredients(e, recipe, list)}
           onPickIngredient={(ingredient, query) => setPicking({ id: e.item.id, query, ingredient })}
         />
       ))}
       <Button title={t('items.add')} variant="secondary" onPress={addItem} />
-      <View style={[styles.total, { backgroundColor: c.card, borderColor: c.border }]}>
-        <Text style={[styles.totalText, { color: c.text }]}>
-          {t('meal.total', { kcal: fmtKcal(kcal) })}
-        </Text>
-      </View>
       {children}
       <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onClose={() => setPicking(null)} />
     </View>
@@ -120,13 +118,14 @@ interface RowProps {
   lookup: Lookup;
   dispatch: Dispatch<EditorAction>;
   products: ProductTools;
-  onRenamed: (() => void) | undefined;
+  onRename: (() => void) | undefined;
+  relinking: boolean;
   onChoose: () => void;
   onIngredients: (recipe: Recipe, ingredients: readonly RecipeIngredient[]) => void;
   onPickIngredient: (target: IngredientTarget, query: string) => void;
 }
 
-function ItemRow({ edit, lookup, dispatch, products, onRenamed, onChoose, onIngredients, onPickIngredient }: RowProps) {
+function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoose, onIngredients, onPickIngredient }: RowProps) {
   const { t } = useTranslation();
   const c = useTheme();
   const missing = products.missing.get(edit.item.id) ?? [];
@@ -158,7 +157,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRenamed, onChoose, onIngr
         <TextInput
           value={item.label}
           onChangeText={(label) => dispatch({ type: 'setLabel', id: item.id, label })}
-          onEndEditing={onRenamed}
+          onEndEditing={() => hasNewLabel(edit) && onRename?.()}
           placeholder={t('item.name')}
           placeholderTextColor={c.muted}
           style={[styles.label, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
@@ -168,7 +167,15 @@ function ItemRow({ edit, lookup, dispatch, products, onRenamed, onChoose, onIngr
         </Pressable>
       </View>
 
-      {needsRematch(edit) && !onRenamed ? <Button title={t('item.rematch')} variant="ghost" onPress={onChoose} /> : null}
+      {relinking ? (
+        <View style={styles.recipeRow}>
+          <ActivityIndicator color={c.primary} />
+          <Text style={{ color: c.muted }}>{t('item.relinking')}</Text>
+        </View>
+      ) : needsRematch(edit) ? (
+        // Resolving the new name failed or was never asked: the user picks.
+        <Button title={t('item.rematch')} variant="ghost" onPress={onChoose} />
+      ) : null}
 
       <View style={styles.rowTop}>
         <GramsField grams={shown} onChange={(g) => dispatch({ type: 'setGrams', id: item.id, grams: g })} />
@@ -198,10 +205,11 @@ function ItemRow({ edit, lookup, dispatch, products, onRenamed, onChoose, onIngr
 
       <View style={styles.rowTop}>
         {matchedName ? (
-          <Pressable accessibilityRole="button" onPress={onChoose} style={styles.match}>
-            <Text style={{ color: c.text }} numberOfLines={2}>
+          <Pressable accessibilityRole="button" accessibilityHint={t('item.change')} onPress={onChoose} style={[styles.match, styles.changeRow]}>
+            <Text style={{ color: c.text, flexShrink: 1 }} numberOfLines={2}>
               {matchedName}
             </Text>
+            <Text style={{ color: c.primary, fontWeight: '600' }}>{t('item.change')} ›</Text>
           </Pressable>
         ) : (
           <Button title={t('item.chooseFood')} variant="secondary" onPress={onChoose} style={{ flex: 1 }} />
@@ -340,6 +348,5 @@ const styles = StyleSheet.create({
   badge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: spacing.sm, paddingVertical: 2, fontSize: 12, overflow: 'hidden' },
   ingredient: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },
   removeSmall: { width: 40, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  total: { borderWidth: 1, borderRadius: radius, padding: spacing.lg, gap: spacing.xs },
-  totalText: { fontSize: 28, fontWeight: '700' },
+  changeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

@@ -37,6 +37,8 @@ export interface AppData {
   getMeal(id: string): Promise<Meal | undefined>;
   /** Soft delete (sets deletedAt). */
   deleteMeal(id: string): Promise<void>;
+  /** Undo a delete: deleting only marks the meal, so it comes back as it was. */
+  restoreMeal(id: string): Promise<void>;
 
   getRecipes(ids: readonly string[]): Promise<ReadonlyMap<string, Recipe>>;
   /** The user's latest edited version of a dish, by its title or the title the model gave it. */
@@ -63,6 +65,8 @@ export interface AppData {
   saveWeight(entry: WeightEntry): Promise<void>;
   /** Soft delete. */
   deleteWeight(id: string): Promise<void>;
+  /** Undo a delete. */
+  restoreWeight(id: string): Promise<void>;
   /** All weigh-ins, oldest first, excluding soft-deleted ones. */
   weights(): Promise<WeightEntry[]>;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MealItem } from '@scc/core';
 import { editorReducer, initialState, manualItem, toEditItem, type EditorState } from '../editor';
-import { addCorrections, canRecognize, correctionsOf, hasUnseenNames, mergeRecognized, newSource, noteFor, settledOf } from '../rerecognize';
+import { addCorrections, canRecognize, correctionsOf, mergeRecognized, newSource, noteFor, settledOf } from '../rerecognize';
 
 const item = (id: string, label: string, grams = 100, over: Partial<MealItem> = {}): MealItem => ({ id, label, grams, via: 'live', loggedAt: 1, suggested: { label, grams, confidence: 1 }, ...over });
 const answer = (...items: MealItem[]) => items.map((i) => ({ item: { ...i, loggedAt: 99 }, kind: 'primitive' as const, candidates: [] }));
@@ -25,8 +25,7 @@ describe('recognizing again', () => {
   });
 
   it('a cleared name is not a correction', () => {
-    expect(hasUnseenNames(rename(start(), 'a', ' '))).toBe(false);
-    expect(hasUnseenNames(rename(start(), 'a', 'bulgur'))).toBe(true);
+    expect(correctionsOf(rename(start(), 'a', ' '), ['ris', 'kyckling'])).toEqual([]);
   });
 
   it('keeps earlier corrections and sends each once, after the user\'s words', () => {

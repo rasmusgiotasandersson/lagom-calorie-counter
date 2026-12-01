@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameMatchScore, suggestFromRecall, suggestMeal, type Food, type FoodDatabase, type FoodLinker, type SuggestDeps } from '../src';
+import { nameMatchScore, suggestFromRecall, suggestMeal, suggestNamed, type Food, type FoodDatabase, type FoodLinker, type SuggestDeps } from '../src';
 
 const food = (id: string, sv: string): Food => ({ id, source: 'lmv', names: { sv }, per100g: { ENERC_KCAL: 100 } });
 const catalog = [food('lmv:1', 'Potatis kokt'), food('lmv:2', 'Köttbullar nöt stekta'), food('lmv:3', 'Gräddsås'), food('lmv:4', 'Lingonsylt'), food('lmv:5', 'Pasta kokt'), food('lmv:6', 'Köttfärssås')];
@@ -113,6 +113,20 @@ describe('suggestMeal', () => {
     const s = await suggestFromRecall({ ...deps(), recall }, { text: 'två potatisar', images: [], locale: 'sv', hints: [] });
     expect(s.items[0]!.item).toMatchObject({ grams: 100, via: 'live', ref: { kind: 'food', foodId: 'lmv:1' } });
     expect(s.calls[0]!.purpose).toBe('recall');
+  });
+});
+
+describe('suggestNamed', () => {
+  it('links one renamed item alone, keeps its amount, and reports no recognition call', async () => {
+    const s = await suggestNamed(deps(), { name: 'kokt potatis', grams: 140, kind: 'primitive' }, 'sv');
+    expect(s.items).toHaveLength(1);
+    expect(s.items[0]!.item).toMatchObject({ label: 'kokt potatis', grams: 140, ref: { kind: 'food', foodId: 'lmv:1' } });
+    expect(s.calls).toEqual([]);
+  });
+  it('breaks a renamed dish down like any dish', async () => {
+    const s = await suggestNamed({ ...deps(), decomposer: { decompose: async () => ({ modelId: 'd', usage, ingredients: [{ name: 'pasta kokt', grams: 200 }] }) } }, { name: 'pasta', grams: 200, kind: 'composite' }, 'sv');
+    expect(s.items[0]!.item.ref?.kind).toBe('recipe');
+    expect(s.calls.map((c) => c.purpose)).toEqual(['decompose']);
   });
 });
 

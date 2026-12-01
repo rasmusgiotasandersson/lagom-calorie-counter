@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +26,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const [form, setForm] = useState<ProfileForm>(emptyForm);
   const [formError, setFormError] = useState<ProfileError | null>(null);
-  const [saved, setSaved] = useState<'ok' | 'failed' | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<SuggestErrorKind | null>(null);
   const [goalRate, setGoalRate] = useState<number | undefined>(undefined);
@@ -37,6 +37,15 @@ export default function ProfileScreen() {
   const counter = useRef(0);
   const newKey = useCallback(() => `s${counter.current++}`, []);
   const year = new Date().getFullYear();
+  // The profile saves as it is edited (no Save button). Typed edits are marked dirty and saved when the field loses focus or the
+  // screen is left; discrete edits (chips, switches, add/remove, the read result) save as soon as the new form has rendered.
+  const formRef = useRef(form);
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+  const dirty = useRef(false);
+  const saveNext = useRef(false);
+  const persistRef = useRef<(f: ProfileForm) => Promise<void>>(async () => undefined);
 
   // Loaded once per focus.
   useFocusEffect(
@@ -45,6 +54,7 @@ export default function ProfileScreen() {
       (async () => {
         const [profile, rate, weights] = await Promise.all([data.getSetting('profile'), data.getSetting('goalRate'), data.weights()]);
         if (cancelled) return;
+        dirty.current = false;
         if (profile) {
           setForm(formFromProfile(profile, newKey));
           setHasProfile(true);
@@ -56,24 +66,57 @@ export default function ProfileScreen() {
       })().catch(() => undefined);
       return () => {
         cancelled = true;
+        // Leaving the screen with a typed value not yet committed by a blur must not lose it.
+        if (dirty.current) {
+          dirty.current = false;
+          void persistRef.current(formRef.current);
+        }
       };
     }, [data, newKey]),
   );
 
-  const save = async () => {
-    setSaved(null);
-    const r = parseProfile(form, year);
-    if (!r.ok) return setFormError(r.error);
+  /** Validates and saves the form. An invalid form is not saved: the earlier profile stays and the field shows its error. */
+  const persist = async (f: ProfileForm) => {
+    const r = parseProfile(f, year);
+    if (!r.ok) {
+      // A first-time owner tapping a chip on an empty form has not made a mistake yet.
+      if (!hasProfile && f.birthYear.trim() === '' && f.heightCm.trim() === '') return;
+      return setFormError(r.error);
+    }
     setFormError(null);
     try {
       await data.setSetting('profile', r.profile);
       setHasProfile(true);
       setBirthYear(r.profile.birthYear);
       setHeightCm(r.profile.heightCm);
-      setSaved('ok');
+      setSaveFailed(false);
     } catch {
-      setSaved('failed');
+      setSaveFailed(true);
     }
+  };
+  useEffect(() => {
+    persistRef.current = persist;
+  });
+
+  useEffect(() => {
+    if (!saveNext.current) return;
+    saveNext.current = false;
+    dirty.current = false;
+    void persistRef.current(form);
+  }, [form]);
+
+  const setFormTyped: typeof setForm = (u) => {
+    dirty.current = true;
+    setForm(u);
+  };
+  const setFormNow: typeof setForm = (u) => {
+    saveNext.current = true;
+    setForm(u);
+  };
+  const commit = () => {
+    if (!dirty.current) return;
+    dirty.current = false;
+    void persist(formRef.current);
   };
 
   const read = async () => {
@@ -86,6 +129,7 @@ export default function ProfileScreen() {
       const result = await model.readActivity({ text: form.activityText.trim(), locale: currentLocale() });
       const entry: UsageEntry = { purpose: 'activity', modelId: result.modelId, usage: result.usage, at: Date.now(), mode: 'byok' };
       data.logUsage([entry]).catch(() => undefined);
+      saveNext.current = true;
       setForm((f) => applyActivity(f, result.activity, newKey));
     } catch (e) {
       setReadError(classifyError(e));
@@ -99,7 +143,7 @@ export default function ProfileScreen() {
     try {
       await data.setSetting('goalRate', rate);
     } catch {
-      setSaved('failed');
+      setSaveFailed(true);
     }
   };
 
@@ -121,27 +165,25 @@ export default function ProfileScreen() {
           <Text style={{ color: c.muted }}>{t('profile.sex')}</Text>
           <View style={styles.wrap}>
             {SEX.map((s) => (
-              <Chip key={s} label={t(`profile.sex.${s}` as 'profile.sex.male')} selected={form.sex === s} onPress={() => setForm((f) => ({ ...f, sex: s }))} />
+              <Chip key={s} label={t(`profile.sex.${s}` as 'profile.sex.male')} selected={form.sex === s} onPress={() => setFormNow((f) => ({ ...f, sex: s }))} />
             ))}
           </View>
           <Text style={{ color: c.muted }}>{t('profile.sex.note')}</Text>
         </View>
-        <Field label={t('profile.birthYear')} value={form.birthYear} onChangeText={(birthYear) => setForm((f) => ({ ...f, birthYear }))} keyboardType="number-pad" maxLength={4} error={formError === 'birthYear' ? errorText.birthYear : undefined} />
-        <Field label={t('profile.height')} value={form.heightCm} onChangeText={(heightCm) => setForm((f) => ({ ...f, heightCm }))} keyboardType="decimal-pad" error={formError === 'height' ? errorText.height : undefined} />
+        <Field label={t('profile.birthYear')} value={form.birthYear} onChangeText={(birthYear) => setFormTyped((f) => ({ ...f, birthYear }))} onBlur={commit} keyboardType="number-pad" maxLength={4} error={formError === 'birthYear' ? errorText.birthYear : undefined} />
+        <Field label={t('profile.height')} value={form.heightCm} onChangeText={(heightCm) => setFormTyped((f) => ({ ...f, heightCm }))} onBlur={commit} keyboardType="decimal-pad" error={formError === 'height' ? errorText.height : undefined} />
       </Card>
 
       <Card style={{ gap: spacing.md }}>
         <Text style={[styles.heading, { color: c.text }]}>{t('profile.activity.title')}</Text>
         <Text style={{ color: c.muted }}>{t('profile.activity.hint')}</Text>
-        <Field label={t('profile.activity.title')} value={form.activityText} onChangeText={(activityText) => setForm((f) => ({ ...f, activityText }))} multiline placeholder={t('profile.activity.placeholder')} />
+        <Field label={t('profile.activity.title')} value={form.activityText} onChangeText={(activityText) => setFormTyped((f) => ({ ...f, activityText }))} onBlur={commit} multiline placeholder={t('profile.activity.placeholder')} />
         {readError ? <Text style={{ color: c.danger }}>{t(`error.${readError}` as 'error.network')}</Text> : null}
         <Button title={t('profile.read')} variant="secondary" busy={reading} disabled={form.activityText.trim() === ''} onPress={() => void read()} />
-        <ActivityEditor form={form} setForm={setForm} newKey={newKey} error={formError === 'steps' || formError === 'session' ? formError : undefined} errorText={formError ? errorText[formError] : undefined} />
+        <ActivityEditor form={form} setForm={setFormTyped} setFormNow={setFormNow} onCommit={commit} newKey={newKey} error={formError === 'steps' || formError === 'session' ? formError : undefined} errorText={formError ? errorText[formError] : undefined} />
       </Card>
 
-      {saved === 'ok' ? <Text style={{ color: c.muted }}>{t('profile.saved')}</Text> : null}
-      {saved === 'failed' ? <Text style={{ color: c.danger }}>{t('profile.saveFailed')}</Text> : null}
-      <Button title={t('profile.save')} onPress={() => void save()} />
+      {saveFailed ? <Text style={{ color: c.danger }}>{t('profile.saveFailed')}</Text> : null}
 
       {rates ? (
         <Card style={{ gap: spacing.md }}>

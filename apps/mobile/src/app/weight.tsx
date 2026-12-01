@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useCallback, useRef, useState, type ComponentProps, type Ref } from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import type { LocalDay, WeightEntry } from '@scc/core';
 import { newId, useData } from '../data';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { useToast } from '../components/Toast';
 import { Chip } from '../components/Chip';
 import { DayNav } from '../components/DayNav';
 import { Field } from '../components/Field';
@@ -17,11 +18,15 @@ import { stepDay, localNoon } from '../features/days';
 import { loadHome, type HomeData } from '../features/plan';
 import { parseKg } from '../features/weight';
 
+/** The ScrollView's instance type, which react-native does not export by name. */
+type ScrollInstance = ComponentProps<typeof ScrollView> extends { ref?: Ref<infer I> } ? I : never;
+
 const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 const fmt1 = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export default function WeightScreen() {
   const { t } = useTranslation();
+  const toast = useToast();
   const c = useTheme();
   const data = useData();
   const insets = useSafeAreaInsets();
@@ -33,6 +38,8 @@ export default function WeightScreen() {
   const [morning, setMorning] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [editing, setEditing] = useState<WeightEntry | null>(null);
+  const scroll = useRef<ScrollInstance>(null);
 
   const load = useCallback(async () => {
     const h = await loadHome(data, Date.now());
@@ -51,6 +58,16 @@ export default function WeightScreen() {
   const today = home.today;
   const kg = parseKg(text);
 
+  const resetForm = () => {
+    setEditing(null);
+    setText('');
+    setTouched(false);
+    setEarlier(false);
+    setMorning(true);
+    setSaveError(false);
+  };
+
+  /** Saves the form as a new weigh-in, or over the entry being edited (same id, so the row is replaced). */
   const add = async () => {
     setTouched(true);
     if (kg === undefined) return;
@@ -59,10 +76,10 @@ export default function WeightScreen() {
     try {
       const now = Date.now();
       const forDay = earlier ? day : today;
-      const entry: WeightEntry = { id: newId(), createdAt: now, updatedAt: now, measuredAt: forDay === today ? now : localNoon(forDay), day: forDay, morning, kg };
+      const measuredAt = editing && editing.day === forDay ? editing.measuredAt : forDay === today ? now : localNoon(forDay);
+      const entry: WeightEntry = { id: editing?.id ?? newId(), createdAt: editing?.createdAt ?? now, updatedAt: now, measuredAt, day: forDay, morning, kg };
       await data.saveWeight(entry);
-      setText('');
-      setTouched(false);
+      resetForm();
       await load();
     } catch {
       setSaveError(true);
@@ -71,26 +88,34 @@ export default function WeightScreen() {
     }
   };
 
+  const startEdit = (w: WeightEntry) => {
+    setEditing(w);
+    setText(String(w.kg));
+    setTouched(false);
+    setSaveError(false);
+    setEarlier(w.day !== today);
+    setDay(w.day);
+    setMorning(w.morning);
+    scroll.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  // Deleted at once, with Undo: deleting only marks the entry.
   const remove = (w: WeightEntry) =>
-    Alert.alert(t('weight.delete.title'), t('weight.delete.body'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        onPress: () =>
-          void data
-            .deleteWeight(w.id)
-            .then(load)
-            .catch(() => undefined),
-      },
-    ]);
+    void data
+      .deleteWeight(w.id)
+      .then(() => {
+        if (editing?.id === w.id) resetForm();
+        toast({ message: t('weight.deleted'), action: { label: t('common.undo'), onPress: () => void data.restoreWeight(w.id).then(load).catch(() => undefined) } });
+      })
+      .then(load)
+      .catch(() => undefined);
 
   const result = home.result;
   const cal = result.ready ? result.plan.calibration : undefined;
   const list = [...home.weights].reverse();
 
   return (
-    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }} keyboardShouldPersistTaps="handled">
       <Card style={{ gap: spacing.md }}>
         <Field label={t('weight.kg')} value={text} onChangeText={setText} keyboardType="decimal-pad" error={touched && kg === undefined ? t('weight.invalid') : undefined} />
         <View style={{ gap: spacing.xs }}>
@@ -119,7 +144,8 @@ export default function WeightScreen() {
           <Switch accessibilityLabel={t('weight.morning')} value={morning} onValueChange={setMorning} trackColor={{ true: c.primary }} />
         </View>
         {saveError ? <Text style={{ color: c.danger }}>{t('weight.saveFailed')}</Text> : null}
-        <Button title={t('weight.add')} busy={saving} onPress={() => void add()} />
+        <Button title={t(editing ? 'weight.save' : 'weight.add')} busy={saving} onPress={() => void add()} />
+        {editing ? <Button title={t('common.cancel')} variant="ghost" disabled={saving} onPress={resetForm} /> : null}
       </Card>
 
       <Card style={{ gap: spacing.md }}>
@@ -153,14 +179,14 @@ export default function WeightScreen() {
         <Text style={[styles.heading, { color: c.text }]}>{t('weight.list')}</Text>
         {list.length === 0 ? <Text style={{ color: c.muted }}>{t('weight.empty')}</Text> : null}
         {list.map((w) => (
-          <View key={w.id} style={[styles.entry, { backgroundColor: c.card, borderColor: c.border }]}>
-            <View style={{ flex: 1 }}>
+          <View key={w.id} style={[styles.entry, { backgroundColor: c.card, borderColor: editing?.id === w.id ? c.primary : c.border }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('weight.edit')} onPress={() => startEdit(w)} style={{ flex: 1, paddingVertical: spacing.sm }}>
               <Text style={{ color: c.text, fontWeight: '700' }}>{t('weight.entry', { kg: fmt1(w.kg) })}</Text>
               <Text style={{ color: c.muted }}>
                 {formatDay(w.day, { weekday: 'short', day: 'numeric', month: 'short' })} {formatDate(w.measuredAt, { timeStyle: 'short' })}
                 {w.morning ? ` · ${t('weight.entry.morning')}` : ''}
               </Text>
-            </View>
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t('weight.delete')} onPress={() => remove(w)} style={styles.delete}>
               <Text style={{ color: c.danger, fontSize: 22 }}>×</Text>
             </Pressable>

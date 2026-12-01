@@ -108,10 +108,22 @@ export interface PackageHelp {
   readonly barcode?: string;
 }
 
-type ResolveDeps = Omit<SuggestDeps, 'vision'>;
+/** What resolving names to foods needs: everything but the photo model. */
+export type ResolveDeps = Omit<SuggestDeps, 'vision'>;
 
 export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest, help: PackageHelp = {}): Promise<MealSuggestion> {
   return resolveSuggestion(deps, await deps.vision.recognize(request), request.locale, 'recognize', request.note, help, request.earlier);
+}
+
+/**
+ * One item the user renamed, resolved alone through the same path as a meal's items (remembered choices, the matcher, the
+ * linking model, a breakdown for a dish, an estimate when nothing fits). Its amount is the user's and stays as it is.
+ * Renaming one item changes only that item; recognizing the whole meal again is a separate, explicit act.
+ */
+export async function suggestNamed(deps: ResolveDeps, item: { readonly name: string; readonly grams: number; readonly kind: 'primitive' | 'composite' }, locale: Locale): Promise<MealSuggestion> {
+  const named: RecognitionResult = { items: [{ name: item.name, grams: item.grams, confidence: 1, kind: item.kind, amountFrom: 'stated' }], modelId: '', usage: { inputTokens: 0, outputTokens: 0 } };
+  const s = await resolveSuggestion(deps, named, locale, 'recall', undefined, {});
+  return { ...s, calls: s.calls.slice(1) }; // the first is the recognition that never happened
 }
 
 /** The same suggestion from the user's own words (spec: Day completion, filling gaps). */

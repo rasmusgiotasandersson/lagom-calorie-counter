@@ -42,6 +42,25 @@ describe('editorReducer', () => {
   });
 });
 
+describe('renaming one item', () => {
+  const renamed = () => editorReducer(start(), { type: 'setLabel', id: 'a', label: 'bulgur' });
+  it('takes the food found for the new name, keeps the amount, and settles the name', () => {
+    const s = editorReducer(renamed(), { type: 'relinked', id: 'a', label: 'bulgur', ref: { kind: 'food', foodId: 'lmv:829' } });
+    expect(s.items[0]).toMatchObject({ touched: true, matchedLabel: 'bulgur', item: { label: 'bulgur', grams: 100, ref: { kind: 'food', foodId: 'lmv:829' } } });
+    expect(needsRematch(s.items[0]!)).toBe(false);
+    expect(s.items[1]).toEqual(start().items[1]);
+  });
+  it('drops the old food when none fits the new name, so the user is asked to choose', () => {
+    const linked = editorReducer(start(), { type: 'link', id: 'a', ref: { kind: 'food', foodId: 'lmv:1' } });
+    const s = editorReducer(editorReducer(linked, { type: 'setLabel', id: 'a', label: 'okänt' }), { type: 'relinked', id: 'a', label: 'okänt', ref: undefined });
+    expect(s.items[0]!.item.ref).toBeUndefined();
+  });
+  it('ignores an answer for a name the user has typed on from', () => {
+    const typedOn = editorReducer(renamed(), { type: 'setLabel', id: 'a', label: 'bulgur kokt' });
+    expect(editorReducer(typedOn, { type: 'relinked', id: 'a', label: 'bulgur', ref: { kind: 'food', foodId: 'lmv:829' } })).toEqual(typedOn);
+  });
+});
+
 describe('meal building', () => {
   const recipe = (id: string): Recipe => ({ id, name: id, ingredients: [], createdAt: 1, updatedAt: 1 });
   it('keeps only recipes still referenced', () => {

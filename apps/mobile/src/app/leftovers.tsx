@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { remainingShares, servedGrams, type Meal } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { useData, useSecrets, type UsageEntry } from '../data';
 import { Button } from '../components/Button';
+import { SaveBar } from '../components/SaveBar';
+import { useDiscardGuard } from '../features/use-discard-guard';
 import { Card } from '../components/Card';
 import { formatShareGrams, ShareControl } from '../components/ShareControl';
 import { spacing, useTheme } from '../components/theme';
@@ -22,7 +23,6 @@ export default function Leftovers() {
   const c = useTheme();
   const data = useData();
   const secrets = useSecrets();
-  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [meal, setMeal] = useState<Meal | null | undefined>(undefined);
   const [shares, setShares] = useState<Record<string, number>>({});
@@ -34,6 +34,8 @@ export default function Leftovers() {
   const [saveError, setSaveError] = useState(false);
   // Kept only until the model call succeeds (for a retry), never stored.
   const photo = useRef<PendingPhoto | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const guard = useDiscardGuard(dirty);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,6 +79,7 @@ export default function Leftovers() {
       setCanRetry(false);
       const entry: UsageEntry = { purpose: 'leftovers', modelId: result.modelId, usage: result.usage, at: Date.now(), mode: 'byok' };
       data.logUsage([entry]).catch(() => undefined);
+      setDirty(true);
       setShares(sharesFromRemaining(meal.items, remainingShares(meal.items, result.grams, DEFAULT_MODEL)));
       setFilled(true);
     } catch (e) {
@@ -101,6 +104,7 @@ export default function Leftovers() {
     setSaveError(false);
     try {
       await data.saveMeal({ ...meal, updatedAt: Date.now(), items: applyShares(meal.items, shares) }, []);
+      guard.leave();
       router.back();
     } catch {
       setSaveError(true);
@@ -110,7 +114,8 @@ export default function Leftovers() {
 
   const toSettings = error === 'noKey' || error === 'invalidKey';
   return (
-    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
       <Text style={{ color: c.muted }}>{t('leftovers.intro')}</Text>
 
       <View style={{ gap: spacing.sm }}>
@@ -141,13 +146,13 @@ export default function Leftovers() {
             <Text style={{ color: c.muted }}>
               {t('leftovers.served', { grams: formatShareGrams(served) })} · {t('leftovers.eaten', { grams: formatShareGrams(Math.round(served * share * 10) / 10) })}
             </Text>
-            <ShareControl share={share} onChange={(s) => setShares((prev) => ({ ...prev, [item.id]: s }))} />
+            <ShareControl share={share} onChange={(s) => { setDirty(true); setShares((prev) => ({ ...prev, [item.id]: s })); }} />
           </Card>
         );
       })}
 
-      {saveError ? <Text style={{ color: c.danger }}>{t('meal.saveFailed')}</Text> : null}
-      <Button title={t('leftovers.save')} busy={saving} disabled={analyzing} onPress={() => void save()} />
     </ScrollView>
+    <SaveBar title={t('leftovers.save')} busy={saving} disabled={analyzing} onPress={() => void save()} error={saveError ? t('meal.saveFailed') : undefined} />
+    </View>
   );
 }

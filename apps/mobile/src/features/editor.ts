@@ -32,6 +32,8 @@ export type EditorAction =
   | { type: 'remove'; id: string }
   | { type: 'add'; item: MealItem }
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
+  /** A renamed item, resolved alone: its food or dish for the name, or none found. Its amount stays the user's. */
+  | { type: 'relinked'; id: string; label: string; ref: ItemRef | undefined }
   | { type: 'reset'; state: EditorState };
 
 export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'primitive', touched = false): EditItem {
@@ -79,6 +81,14 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return update(state, action.id, (e) => {
         const label = action.label ?? e.item.label;
         return { ...e, touched: true, chosen: true, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
+      });
+    case 'relinked':
+      return update(state, action.id, (e) => {
+        // Typed on since the lookup started: that name is not the one resolved, so it stays to be resolved.
+        if (e.item.label.trim() !== action.label.trim()) return e;
+        const { ref: _, ...rest } = e.item;
+        const item = action.ref ? { ...rest, ref: action.ref } : rest;
+        return { ...e, touched: true, item, matchedLabel: action.label, kind: action.ref?.kind === 'recipe' ? 'composite' : 'primitive' };
       });
     case 'reset':
       return action.state;
