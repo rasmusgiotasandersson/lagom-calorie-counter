@@ -80,12 +80,12 @@ describe('suggestMeal with packages', () => {
     get: async () => undefined,
     getMany: async () => new Map(),
   };
-  const run = (pack: PackageReading, own: Product[], search: () => Promise<Product[]>, linker?: FoodLinker) => {
+  const run = (pack: PackageReading, own: Product[], search: () => Promise<Product[]>, linker?: FoodLinker, grams = 60) => {
     let n = 0;
     const usage = { inputTokens: 1, outputTokens: 1 };
     return suggestMeal(
       {
-        vision: { modelId: 'v', recognize: async () => ({ modelId: 'v', usage, items: [{ name: 'snickers', grams: 60, confidence: 1, kind: 'composite', pack }] }) },
+        vision: { modelId: 'v', recognize: async () => ({ modelId: 'v', usage, items: [{ name: 'snickers', grams, confidence: 1, kind: 'composite', pack }] }) },
         decomposer: { decompose: async () => { throw new Error('a package is never decomposed'); } },
         foods, profile: { modelId: 'v', gramsFactor: 1.12 }, newId: () => `i${n++}`, now: () => 1,
         products: { own: async () => own, source: { search, byBarcode: async () => undefined } },
@@ -103,6 +103,11 @@ describe('suggestMeal with packages', () => {
     const { packageAmount: _, ...sizeless } = snickers;
     expect((await run(pack, [], async () => [sizeless])).items[0]!.item.grams).toBe(60);
     expect((await run({ product: 'Snickers', brand: 'Snickers' }, [], async () => [snickers])).items[0]!.item.grams).toBe(67);
+  });
+  it('keeps the photo\'s weight for a loose piece of a known product, not its whole package', async () => {
+    // One bite-sized piece (6 g seen) of a product whose package is 50 g: the brand still gives the values.
+    const s = await run(pack, [snickers], async () => [], undefined, 6);
+    expect(s.items[0]!.item).toMatchObject({ grams: 7, ref: { kind: 'food', foodId: 'product:1' } });
   });
   it('does not search online for a product the user already has', async () => {
     const s = await run(pack, [snickers], async () => { throw new Error('searched'); });

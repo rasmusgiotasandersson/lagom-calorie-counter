@@ -35,7 +35,8 @@ describe('learnedFactor', () => {
   });
 
   it('knows a dish without a food by the words of its name, and nothing new by nothing', () => {
-    const dish = (label: string): MealItem => ({ ...newPalt, label, ref: undefined });
+    const { ref: _, ...bare } = newPalt;
+    const dish = (label: string): MealItem => ({ ...bare, label });
     const past = pastAmounts([meal(1, [palt(300, 150, { label: 'Pitepalt med fläsk', ref: { kind: 'recipe', recipeId: 'r' } })])]);
     expect(learnedFactor(past, dish('fläsk med pitepalt'), 'v', 1.12)).toBeDefined();
     expect(learnedFactor(past, dish('kroppkakor'), 'v', 1.12)).toBeUndefined();

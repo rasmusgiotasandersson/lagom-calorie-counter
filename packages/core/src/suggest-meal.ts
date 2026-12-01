@@ -22,7 +22,7 @@ import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
 import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
-import { labelPer100, packageAmountEaten, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
+import { labelPer100, packageAmount, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
 
@@ -389,6 +389,8 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const unmatchedIngredients: string[] = [];
   const read = await readPackage(deps, recognition, locale, help, calls);
   const before = earlierItems(earlier);
+  /** What the photo shows of an item, corrected; none when its amount was stated in words. */
+  const seenGrams = (i: number, item: MealItem): number | undefined => (recognition.items[i]!.amountFrom === 'text' ? undefined : item.grams);
   // Amounts judged from the photo, scaled by what the user logged for the same food before, in place of the general
   // gram correction. Stated amounts, packages and repeats of an earlier item are known rather than judged.
   const past = deps.pastAmounts && purpose === 'recognize' ? await deps.pastAmounts().catch(() => []) : [];
@@ -413,18 +415,19 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
         item = { ...item, label: from.item.label }; // never linked: look its name up like any other
       }
       if (pack) {
+        const seen = seenGrams(i, item);
         // A package's weight is known rather than judged from the photo, so the photo correction does not apply.
         if (pack.count !== undefined) item = { ...item, grams: Math.round(recognition.items[i]!.grams) };
         const { options, sure } = read?.product ? { options: [read.product], sure: read.product } : await findProducts(deps, pack, locale);
         if (options.length) {
-          const grams = packageAmountEaten(pack, sure ?? options[0]) ?? item.grams;
+          const grams = packageAmount(pack, sure ?? options[0], seen) ?? item.grams;
           const named = { ...item, label: packageLabel(pack), grams };
           if (sure) return { done: { item: { ...named, ref: { kind: 'food', foodId: sure.id } }, kind: 'primitive', candidates: [], pack, products: options } };
           // Not sure from the name: the model is asked which product it is. Until one is chosen the plain food stands in,
           // so the item counts, and the products are offered to choose.
           return { item: named, extra: { kind: 'primitive', pack, products: options }, linkName: item.label, ask: options };
         }
-        item = { ...item, grams: packageAmountEaten(pack, undefined) ?? item.grams };
+        item = { ...item, grams: packageAmount(pack, undefined, seen) ?? item.grams };
       }
       // No values anywhere, but a printed ingredient list: break it down like a dish.
       const printed = pack && read && !labelPer100(read.label) ? read.label.ingredients : undefined;
@@ -456,7 +459,7 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     if (!d.ingredients) {
       const chosen = products.get(drafts.indexOf(d));
       if (chosen && extra.pack) {
-        const grams = packageAmountEaten(extra.pack, chosen) ?? item.grams;
+        const grams = packageAmount(extra.pack, chosen, seenGrams(drafts.indexOf(d), base[drafts.indexOf(d)]!)) ?? item.grams;
         return { item: { ...item, grams, ref: { kind: 'food', foodId: chosen.id } }, candidates: [], ...extra };
       }
       const link = plainer.get(drafts.indexOf(d)) ?? links.get(d.linkName ?? item.label)!;

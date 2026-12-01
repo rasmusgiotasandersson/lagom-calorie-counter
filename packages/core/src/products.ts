@@ -152,6 +152,19 @@ export function sureProduct(matches: readonly ProductMatch[]): Product | undefin
  * Amount eaten: packages times the package's size. The size printed on the photographed package wins over the
  * product's, since the same product comes in several sizes. Undefined when the count or size is unknown.
  */
+/** A package this many times heavier than what the photo shows is not what was eaten. */
+const SEEN_LIMIT = 3;
+
+/**
+ * The amount eaten of a package, unless the photo shows far less: a loose piece of a product the model recognized (one
+ * gingerbread biscuit, the brand known from earlier meals) is not its 375 g box. Then the photo's own weight stands.
+ * `seen` is that weight, corrected; absent when the amount was stated in words, which outrank the photo.
+ */
+export function packageAmount(reading: PackageReading, product: Product | undefined, seen?: number): number | undefined {
+  const eaten = packageAmountEaten(reading, product);
+  return eaten !== undefined && seen !== undefined && eaten > SEEN_LIMIT * seen ? seen : eaten;
+}
+
 export function packageAmountEaten(reading: PackageReading, product: Product | undefined): number | undefined {
   if (reading.count === undefined) return undefined;
   const printed = reading.size ? parseQuantity(reading.size) : undefined;
