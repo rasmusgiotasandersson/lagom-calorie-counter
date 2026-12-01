@@ -149,10 +149,7 @@ export default function Review() {
     return (
       <ScrollView contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
         {isLocalDay(dayParam) ? (
-          <View style={{ gap: spacing.xs }}>
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{t('recall.forDay', { date: formatDay(dayParam) })}</Text>
-            <Text style={{ color: c.muted }}>{t('recall.intro')}</Text>
-          </View>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{t('recall.forDay', { date: formatDay(dayParam) })}</Text>
         ) : null}
         {scanned ? <Text style={{ color: c.text, fontSize: 16 }}>{t('compose.unknownBarcode')}</Text> : null}
         <PhotoStrip photos={photos} onChange={setPhotos} />

@@ -83,7 +83,6 @@ export default function Today() {
     await data.setDayComplete(target, complete);
     await load();
   };
-  const fillGaps = (target: LocalDay) => router.push({ pathname: '/review', params: { day: target } });
 
   if (!home || !today || !day) return <ScrollView contentContainerStyle={{ padding: spacing.lg }} />;
 
@@ -158,7 +157,6 @@ export default function Today() {
           <Text style={[styles.heading, { color: c.text }]}>{t('day.yesterday.title')}</Text>
           <Text style={{ color: c.muted }}>{t('day.yesterday.body', { date: formatDay(yesterday) })}</Text>
           <Button title={t('day.yesterday.tick')} variant="secondary" onPress={() => void setComplete(yesterday, true)} />
-          <Button title={t('day.missing')} variant="ghost" onPress={() => fillGaps(yesterday)} />
         </Card>
       ) : null}
 
@@ -189,7 +187,6 @@ export default function Today() {
       <Card>
         <Check label={t('day.complete.label')} checked={home.completed.has(day)} onChange={(v) => void setComplete(day, v)} />
         <Text style={{ color: c.muted }}>{t('day.complete.hint')}</Text>
-        <Button title={t('day.missing')} variant="secondary" onPress={() => fillGaps(day)} />
         {weekProgress.total > 0 ? <Text style={{ color: c.muted }}>{t('day.progress', { done: weekProgress.done, total: weekProgress.total })}</Text> : null}
       </Card>
 

@@ -206,6 +206,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   WHERE via = 'recall' AND logged_at > 0
     AND strftime('%Y-%m-%d', logged_at / 1000, 'unixepoch', 'localtime', '-4 hours') = (SELECT day FROM meals WHERE meals.id = meal_items.meal_id);
   `,
+  `
+  -- Everything logged before 2026-12-01 was logged the day it was eaten (the owner's word): the remaining afterwards marks
+  -- came from the old rule that every typed meal was filled in afterwards.
+  UPDATE meal_items SET via = 'live' WHERE via = 'recall';
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

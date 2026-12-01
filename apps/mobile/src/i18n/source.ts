@@ -543,10 +543,6 @@ export const source = {
     text: 'Tick it when the day is done. Leaving it unticked costs nothing.',
     note: 'Small hint under the completion checkbox. Reassuring: nothing is lost if the user does not tick. One short sentence.',
   },
-  'day.missing': {
-    text: 'Something missing?',
-    note: 'Button on the home screen that opens a form where the user types what they ate and forgot to log. A question as a button label, max 22 characters.',
-  },
   'day.yesterday.title': {
     text: 'Was yesterday complete?',
     note: 'Heading of a small prompt on the home screen the morning after a day that was not ticked as complete. Short question.',
@@ -581,11 +577,7 @@ export const source = {
   },
   'recall.forDay': {
     text: 'For {{date}}',
-    note: 'Line at the top of the fill-in screen that says which day the items will be added to. {{date}} is a weekday and date formatted for the locale.',
-  },
-  'recall.intro': {
-    text: 'Describe what you ate or drank, with amounts the way you would say them. Add photos if you have them.',
-    note: 'Instruction above the text box on the fill-in screen. Plain, friendly. Two short sentences.',
+    note: 'Line at the top of the logging screen, shown when logging for a day other than today, that says which day the items will be added to. {{date}} is a weekday and date formatted for the locale.',
   },
   'recall.removePhoto': {
     text: 'Remove photo',

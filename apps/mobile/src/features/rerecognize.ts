@@ -12,8 +12,6 @@ export interface MealSource {
   readonly photos: readonly PendingPhoto[];
   readonly note: string;
   readonly barcode?: string;
-  /** Photos as illustration of the words (filling gaps), rather than the meal itself. */
-  readonly recall?: boolean;
   /** The user's changes to earlier answers, oldest first. */
   readonly corrections: readonly string[];
   /** Items whose amount or food the user has set. */

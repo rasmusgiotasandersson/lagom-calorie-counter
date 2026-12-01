@@ -39,7 +39,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       const more = earlier ? { earlier } : {};
       const images = source.photos.map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
       const suggestion =
-        images[0] && !source.recall
+        images[0]
           ? await suggestMeal({ ...deps, vision: model }, { image: images[0], more: images.slice(1), locale, hints, packages: true, ...(note ? { note } : {}), ...more }, help)
           : await suggestFromRecall({ ...deps, recall: model }, { text: note, images, locale, hints, ...more }, help);
       // Tokens are spent whether or not the meal gets saved, so the ledger is written now.
