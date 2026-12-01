@@ -221,6 +221,22 @@ describe('week targets', () => {
   });
 });
 
+describe('relabelling typed meals logged on their own day', () => {
+  it('marks them live, and keeps those logged for a day that had passed as filled in afterwards', async () => {
+    const db = openNodeDb();
+    await db.exec('PRAGMA foreign_keys = ON');
+    await migrate(db, USER_MIGRATIONS.slice(0, -1));
+    const at = (d: number, h: number) => new Date(2026, 10, d, h, 0).getTime();
+    await db.run("INSERT INTO meals (id, eaten_at, day, created_at, updated_at) VALUES ('m', ?, '2026-11-21', 1, 1)", [at(21, 12)]);
+    const item = (id: string, loggedAt: number) =>
+      db.run("INSERT INTO meal_items (id, meal_id, position, label, grams, via, logged_at) VALUES (?, 'm', 0, 'palt', 300, 'recall', ?)", [id, loggedAt]);
+    await item('same-day', at(21, 13));
+    await item('next-day', at(22, 9));
+    await prepareUserDb(db);
+    expect(await db.all('SELECT id, via FROM meal_items ORDER BY id')).toEqual([{ id: 'next-day', via: 'recall' }, { id: 'same-day', via: 'live' }]);
+  });
+});
+
 describe('migrating a version 1 database', () => {
   it('backfills days, logged_at and via, and keeps existing rows readable', async () => {
     const db = openNodeDb();

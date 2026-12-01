@@ -199,6 +199,13 @@ export const USER_MIGRATIONS: readonly string[] = [
   UPDATE meal_items SET via = 'live' WHERE via = 'photo';    -- live | recall | manual
   ALTER TABLE meal_items ADD COLUMN suggested_from TEXT;      -- photo | words | stated: how the model's grams came about
   `,
+  `
+  -- Typed meals were marked as filled in afterwards even when logged the day they were eaten. Afterwards means a day
+  -- that had passed, so an item logged on its meal's own day (same 04:00 day switch as above) was logged live.
+  UPDATE meal_items SET via = 'live'
+  WHERE via = 'recall' AND logged_at > 0
+    AND strftime('%Y-%m-%d', logged_at / 1000, 'unixepoch', 'localtime', '-4 hours') = (SELECT day FROM meals WHERE meals.id = meal_items.meal_id);
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */
