@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product } from '../src';
+import { ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
 
 const product = (id: string, brand: string, name: string, kcal: number, over: Partial<Product> = {}): Product => ({
   id: `product:${id}`, brand, name, basis: 'g', per100g: { ENERC_KCAL: kcal }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1, ...over,
@@ -80,7 +80,7 @@ describe('suggestMeal with packages', () => {
     get: async () => undefined,
     getMany: async () => new Map(),
   };
-  const run = (pack: PackageReading, own: Product[], search: () => Promise<Product[]>, linker?: FoodLinker, grams = 60) => {
+  const run = (pack: PackageReading, own: Product[], search: () => Promise<Product[]>, linker?: FoodLinker, grams = 60, pastAmounts?: SuggestDeps['pastAmounts']) => {
     let n = 0;
     const usage = { inputTokens: 1, outputTokens: 1 };
     return suggestMeal(
@@ -90,6 +90,7 @@ describe('suggestMeal with packages', () => {
         foods, profile: { modelId: 'v', gramsFactor: 1.12 }, newId: () => `i${n++}`, now: () => 1,
         products: { own: async () => own, source: { search, byBarcode: async () => undefined } },
         ...(linker ? { linker } : {}),
+        ...(pastAmounts ? { pastAmounts } : {}),
       },
       { image: { base64: '', mimeType: 'image/jpeg' }, locale: 'sv', hints: [], packages: true },
     );
@@ -108,6 +109,13 @@ describe('suggestMeal with packages', () => {
     // One bite-sized piece (6 g seen) of a product whose package is 50 g: the brand still gives the values.
     const s = await run(pack, [snickers], async () => [], undefined, 6);
     expect(s.items[0]!.item).toMatchObject({ grams: 7, ref: { kind: 'food', foodId: 'product:1' } });
+  });
+  it('learns a loose piece\'s weight from earlier corrections, but never a whole package\'s', async () => {
+    // The user corrected this piece from 6 g (model) to 3 g three times: the factor moves most of the way to 0.5.
+    const past = async () => [1, 2, 3].map((at) => ({ foodId: 'product:1', words: 'snickers', modelId: 'v', raw: 6, logged: 3, at }));
+    const learned = Math.round(6 * Math.exp((3 * Math.log(0.5) + Math.log(1.12)) / 4));
+    expect((await run(pack, [snickers], async () => [], undefined, 6, past)).items[0]!.item.grams).toBe(learned);
+    expect((await run(pack, [snickers], async () => [], undefined, 60, past)).items[0]!.item.grams).toBe(50);
   });
   it('does not search online for a product the user already has', async () => {
     const s = await run(pack, [snickers], async () => { throw new Error('searched'); });

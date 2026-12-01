@@ -392,11 +392,13 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   /** What the photo shows of an item, corrected; none when its amount was stated in words. */
   const seenGrams = (i: number, item: MealItem): number | undefined => (recognition.items[i]!.amountFrom === 'text' ? undefined : item.grams);
   // Amounts judged from the photo, scaled by what the user logged for the same food before, in place of the general
-  // gram correction. Stated amounts, packages and repeats of an earlier item are known rather than judged.
+  // gram correction. Stated amounts, package sizes and repeats of an earlier item are known rather than judged; a package
+  // whose amount is still the photo's (a loose biscuit of a known brand, no count) is judged like any food.
   const past = deps.pastAmounts && purpose === 'recognize' ? await deps.pastAmounts().catch(() => []) : [];
   const learn = (item: MealItem, i: number): MealItem => {
     const r = recognition.items[i]!;
-    if (!past.length || r.amountFrom === 'text' || r.pack || r.repeats !== undefined || item.suggested === undefined) return item;
+    const sized = r.pack !== undefined && item.grams !== base[i]!.grams;
+    if (!past.length || r.amountFrom === 'text' || sized || r.repeats !== undefined || item.suggested === undefined) return item;
     const f = learnedFactor(past, item, recognition.modelId, deps.profile.gramsFactor);
     return f === undefined ? item : { ...item, grams: Math.round(item.suggested.grams * f) };
   };
