@@ -47,7 +47,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
       ? [
           '',
           'The person also wrote a note about the photo. Trust it over your own impression about what the food is, what it contains, and how much of it is eaten. Use the dish names it gives. Judge everything it does not mention from the photo. Add a food that is not visible only if the note says it is eaten too, and leave out what the note says is not eaten.',
-          '- amountFrom: "text" if the note states an amount of that food (in any unit) and you converted exactly that amount, without adjusting it; otherwise "photo".',
+          '- amountFrom: "stated" if the note gives the weight or volume of that food (grams, decilitres and the like), converted exactly; "words" if it gives the amount another way (pieces, slices, a cup, a pack) and you judged the weight of exactly that amount from the usual size; otherwise "photo".',
         ]
       : []),
     ...(withPackages ? PACKAGE_RULES : []),
@@ -115,7 +115,7 @@ export function recallSystemPrompt(locale: Locale): string {
     'List each distinct food or drink. For each item give:',
     `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition.`,
     '- grams: the edible weight. When the person states an amount in any unit (pieces, cups, packs, decilitres, grams), convert exactly that amount, using the usual size of that food or the standard size of a named product. Never adjust a stated amount. When no amount is stated, estimate it from a photo if one shows it, otherwise use a typical portion.',
-    '- amountFrom: "photo" only if you judged the weight from a photo; otherwise "text".',
+    '- amountFrom: "stated" if the person gives the weight or volume itself (grams, decilitres and the like); "photo" if you judged the weight from a photo; otherwise "words" (pieces, cups, packs or a typical portion, whose weight you judged).',
     '- confidence: 0 to 1, how sure you are of both the food and the weight.',
     '- kind: "primitive" for a single food that a food composition database lists directly; "composite" for a mixed dish that should be broken into ingredients.',
     '',
@@ -146,7 +146,7 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
   const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
   const properties = {
     ...base,
-    ...(add.amountFrom ? { amountFrom: { type: 'string', enum: ['photo', 'text'] } } : {}),
+    ...(add.amountFrom ? { amountFrom: { type: 'string', enum: ['photo', 'words', 'stated'] } } : {}),
     ...(add.packages ? PACKAGE_FIELDS : {}),
     ...(add.repeats ? { repeats: { type: 'string' } } : {}),
   };

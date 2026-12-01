@@ -47,10 +47,10 @@ const meal = (over: Partial<Meal> = {}): Meal => ({
       label: 'Potatis',
       grams: 150,
       servedGrams: 200,
-      via: 'photo',
+      via: 'live',
       loggedAt: 10_100,
       ref: { kind: 'food', foodId: 'lmv:5' },
-      suggested: { label: 'Potatoes', grams: 180, confidence: 0.8 },
+      suggested: { label: 'Potatoes', grams: 180, confidence: 0.8, from: 'words' },
     },
     { id: 'i2', label: 'Köttbullar', grams: 100, via: 'recall', loggedAt: 10_200, ref: { kind: 'recipe', recipeId: 'r1' } },
     { id: 'i3', label: 'Okänt', grams: 30, via: 'manual', loggedAt: 10_300 },
@@ -94,7 +94,7 @@ describe('meals', () => {
   });
 
   it('rolls back everything when a save fails', async () => {
-    const bad = meal({ items: [{ id: 'x', label: 'Ghost', grams: 1, via: 'photo', loggedAt: 1, ref: { kind: 'recipe', recipeId: 'missing' } }] });
+    const bad = meal({ items: [{ id: 'x', label: 'Ghost', grams: 1, via: 'live', loggedAt: 1, ref: { kind: 'recipe', recipeId: 'missing' } }] });
     await expect(ctx.data.saveMeal(bad, [recipe])).rejects.toThrow();
     expect(await ctx.data.getMeal('m1')).toBeUndefined();
     expect((await ctx.data.getRecipes(['r1'])).size).toBe(0);
@@ -110,7 +110,7 @@ describe('meals', () => {
   it('lists meals by day inclusive, newest first, and hides soft-deleted ones', async () => {
     const days = { a: '2026-11-19', b: '2026-11-20', c: '2026-11-21', d: '2026-11-22', e: '2026-11-23' } as const;
     for (const [id, t] of [['a', 100], ['b', 200], ['c', 300], ['d', 400], ['e', 500]] as const) {
-      await ctx.data.saveMeal(meal({ id, eatenAt: t, day: days[id], items: [{ id: `${id}-i`, label: id, grams: 1, via: 'photo', loggedAt: 1 }] }), []);
+      await ctx.data.saveMeal(meal({ id, eatenAt: t, day: days[id], items: [{ id: `${id}-i`, label: id, grams: 1, via: 'live', loggedAt: 1 }] }), []);
     }
     expect((await ctx.data.mealsInDays('2026-11-20', '2026-11-22')).map((m) => m.id)).toEqual(['d', 'c', 'b']);
     expect((await ctx.data.mealsInDays('2026-11-21', '2026-11-21')).map((m) => m.id)).toEqual(['c']);
@@ -141,7 +141,7 @@ describe('meals', () => {
   });
 
   it('lists recent distinct item names, newest first, skipping deleted meals', async () => {
-    const m = (id: string, t: number, ...labels: string[]) => meal({ id, eatenAt: t, items: labels.map((l, i) => ({ id: `${id}${i}`, label: l, grams: 1, via: 'photo', loggedAt: 1 })) });
+    const m = (id: string, t: number, ...labels: string[]) => meal({ id, eatenAt: t, items: labels.map((l, i) => ({ id: `${id}${i}`, label: l, grams: 1, via: 'live', loggedAt: 1 })) });
     await ctx.data.saveMeal(m('a', 100, 'Ägg', 'Bröd'), []);
     await ctx.data.saveMeal(m('b', 200, 'Bröd', 'Ost'), []);
     await ctx.data.saveMeal(m('c', 300, 'Gurka'), []);
@@ -250,7 +250,7 @@ describe('migrating a version 1 database', () => {
     for (const [id, , createdAt] of rows) {
       const m = await data.getMeal(id);
       expect(m?.day).toBe(expected[id]);
-      expect(m?.items).toEqual([{ id: `${id}-i`, label: id, grams: 100, via: 'photo', loggedAt: createdAt }]);
+      expect(m?.items).toEqual([{ id: `${id}-i`, label: id, grams: 100, via: 'live', loggedAt: createdAt }]);
     }
     expect((await data.weights())[0]).toMatchObject({ id: 'w', day: '2026-11-20', morning: true, kg: 80 });
     expect(await data.firstDay()).toBe('2026-11-20');

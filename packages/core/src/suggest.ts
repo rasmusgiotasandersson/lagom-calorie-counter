@@ -22,9 +22,10 @@ export function suggestedItems(
   return result.items.map((item) => ({
     id: newId(),
     label: item.name,
-    grams: Math.round(item.grams * (item.amountFrom === 'text' ? 1 : profile.gramsFactor)),
+    // The factor was measured on weights judged from photos; words, judged or stated, have their own (amounts.ts).
+    grams: Math.round(item.grams * ((item.amountFrom ?? 'photo') === 'photo' ? profile.gramsFactor : 1)),
     via: logged.via,
     loggedAt: logged.at,
-    suggested: { label: item.name, grams: item.grams, confidence: item.confidence },
+    suggested: { label: item.name, grams: item.grams, confidence: item.confidence, from: item.amountFrom ?? 'photo' },
   }));
 }

@@ -8,6 +8,8 @@ import type { LabelReading, PackageReading, Product } from './products';
 import type { NutrientVector } from './nutrients';
 import type { ActivityFields } from './profile';
 
+export type AmountFrom = 'photo' | 'words' | 'stated';
+
 /** One item the vision model sees in a photo. */
 export interface RecognizedItem {
   /** In the requested locale. */
@@ -17,8 +19,11 @@ export interface RecognizedItem {
   readonly confidence: number;
   /** Primitive foods are looked up directly; composite dishes go through recipe decomposition. */
   readonly kind: 'primitive' | 'composite';
-  /** Where the weight comes from. The gram correction was measured on photos, so it applies only there. Absent means photo. */
-  readonly amountFrom?: 'photo' | 'text';
+  /**
+   * How the weight came about, whatever the input: judged from a photo, judged from words (pieces, a cup, a typical
+   * portion: the model chose the weight), or stated (the words give the weight or volume itself). Absent means photo.
+   */
+  readonly amountFrom?: AmountFrom;
   /** Set when it is a packaged product, which is looked up rather than estimated. */
   readonly pack?: PackageReading;
   /** The user's words refer back to this earlier item ("en till skorpa"): its number in the request's `earlier`, from 1. */

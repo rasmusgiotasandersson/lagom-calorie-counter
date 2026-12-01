@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { learnedFactor, nameMatchScore, pastAmounts, suggestMeal, type Food, type FoodDatabase, type Meal, type MealItem, type RecognizedItem, type SuggestDeps } from '../src';
+import { learnedFactor, nameMatchScore, pastAmounts, suggestFromRecall, suggestMeal, type Food, type FoodDatabase, type Meal, type MealItem, type RecognizedItem, type SuggestDeps } from '../src';
 
 const meal = (eatenAt: number, items: MealItem[], modelId = 'v'): Meal => ({ id: `m${eatenAt}`, createdAt: eatenAt, updatedAt: eatenAt, eatenAt, day: '2026-11-01', items, modelId });
 const palt = (raw: number, grams: number, extra: Partial<MealItem> = {}): MealItem => ({
   id: `i${raw}-${grams}`,
   label: 'Palt',
   grams,
-  via: 'photo',
+  via: 'live',
   loggedAt: 0,
   ref: { kind: 'food', foodId: 'lmv:9' },
   suggested: { label: 'Palt', grams: raw, confidence: 0.8 },
   ...extra,
 });
-const newPalt: MealItem = { id: 'n', label: 'palt', grams: 336, via: 'photo', loggedAt: 0, ref: { kind: 'food', foodId: 'lmv:9' }, suggested: { label: 'palt', grams: 300, confidence: 0.8 } };
+const newPalt: MealItem = { id: 'n', label: 'palt', grams: 336, via: 'live', loggedAt: 0, ref: { kind: 'food', foodId: 'lmv:9' }, suggested: { label: 'palt', grams: 300, confidence: 0.8 } };
 
 describe('learnedFactor', () => {
   it('moves halfway to a single correction, and most of the way with several', () => {
@@ -69,11 +69,23 @@ describe('suggestMeal with past amounts', () => {
     const s = await suggestMeal(
       deps([
         { name: 'palt', grams: 300, confidence: 0.8, kind: 'primitive' },
-        { name: 'palt', grams: 300, confidence: 0.8, kind: 'primitive', amountFrom: 'text' },
+        { name: 'palt', grams: 300, confidence: 0.8, kind: 'primitive', amountFrom: 'stated' },
       ]),
       request,
     );
     expect(s.items.map((i) => i.item.grams)).toEqual([expected, 300]);
+  });
+
+  it('learns from words as from photos: "2 palt" judged at 400 g, with no photo correction as prior', async () => {
+    const recall = { recall: async () => ({ modelId: 'v', usage, items: [{ name: 'palt', grams: 400, confidence: 0.8, kind: 'primitive' as const, amountFrom: 'words' as const }] }) };
+    const s = await suggestFromRecall({ ...deps([]), recall }, { text: '2 palt', images: [], locale: 'sv', hints: [] });
+    expect(s.items[0]!.item).toMatchObject({ grams: Math.round(400 * Math.exp((3 * Math.log(0.5) + Math.log(1)) / 4)), via: 'live', suggested: { from: 'words' } });
+  });
+
+  it('counts a typed correction in what the next photo learns, but never a stated weight', () => {
+    const typed = palt(400, 300, { suggested: { label: 'palt', grams: 400, confidence: 1, from: 'words' } });
+    const stated = palt(300, 300, { suggested: { label: 'palt', grams: 300, confidence: 1, from: 'stated' } });
+    expect(pastAmounts([meal(1, [typed, stated])]).map((p) => p.logged / p.raw)).toEqual([0.75]);
   });
 
   it('scales a dish before its breakdown, so the recipe weighs the same', async () => {

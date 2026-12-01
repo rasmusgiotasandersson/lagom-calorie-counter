@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MealItem, Recipe } from '@scc/core';
 import { buildMeal, editorReducer, initialState, manualItem, needsRematch, referencedRecipes, toEditItem, withAmount } from '../editor';
 
-const item = (id: string, grams: number, label = id): MealItem => ({ id, label, grams, via: 'photo', loggedAt: 1 });
+const item = (id: string, grams: number, label = id): MealItem => ({ id, label, grams, via: 'live', loggedAt: 1 });
 const start = () => initialState([toEditItem(item('a', 100)), toEditItem(item('b', 40))]);
 
 describe('editorReducer', () => {
@@ -45,7 +45,7 @@ describe('editorReducer', () => {
 describe('meal building', () => {
   const recipe = (id: string): Recipe => ({ id, name: id, ingredients: [], createdAt: 1, updatedAt: 1 });
   it('keeps only recipes still referenced', () => {
-    const s = initialState([toEditItem({ id: 'x', label: 'x', grams: 1, via: 'photo', loggedAt: 1, ref: { kind: 'recipe', recipeId: 'r1' } })]);
+    const s = initialState([toEditItem({ id: 'x', label: 'x', grams: 1, via: 'live', loggedAt: 1, ref: { kind: 'recipe', recipeId: 'r1' } })]);
     const known = new Map([['r1', recipe('r1')], ['r2', recipe('r2')]]);
     expect(referencedRecipes(s, known).map((r) => r.id)).toEqual(['r1']);
   });

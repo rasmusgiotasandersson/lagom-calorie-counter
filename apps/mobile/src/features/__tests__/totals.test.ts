@@ -15,7 +15,7 @@ const lookup: Lookup = {
 };
 const meal = (items: Meal['items']): Meal => ({ id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 1, day: '2026-11-24', items });
 /** A logged item; how and when are not what these tests are about. */
-const it_ = (i: { id: string; label: string; grams: number; ref?: ItemRef }): MealItem => ({ ...i, via: 'photo', loggedAt: 1 });
+const it_ = (i: { id: string; label: string; grams: number; ref?: ItemRef }): MealItem => ({ ...i, via: 'live', loggedAt: 1 });
 
 describe('totals', () => {
   it('sums foods and recipes', () => {

@@ -194,6 +194,11 @@ export const USER_MIGRATIONS: readonly string[] = [
     PRIMARY KEY (locale, words)
   );
   `,
+  `
+  -- Photos and words on an equal footing: via says when an item was logged, no longer through which input.
+  UPDATE meal_items SET via = 'live' WHERE via = 'photo';    -- live | recall | manual
+  ALTER TABLE meal_items ADD COLUMN suggested_from TEXT;      -- photo | words | stated: how the model's grams came about
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

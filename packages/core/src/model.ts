@@ -63,7 +63,11 @@ export interface Recipe extends RecordMeta {
 export type ItemRef = { readonly kind: 'food'; readonly foodId: string } | { readonly kind: 'recipe'; readonly recipeId: string };
 
 /** How an item was logged: from a photo at the time, filled in afterwards in the user's words, or added by hand. */
-export type LoggedVia = 'photo' | 'recall' | 'manual';
+/**
+ * When and how an item was logged: suggested by the model as the meal is logged (from photos, words or both), filled
+ * in afterwards for an earlier day, or added by hand. The input channel is not recorded here; see `suggested.from`.
+ */
+export type LoggedVia = 'live' | 'recall' | 'manual';
 
 export interface MealItem {
   readonly id: string;
@@ -78,7 +82,13 @@ export interface MealItem {
   /** Unresolved until the user or the matcher picks a food or recipe. */
   readonly ref?: ItemRef;
   /** The model's original suggestion, kept to measure how much the user corrects it. */
-  readonly suggested?: { readonly label: string; readonly grams: number; readonly confidence: number };
+  readonly suggested?: {
+    readonly label: string;
+    readonly grams: number;
+    readonly confidence: number;
+    /** How the model's grams came about; absent on items logged before it was kept. */
+    readonly from?: 'photo' | 'words' | 'stated';
+  };
 }
 
 export interface Meal extends RecordMeta {

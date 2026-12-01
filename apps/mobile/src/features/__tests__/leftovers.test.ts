@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MealItem } from '@scc/core';
 import { applyShares, initialShares, percentOf, shareFromPercent, sharesFromRemaining } from '../leftovers';
 
-const item = (id: string, grams: number, servedGrams?: number): MealItem => ({ id, label: id, grams, via: 'photo', loggedAt: 1, ...(servedGrams === undefined ? {} : { servedGrams }) });
+const item = (id: string, grams: number, servedGrams?: number): MealItem => ({ id, label: id, grams, via: 'live', loggedAt: 1, ...(servedGrams === undefined ? {} : { servedGrams }) });
 
 describe('leftover shares', () => {
   it('starts from the current eaten shares', () => {

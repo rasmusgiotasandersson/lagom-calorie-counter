@@ -35,7 +35,7 @@ describe('estimated foods and remembered choices', () => {
   });
 
   it('takes a choice only from foods the user picked, by the shown and the suggested name', () => {
-    const item: MealItem = { id: 'a', label: 'rostat bröd', grams: 30, via: 'photo', loggedAt: 1, ref: { kind: 'food', foodId: 'lmv:9' }, suggested: { label: 'vit toast', grams: 30, confidence: 0.8 } };
+    const item: MealItem = { id: 'a', label: 'rostat bröd', grams: 30, via: 'live', loggedAt: 1, ref: { kind: 'food', foodId: 'lmv:9' }, suggested: { label: 'vit toast', grams: 30, confidence: 0.8 } };
     const untouched = initialState([toEditItem(item)]);
     expect(linkChoicesOf(untouched)).toEqual([]);
     const picked = editorReducer(untouched, { type: 'link', id: 'a', ref: { kind: 'food', foodId: 'lmv:7' } });

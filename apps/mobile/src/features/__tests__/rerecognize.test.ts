@@ -3,7 +3,7 @@ import type { MealItem } from '@scc/core';
 import { editorReducer, initialState, manualItem, toEditItem, type EditorState } from '../editor';
 import { addCorrections, canRecognize, correctionsOf, hasUnseenNames, mergeRecognized, newSource, noteFor, settledOf } from '../rerecognize';
 
-const item = (id: string, label: string, grams = 100, over: Partial<MealItem> = {}): MealItem => ({ id, label, grams, via: 'photo', loggedAt: 1, suggested: { label, grams, confidence: 1 }, ...over });
+const item = (id: string, label: string, grams = 100, over: Partial<MealItem> = {}): MealItem => ({ id, label, grams, via: 'live', loggedAt: 1, suggested: { label, grams, confidence: 1 }, ...over });
 const answer = (...items: MealItem[]) => items.map((i) => ({ item: { ...i, loggedAt: 99 }, kind: 'primitive' as const, candidates: [] }));
 const start = (): EditorState => initialState([toEditItem(item('a', 'ris')), toEditItem(item('b', 'kyckling'))]);
 const rename = (s: EditorState, id: string, label: string) => editorReducer(s, { type: 'setLabel', id, label });

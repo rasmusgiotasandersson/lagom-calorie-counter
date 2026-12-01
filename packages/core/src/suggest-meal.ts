@@ -2,7 +2,8 @@
  * From photo to an editable meal suggestion, through core's interfaces only (spec: Core user flow, steps 2–4).
  *
  * 1. The vision model lists items with grams; the model profile's gram correction is applied (suggestedItems).
- *    Once each item is linked, a food the user has corrected before gets their own factor instead (amounts.ts).
+ *    Weights judged from words get none. Once each item is linked, a food the user has corrected before gets their own
+ *    factor instead, whether photos or words gave its weight (amounts.ts).
  * 2. A primitive item is linked to a food (linkFoods). With no food of its kind it is left for the user to pick from
  *    the candidates, rather than silently attaching the wrong nutrients.
  * 3. A composite dish is decomposed into ingredients by a model, each ingredient linked the same way, and saved as
@@ -384,22 +385,24 @@ function repeated(deps: ResolveDeps, from: EarlierItem, item: MealItem, grams: n
 async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier): Promise<MealSuggestion> {
   const note = userText?.trim();
   const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
-  const base = suggestedItems(recognition, deps.profile, deps.newId, { via: purpose === 'recall' ? 'recall' : 'photo', at: deps.now() });
+  // Words and photos are two ways to say what was eaten; whether it is logged afterwards is the caller's to mark.
+  const base = suggestedItems(recognition, deps.profile, deps.newId, { via: 'live', at: deps.now() });
   const recipes: Recipe[] = [];
   const unmatchedIngredients: string[] = [];
   const read = await readPackage(deps, recognition, locale, help, calls);
   const before = earlierItems(earlier);
-  /** What the photo shows of an item, corrected; none when its amount was stated in words. */
-  const seenGrams = (i: number, item: MealItem): number | undefined => (recognition.items[i]!.amountFrom === 'text' ? undefined : item.grams);
-  // Amounts judged from the photo, scaled by what the user logged for the same food before, in place of the general
-  // gram correction. Stated amounts, package sizes and repeats of an earlier item are known rather than judged; a package
-  // whose amount is still the photo's (a loose biscuit of a known brand, no count) is judged like any food.
-  const past = deps.pastAmounts && purpose === 'recognize' ? await deps.pastAmounts().catch(() => []) : [];
+  /** What the model judged an item weighs, from a photo or from words; none when the words state it. */
+  const seenGrams = (i: number, item: MealItem): number | undefined => (recognition.items[i]!.amountFrom === 'stated' ? undefined : item.grams);
+  // Amounts the model judged, from a photo or from words, scaled by what the user logged for the same food before, in
+  // place of the general correction. Stated amounts, package sizes and repeats of an earlier item are known rather than
+  // judged; a package whose amount is still the judged one (a loose biscuit of a known brand, no count) learns like any food.
+  const past = deps.pastAmounts ? await deps.pastAmounts().catch(() => []) : [];
   const learn = (item: MealItem, i: number): MealItem => {
     const r = recognition.items[i]!;
     const sized = r.pack !== undefined && item.grams !== base[i]!.grams;
-    if (!past.length || r.amountFrom === 'text' || sized || r.repeats !== undefined || item.suggested === undefined) return item;
-    const f = learnedFactor(past, item, recognition.modelId, deps.profile.gramsFactor);
+    if (!past.length || r.amountFrom === 'stated' || sized || r.repeats !== undefined || item.suggested === undefined) return item;
+    const prior = (r.amountFrom ?? 'photo') === 'photo' ? deps.profile.gramsFactor : 1;
+    const f = learnedFactor(past, item, recognition.modelId, prior);
     return f === undefined ? item : { ...item, grams: Math.round(item.suggested.grams * f) };
   };
 

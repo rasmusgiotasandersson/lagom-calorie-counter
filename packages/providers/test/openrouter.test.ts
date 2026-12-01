@@ -39,10 +39,10 @@ describe('OpenRouterModel.recognize', () => {
 
   it('sends a note with rules for using it, and asks nothing new without one', async () => {
     const seen: { body?: any } = {};
-    const reply = { choices: [{ message: { content: '{"items":[{"name":"ris","grams":150,"amountFrom":"text","confidence":0.8,"kind":"primitive"}]}' } }] };
+    const reply = { choices: [{ message: { content: '{"items":[{"name":"ris","grams":150,"amountFrom":"stated","confidence":0.8,"kind":"primitive"}]}' } }] };
     const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, reply, seen) });
     const r = await model.recognize({ image, locale: 'sv', hints: [], note: ' korv stroganoff, 150 g ris ' });
-    expect(r.items[0]!.amountFrom).toBe('text');
+    expect(r.items[0]!.amountFrom).toBe('stated');
     expect(seen.body.messages[0].content).toContain('amountFrom');
     expect(seen.body.messages[1].content[0].text).toContain('korv stroganoff, 150 g ris');
     expect(seen.body.response_format.json_schema.name).toBe('noted_food_recognition');
@@ -91,7 +91,7 @@ describe('parsing model output', () => {
 
 describe('prompts', () => {
   it('label earlier items by meal, only with words that can refer to them', () => {
-    const item = (label: string, grams: number) => ({ item: { id: label, label, grams, via: 'photo' as const, loggedAt: 1 } });
+    const item = (label: string, grams: number) => ({ item: { id: label, label, grams, via: 'live' as const, loggedAt: 1 } });
     const earlier = { now: '2026-11-27 10:00', meals: [{ when: '2026-11-27 08:00', items: [item('Skorpa', 20), item('Bregott', 4.6)] }, { when: '2026-11-26 08:00', items: [item('Kaffe', 200)] }] };
     const text = recallUserText('en till skorpa', [], earlier);
     expect(text).toContain('Meal A, 2026-11-27 08:00: A1 Skorpa 20 g; A2 Bregott 5 g');
@@ -113,7 +113,7 @@ describe('recall', () => {
     const seen: { body?: any } = {};
     const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, reply, seen) });
     const r = await model.recall({ text: '1 äpple', images: [], locale: 'sv', hints: [] });
-    expect(r.items[0]).toMatchObject({ grams: 150, amountFrom: 'text' });
+    expect(r.items[0]).toMatchObject({ grams: 150, amountFrom: 'words' });
     const withPhotos = await model.recall({ text: '', images: [image, image], locale: 'sv', hints: [] });
     expect(withPhotos.items[0]!.amountFrom).toBe('photo');
     expect(seen.body.messages[1].content).toHaveLength(3);

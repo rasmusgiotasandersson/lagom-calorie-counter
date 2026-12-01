@@ -88,7 +88,7 @@ describe('suggestMeal', () => {
           seen.push(r.note);
           return { modelId: 'v', usage, items: [
             { name: 'korv stroganoff', grams: 300, confidence: 0.9, kind: 'composite', amountFrom: 'photo' },
-            { name: 'kokt potatis', grams: 100, confidence: 0.9, kind: 'primitive', amountFrom: 'text' },
+            { name: 'kokt potatis', grams: 100, confidence: 0.9, kind: 'primitive', amountFrom: 'stated' },
           ] };
         },
       },
@@ -107,11 +107,11 @@ describe('suggestMeal', () => {
   it('turns a recall into the same kind of suggestion, with stated amounts untouched', async () => {
     const recall = {
       async recall() {
-        return { modelId: 'v', usage, items: [{ name: 'kokt potatis', grams: 100, confidence: 0.9, kind: 'primitive' as const, amountFrom: 'text' as const }] };
+        return { modelId: 'v', usage, items: [{ name: 'kokt potatis', grams: 100, confidence: 0.9, kind: 'primitive' as const, amountFrom: 'stated' as const }] };
       },
     };
     const s = await suggestFromRecall({ ...deps(), recall }, { text: 'två potatisar', images: [], locale: 'sv', hints: [] });
-    expect(s.items[0]!.item).toMatchObject({ grams: 100, via: 'recall', ref: { kind: 'food', foodId: 'lmv:1' } });
+    expect(s.items[0]!.item).toMatchObject({ grams: 100, via: 'live', ref: { kind: 'food', foodId: 'lmv:1' } });
     expect(s.calls[0]!.purpose).toBe('recall');
   });
 });
@@ -249,7 +249,7 @@ describe('linking with a model', () => {
 });
 
 describe('words that refer back to an earlier meal', () => {
-  const at = { via: 'photo' as const, loggedAt: 1 };
+  const at = { via: 'live' as const, loggedAt: 1 };
   const recipe = { id: 'r1', name: 'Kardemummaskorpa med Bregott och hårdost', ingredients: [{ foodId: 'lmv:1', grams: 20 }], createdAt: 1, updatedAt: 1 };
   const earlier = {
     now: '2026-11-27 10:00',
@@ -259,7 +259,7 @@ describe('words that refer back to an earlier meal', () => {
     ],
   };
   const said = (items: { name: string; grams: number; repeats?: number }[]) =>
-    deps({ recall: { async recall() { return { modelId: 'v', usage, items: items.map((i) => ({ ...i, confidence: 1, kind: 'primitive' as const, amountFrom: 'text' as const })) }; } } } as Partial<SuggestDeps>) as SuggestDeps & { recall: never };
+    deps({ recall: { async recall() { return { modelId: 'v', usage, items: items.map((i) => ({ ...i, confidence: 1, kind: 'primitive' as const, amountFrom: 'stated' as const })) }; } } } as Partial<SuggestDeps>) as SuggestDeps & { recall: never };
 
   it('copies the earlier item, a dish as a copy of its own so that the meals stay apart, with the new amount', async () => {
     const s = await suggestFromRecall(said([{ name: 'skorpa', grams: 70, repeats: 1 }, { name: 'kaffe', grams: 200, repeats: 2 }]), { text: 'två till skorpor och kaffe', images: [], locale: 'sv', hints: [], earlier });

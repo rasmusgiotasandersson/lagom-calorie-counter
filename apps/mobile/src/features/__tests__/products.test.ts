@@ -8,7 +8,7 @@ import { referencedRecipes, editorReducer, initialState, toEditItem } from '../e
 import { productsToSave } from '../products';
 
 const p: Product = { id: 'product:1', name: 'Körsbär', brand: 'Bärry', barcode: '1', basis: 'g', packageAmount: 250, per100g: { ENERC_KCAL: 90 }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1 };
-const item: MealItem = { id: 'a', label: 'Bärry Körsbär', grams: 250, via: 'photo', loggedAt: 1, ref: { kind: 'food', foodId: p.id } };
+const item: MealItem = { id: 'a', label: 'Bärry Körsbär', grams: 250, via: 'live', loggedAt: 1, ref: { kind: 'food', foodId: p.id } };
 
 describe('products', () => {
   it('saves only the products the meal uses, remembering what the model called them once', () => {

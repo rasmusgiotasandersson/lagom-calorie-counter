@@ -6,7 +6,7 @@ const food: Food = { id: 'f', source: 'lmv', names: { en: 'f' }, per100g: { ENER
 const lookup: Lookup = { foods: new Map([['f', food]]), recipes: new Map() };
 const meal = (day: string, grams: number, resolved = true): Meal => ({
   id: day + grams, createdAt: 1, updatedAt: 1, eatenAt: 1, day,
-  items: [{ id: 'i', label: 'x', grams, via: 'photo', loggedAt: 1, ...(resolved ? { ref: { kind: 'food' as const, foodId: 'f' } } : {}) }],
+  items: [{ id: 'i', label: 'x', grams, via: 'live', loggedAt: 1, ...(resolved ? { ref: { kind: 'food' as const, foodId: 'f' } } : {}) }],
 });
 const profile: Profile = { sex: 'male', birthYear: 1985, heightCm: 180, activityText: '', activity: { work: 'seated', sessions: [] } };
 const weigh = (day: string, kg: number): WeightEntry => ({ id: day, createdAt: 1, updatedAt: 1, measuredAt: 1, day, morning: true, kg });

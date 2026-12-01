@@ -29,6 +29,7 @@ interface ItemRow {
   suggested_label: string | null;
   suggested_grams: number | null;
   suggested_confidence: number | null;
+  suggested_from: 'photo' | 'words' | 'stated' | null;
 }
 
 interface RecipeRow {
@@ -69,7 +70,7 @@ function toItem(r: ItemRow): MealItem {
   const ref: ItemRef | undefined = r.food_id ? { kind: 'food', foodId: r.food_id } : r.recipe_id ? { kind: 'recipe', recipeId: r.recipe_id } : undefined;
   const suggested =
     r.suggested_label !== null && r.suggested_grams !== null && r.suggested_confidence !== null
-      ? { label: r.suggested_label, grams: r.suggested_grams, confidence: r.suggested_confidence }
+      ? { label: r.suggested_label, grams: r.suggested_grams, confidence: r.suggested_confidence, ...(r.suggested_from ? { from: r.suggested_from } : {}) }
       : undefined;
   return {
     id: r.id,
@@ -151,8 +152,8 @@ export class SqlAppData implements AppData {
       let position = 0;
       for (const it of meal.items) {
         await tx.run(
-          `INSERT INTO meal_items (id, meal_id, position, label, grams, served_grams, via, logged_at, food_id, recipe_id, suggested_label, suggested_grams, suggested_confidence)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO meal_items (id, meal_id, position, label, grams, served_grams, via, logged_at, food_id, recipe_id, suggested_label, suggested_grams, suggested_confidence, suggested_from)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             it.id,
             meal.id,
@@ -167,6 +168,7 @@ export class SqlAppData implements AppData {
             it.suggested?.label ?? null,
             it.suggested?.grams ?? null,
             it.suggested?.confidence ?? null,
+            it.suggested?.from ?? null,
           ],
         );
       }

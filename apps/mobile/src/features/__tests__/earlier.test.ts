@@ -4,7 +4,7 @@ import { earlierOf } from '../earlier';
 
 const meal = (id: string, eatenAt: number, labels: string[], over: Partial<Meal> = {}): Meal => ({
   id, eatenAt, day: '2026-11-27', createdAt: 1, updatedAt: 1,
-  items: labels.map((label, i) => ({ id: `${id}${i}`, label, grams: label === 'tomt' ? 0 : 20, via: 'photo', loggedAt: 1 })),
+  items: labels.map((label, i) => ({ id: `${id}${i}`, label, grams: label === 'tomt' ? 0 : 20, via: 'live', loggedAt: 1 })),
   ...over,
 });
 

@@ -45,7 +45,7 @@ describe('packages from the model', () => {
     expect(b!.pack).toBeUndefined();
   });
   it('drops a package size the words do not state', async () => {
-    const reply = (packageSize: string) => (async () => Response.json({ choices: [{ message: { content: JSON.stringify({ items: [{ name: 'n', grams: 10, confidence: 1, kind: 'primitive', amountFrom: 'text', packageProduct: 'P', packageBrand: '', packageSize, packageCount: 1 }] }) } }] })) as unknown as typeof globalThis.fetch;
+    const reply = (packageSize: string) => (async () => Response.json({ choices: [{ message: { content: JSON.stringify({ items: [{ name: 'n', grams: 10, confidence: 1, kind: 'primitive', amountFrom: 'stated', packageProduct: 'P', packageBrand: '', packageSize, packageCount: 1 }] }) } }] })) as unknown as typeof globalThis.fetch;
     const size = async (s: string, text: string) => (await new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: reply(s) }).recall({ text, images: [], locale: 'sv', hints: [] })).items[0]!.pack!.size;
     expect(await size('120 g', 'en bärry körsbär')).toBeUndefined();
     expect(await size('33 cl', 'en cola 33 cl')).toBe('33 cl');

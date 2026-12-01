@@ -86,7 +86,7 @@ export default function Review() {
       setAlt(mealDay === today && !isLocalDay(dayParam) ? alternativeDay(now, prefs.switchMinutes) : undefined);
       // An earlier day being filled in: what is logged now was eaten then, so it counts as filled in afterwards.
       const afterwards = mealDay < today;
-      const items = suggestion.items.map((s) => (afterwards && s.item.via === 'photo' ? { ...s, item: { ...s.item, via: 'recall' as const } } : s));
+      const items = suggestion.items.map((s) => (afterwards && s.item.via === 'live' ? { ...s, item: { ...s.item, via: 'recall' as const } } : s));
       const meal: Meal = { id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, today, now), day: mealDay, items: items.map((s) => s.item), ...(suggestion.modelId ? { modelId: suggestion.modelId } : {}) };
       base.current = meal;
       setLookup(await loadLookup(data, [meal], suggestion.recipes, allOptions(choicesOf(suggestion))));

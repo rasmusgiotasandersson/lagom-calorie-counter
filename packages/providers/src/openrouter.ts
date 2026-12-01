@@ -162,8 +162,11 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       ],
       itemSchema('food_recall', { amountFrom: true, packages: true, repeats: earlier !== undefined }),
     );
-    // Without photos no weight can come from one, whatever the model says; and unmarked weights are the user's.
-    const items = parseRecognition(json, earlier).map((i) => ({ ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: request.images.length && i.amountFrom === 'photo' ? ('photo' as const) : ('text' as const) }));
+    // Without photos no weight can come from one, whatever the model says: it judged it from the words.
+    const items = parseRecognition(json, earlier).map((i): RecognizedItem => {
+      const from = i.amountFrom === 'photo' && !request.images.length ? 'words' : (i.amountFrom ?? 'words');
+      return { ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: from };
+    });
     return { items, modelId, usage };
   }
 
@@ -267,7 +270,7 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
       grams: it.grams,
       confidence: finite(it.confidence) ? Math.min(1, Math.max(0, it.confidence)) : 0.5,
       kind: it.kind === 'composite' ? 'composite' : 'primitive',
-      ...(it.amountFrom === 'photo' || it.amountFrom === 'text' ? { amountFrom: it.amountFrom } : {}),
+      ...(it.amountFrom === 'photo' || it.amountFrom === 'words' || it.amountFrom === 'stated' ? { amountFrom: it.amountFrom } : {}),
       ...repeatOf(it.repeats, labels),
       ...parsePackage(it),
     });
