@@ -211,6 +211,12 @@ export const USER_MIGRATIONS: readonly string[] = [
   -- came from the old rule that every typed meal was filled in afterwards.
   UPDATE meal_items SET via = 'live' WHERE via = 'recall';
   `,
+  `
+  -- What each model call took and returned, to look into a slow or wrong answer. Only the newest answers are kept.
+  ALTER TABLE usage_ledger ADD COLUMN ms INTEGER;        -- request to answer
+  ALTER TABLE usage_ledger ADD COLUMN call_id TEXT;      -- the provider's id for the call (OpenRouter generation id)
+  ALTER TABLE usage_ledger ADD COLUMN output TEXT;       -- the model's answer as it came
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

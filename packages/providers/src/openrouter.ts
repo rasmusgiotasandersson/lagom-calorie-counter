@@ -83,6 +83,7 @@ export class ProviderError extends Error {
 }
 
 interface ChatResponse {
+  id?: string;
   model?: string;
   choices?: { message?: { content?: string | null } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
@@ -207,6 +208,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
     const doFetch = this.opts.fetch ?? fetch;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.opts.timeoutMs ?? 60_000);
+    const started = Date.now();
     let res: Response;
     try {
       res = await doFetch(`${this.opts.baseUrl ?? 'https://openrouter.ai/api/v1'}/chat/completions`, {
@@ -238,6 +240,9 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       inputTokens: body.usage?.prompt_tokens ?? 0,
       outputTokens: body.usage?.completion_tokens ?? 0,
       ...(body.usage?.cost !== undefined ? { costUsd: body.usage.cost } : {}),
+      ms: Date.now() - started,
+      ...(body.id ? { callId: body.id } : {}),
+      output: content,
     };
     return { json: parseJsonContent(content), modelId: body.model ?? this.opts.modelId, usage };
   }

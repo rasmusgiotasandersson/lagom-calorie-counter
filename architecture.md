@@ -157,7 +157,7 @@ The adapters live in `packages/providers`, apart from core because they talk to 
 
 **The model and its correction travel together.** A model profile (`providers/src/models.ts`) pairs a model id with the gram correction the benchmark measured for it: Gemini 3.1 Flash Lite, ×1.12, with Gemini 3.5 Flash Lite, ×1.19, as fallback. Core's `suggestedItems` applies the factor when a model's answer becomes editable items, and keeps the raw estimate in each item's `suggested` field. Switching models therefore can't leave the wrong factor in place, and the factor can be recomputed later from logged data.
 
-Every model call reports token usage, which feeds the usage ledger that cost guardrails and later billing rely on.
+Every model call reports token usage, which feeds the usage ledger that cost guardrails and later billing rely on. It also reports what the call took and returned: milliseconds from request to answer, OpenRouter's id for the call (its "generation id", which finds the call on OpenRouter's activity page) and the model's answer as it came. These are for looking into a slow or wrong answer after the fact, so the ledger keeps the answers of only the newest 200 calls, and a development build prints each call to the dev server's log as it is recorded. A call that fails records nothing.
 
 **Unknown is not zero.** A nutrient vector (`NutrientVector`) only has keys for amounts the source actually knows. Summing a meal where one food lacks a vitamin value produces a total flagged as *incomplete*, so later micronutrient views can tell a missing value from a zero. Calorie totals are shown as plain numbers: they mean what has been logged.
 

@@ -20,6 +20,7 @@ describe('OpenRouterModel.recognize', () => {
       apiKey: 'test-key',
       modelId: 'vendor/model',
       fetch: fakeFetch(200, {
+        id: 'gen-123',
         model: 'vendor/model-2026',
         choices: [{ message: { content: '{"items":[{"name":"kokt potatis","grams":150,"confidence":0.8,"kind":"primitive"}]}' } }],
         usage: { prompt_tokens: 1200, completion_tokens: 40, cost: 0.0002 },
@@ -28,7 +29,7 @@ describe('OpenRouterModel.recognize', () => {
     const r = await model.recognize({ image, locale: 'sv', hints: ['köttbullar'] });
     expect(r.items).toEqual([{ name: 'kokt potatis', grams: 150, confidence: 0.8, kind: 'primitive' }]);
     expect(r.modelId).toBe('vendor/model-2026');
-    expect(r.usage).toEqual({ inputTokens: 1200, outputTokens: 40, costUsd: 0.0002 });
+    expect(r.usage).toEqual({ inputTokens: 1200, outputTokens: 40, costUsd: 0.0002, ms: expect.any(Number), callId: 'gen-123', output: '{"items":[{"name":"kokt potatis","grams":150,"confidence":0.8,"kind":"primitive"}]}' });
     expect(seen.headers.Authorization).toBe('Bearer test-key');
     expect(seen.body.model).toBe('vendor/model');
     expect(seen.body.response_format.type).toBe('json_schema');

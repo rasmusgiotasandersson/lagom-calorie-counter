@@ -61,6 +61,12 @@ export interface TokenUsage {
   readonly outputTokens: number;
   /** When the provider reports it. */
   readonly costUsd?: number;
+  /** What the call took and returned, to look into a slow or wrong answer: milliseconds from request to answer. */
+  readonly ms?: number;
+  /** The provider's id for the call (OpenRouter's generation id), to find it on the provider's activity page. */
+  readonly callId?: string;
+  /** The model's answer as it came, before it was read. */
+  readonly output?: string;
 }
 
 export interface ImageInput {

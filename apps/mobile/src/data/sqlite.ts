@@ -60,6 +60,16 @@ interface WeekTargetRow {
 }
 
 const CHUNK = 500;
+/** Model answers kept in the usage ledger, newest first: enough to look into recent calls without growing for ever. */
+export const KEPT_OUTPUTS = 200;
+
+/** In development, each model call is printed to the dev server's log as it is recorded. */
+function printCall(e: UsageEntry): void {
+  if (typeof __DEV__ === 'undefined' || !__DEV__) return;
+  const u = e.usage;
+  const cost = u.costUsd !== undefined ? ` $${u.costUsd.toFixed(5)}` : '';
+  console.log(`[model] ${e.purpose} ${e.modelId} ${u.ms ?? '?'} ms, ${u.inputTokens} in / ${u.outputTokens} out${cost}${u.callId ? `, ${u.callId}` : ''}\n${u.output ?? ''}`);
+}
 const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
 
 function* chunks<T>(xs: readonly T[]): Generator<T[]> {
@@ -262,11 +272,17 @@ export class SqlAppData implements AppData {
     if (entries.length === 0) return;
     await this.db.transaction(async (tx) => {
       for (const e of entries) {
+        printCall(e);
         await tx.run(
-          'INSERT INTO usage_ledger (id, at, mode, purpose, model_id, input_tokens, output_tokens, cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [this.newId(), e.at, e.mode, e.purpose, e.modelId, e.usage.inputTokens, e.usage.outputTokens, e.usage.costUsd ?? null],
+          'INSERT INTO usage_ledger (id, at, mode, purpose, model_id, input_tokens, output_tokens, cost_usd, ms, call_id, output) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [this.newId(), e.at, e.mode, e.purpose, e.modelId, e.usage.inputTokens, e.usage.outputTokens, e.usage.costUsd ?? null, e.usage.ms ?? null, e.usage.callId ?? null, e.usage.output ?? null],
         );
       }
+      // The answers are for looking into recent calls; the newest are enough, and the rows stay for the spend.
+      await tx.run(
+        `UPDATE usage_ledger SET output = NULL WHERE output IS NOT NULL
+           AND id NOT IN (SELECT id FROM usage_ledger WHERE output IS NOT NULL ORDER BY at DESC LIMIT ${KEPT_OUTPUTS})`,
+      );
     });
   }
 

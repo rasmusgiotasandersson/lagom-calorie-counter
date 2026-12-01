@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from './db';
 import { readDataVersion, shouldReplaceFoods } from './foods-version';
 import { SqlFoodDatabase } from './foods';
-import { SqlAppData } from './sqlite';
+import { KEPT_OUTPUTS, SqlAppData } from './sqlite';
 import { openNodeDb } from './testing/node-db';
 import { migrate } from './db';
 import { prepareUserDb } from './user-db';
@@ -225,14 +225,16 @@ describe('relabelling typed meals logged on their own day', () => {
   it('marks them live, and keeps those logged for a day that had passed as filled in afterwards', async () => {
     const db = openNodeDb();
     await db.exec('PRAGMA foreign_keys = ON');
-    await migrate(db, USER_MIGRATIONS.slice(0, -2));
+    // Up to the relabelling, then through it, then the retcon: found by what they do, so later migrations don't shift them.
+    const relabel = USER_MIGRATIONS.findIndex((m) => m.includes("WHERE via = 'recall' AND logged_at > 0"));
+    await migrate(db, USER_MIGRATIONS.slice(0, relabel));
     const at = (d: number, h: number) => new Date(2026, 10, d, h, 0).getTime();
     await db.run("INSERT INTO meals (id, eaten_at, day, created_at, updated_at) VALUES ('m', ?, '2026-11-21', 1, 1)", [at(21, 12)]);
     const item = (id: string, loggedAt: number) =>
       db.run("INSERT INTO meal_items (id, meal_id, position, label, grams, via, logged_at) VALUES (?, 'm', 0, 'palt', 300, 'recall', ?)", [id, loggedAt]);
     await item('same-day', at(21, 13));
     await item('next-day', at(22, 9));
-    await migrate(db, USER_MIGRATIONS.slice(0, -1));
+    await migrate(db, USER_MIGRATIONS.slice(0, relabel + 1));
     expect(await db.all('SELECT id, via FROM meal_items ORDER BY id')).toEqual([{ id: 'next-day', via: 'recall' }, { id: 'same-day', via: 'live' }]);
     // Then everything up to 2026-12-01 counts as logged on its day.
     await prepareUserDb(db);
@@ -301,6 +303,17 @@ describe('settings and usage', () => {
       { at: 1, purpose: 'recognize', input_tokens: 10, output_tokens: 5, cost_usd: 0.001 },
       { at: 2, purpose: 'decompose', input_tokens: 3, output_tokens: 2, cost_usd: null },
     ]);
+  });
+
+  it('keeps how long each call took, its id and its answer, and only the newest answers', async () => {
+    const { data, db } = await fresh();
+    await data.logUsage([{ at: 1, mode: 'byok', purpose: 'recall', modelId: 'm', usage: { inputTokens: 1, outputTokens: 1, ms: 2300, callId: 'gen-1', output: '{"items":[]}' } }]);
+    expect(await db.all('SELECT ms, call_id, output FROM usage_ledger')).toEqual([{ ms: 2300, call_id: 'gen-1', output: '{"items":[]}' }]);
+    await data.logUsage(Array.from({ length: KEPT_OUTPUTS }, (_, i) => ({ at: 2 + i, mode: 'byok' as const, purpose: 'link' as const, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1, output: 'x' } })));
+    const kept = await db.all<{ at: number; output: string | null }>('SELECT at, output FROM usage_ledger ORDER BY at');
+    expect(kept).toHaveLength(KEPT_OUTPUTS + 1);
+    expect(kept[0]).toEqual({ at: 1, output: null });
+    expect(kept.filter((r) => r.output !== null)).toHaveLength(KEPT_OUTPUTS);
   });
 });
 
