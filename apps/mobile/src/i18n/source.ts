@@ -459,6 +459,10 @@ export const source = {
     text: 'Open profile',
     note: 'Button in the setup card that opens the profile screen. Imperative, max 18 characters.',
   },
+  'weight.open': {
+    text: 'Weight & energy needs',
+    note: 'Button on the home screen that opens the screen with weigh-ins, the weight trend and the estimate of the user\'s daily energy needs. A noun phrase, not imperative. Max 26 characters.',
+  },
   'weight.log': {
     text: 'Log weight',
     note: 'Button that opens the weight screen where the user enters a weigh-in (a measurement of body weight). Imperative, max 18 characters.',
@@ -800,8 +804,8 @@ export const source = {
     note: 'Shown when some weight loss rates are hidden because the user is under 18 or underweight, or would lose more than 1% of body weight a week. Calm, factual, one sentence.',
   },
   'weight.title': {
-    text: 'Weight',
-    note: 'Title of the screen for logging and reviewing body weight. One word.',
+    text: 'Weight & energy needs',
+    note: 'Title of the screen for logging and reviewing body weight and the app\'s estimate of the user\'s daily energy needs (maintenance). Max 26 characters.',
   },
   'weight.kg': {
     text: 'Weight (kg)',
@@ -876,7 +880,7 @@ export const source = {
     note: 'Legend entry of the chart: the line is the smoothed weight trend. One word.',
   },
   'weight.know.title': {
-    text: 'What the app knows',
+    text: 'Your energy needs',
     note: 'Heading of the block on the weight screen that tells the user how well the app currently knows their energy needs. Max 24 characters.',
   },
   'weight.know.maintenance': {

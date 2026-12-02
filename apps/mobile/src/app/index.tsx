@@ -190,7 +190,7 @@ export default function Today() {
         {weekProgress.total > 0 ? <Text style={{ color: c.muted }}>{t('day.progress', { done: weekProgress.done, total: weekProgress.total })}</Text> : null}
       </Card>
 
-      <Button title={t('weight.log')} variant="ghost" onPress={() => router.push('/weight')} />
+      <Button title={t('weight.open')} variant="ghost" onPress={() => router.push('/weight')} />
     </ScrollView>
   );
 }
