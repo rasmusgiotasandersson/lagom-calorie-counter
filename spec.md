@@ -128,6 +128,7 @@ People log food in their native language, so localization is built in from the f
 - When adapting, a past day that is not complete counts as at least the plain target. Otherwise a day with nothing logged would look like a fast and raise every later target.
 - The adapted daily target never goes below the calorie floor. When the rest of the week cannot absorb an overshoot above the floor, the week ends over budget and the next week starts fresh: no debt is carried over, since compensating across weeks invites a spiral of ever-stricter days. Calibration still sees every calorie, so the weight trend is not fooled.
 - The home screen shows two things: today's intake against today's target, and the week's intake against the weekly budget with what is left per remaining day. Neither is judged by time of day, since meal timing varies and an afternoon with little logged is not a problem.
+- With the week it shows the average logged per day so far against the plain daily target, over the days before today that have anything logged: a day with nothing logged is almost always forgotten, and counting it as zero would make the week look lighter than it was. During the baseline the same average shows next to the formula's estimate.
 
 ### Baseline period
 

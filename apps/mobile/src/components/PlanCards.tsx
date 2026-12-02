@@ -41,6 +41,7 @@ export function BaselineCard({ plan }: { plan: Plan }) {
     <Card>
       <Text style={[styles.heading, { color: c.text }]}>{t('baseline.title')}</Text>
       <Text style={{ color: c.text }}>{t('baseline.body', { day: plan.baseline.day, date: formatDay(plan.baseline.endsOn) })}</Text>
+      {plan.budget.averageSoFar !== undefined ? <Text style={{ color: c.text }}>{t('baseline.average', { kcal: fmt0(plan.budget.averageSoFar) })}</Text> : null}
       <Text style={{ color: c.muted }}>{t('baseline.estimate', { kcal: fmt0(plan.estimate) })}</Text>
     </Card>
   );
@@ -69,6 +70,7 @@ export function TargetCard({ plan }: { plan: Plan }) {
           {t('plan.week.of', { eaten: fmt0(b.weekEaten), budget: fmt0(b.weekBudget) })}
         </Text>
         <Bar value={b.weekBudget > 0 ? b.weekEaten / b.weekBudget : 0} label={t('plan.bar.label', { eaten: fmt0(b.weekEaten), target: fmt0(b.weekBudget) })} />
+        {b.averageSoFar !== undefined ? <Text style={{ color: c.text }}>{t('plan.week.average', { kcal: fmt0(b.averageSoFar), target: fmt0(plan.weekTarget.dailyKcal) })}</Text> : null}
         {b.perDayAfterToday !== undefined ? <Text style={{ color: c.muted }}>{t('plan.week.perDay', { kcal: fmt0(b.perDayAfterToday) })}</Text> : null}
         {b.overBudget ? <Text style={{ color: c.muted }}>{t('plan.week.over')}</Text> : null}
         {plan.atFloor ? <Text style={{ color: c.muted }}>{t('plan.week.atFloor')}</Text> : null}

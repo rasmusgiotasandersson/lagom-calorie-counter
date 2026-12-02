@@ -36,6 +36,11 @@ export interface Budget {
   readonly perDayAfterToday?: number;
   /** Even at the floor for the remaining days, the week ends over budget. */
   readonly overBudget: boolean;
+  /**
+   * Average logged per day over this week's days before today that have anything logged; undefined when there are none.
+   * Days with nothing logged are left out, since they are almost always forgotten rather than fasted.
+   */
+  readonly averageSoFar?: number;
 }
 
 /** Today's target may rise at most this far above the plain target (provisional, spec: Open questions). */
@@ -56,6 +61,7 @@ export function weeklyBudget(input: BudgetInput): Budget {
   const todayEaten = of(today).kcal;
   const clamp = (x: number) => Math.min(Math.max(x, floor), Math.max(floor, target * MAX_RISE));
   const todayTarget = clamp((weekBudget - counted) / (after + 1));
+  const logged = past.map((d) => of(d).kcal).filter((k) => k > 0);
   return {
     weekBudget,
     weekEaten: past.reduce((a, d) => a + of(d).kcal, 0) + todayEaten,
@@ -64,5 +70,6 @@ export function weeklyBudget(input: BudgetInput): Budget {
     daysLeft: after,
     ...(after > 0 ? { perDayAfterToday: clamp((weekBudget - counted - todayEaten) / after) } : {}),
     overBudget: counted + todayEaten + after * floor > weekBudget,
+    ...(logged.length ? { averageSoFar: logged.reduce((a, k) => a + k, 0) / logged.length } : {}),
   };
 }

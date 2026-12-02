@@ -491,6 +491,10 @@ export const source = {
     text: '{{eaten}} of {{budget}} kcal',
     note: 'This week\'s intake against the weekly budget. Both are whole numbers formatted for the locale. Keep "kcal". Max 28 characters.',
   },
+  'plan.week.average': {
+    text: 'So far {{kcal}} kcal a day on average, against a target of {{target}}',
+    note: 'Line in the weekly part of the home screen card: the average logged per day on the days of this week before today that have anything logged, next to the plain daily target. Both are whole numbers formatted for the locale. Neutral, no praise or blame. One line.',
+  },
   'plan.week.perDay': {
     text: 'About {{kcal}} kcal a day for the rest of the week',
     note: 'What each remaining day of the week gets if today ends as logged now. {{kcal}} is a whole number. One line.',
@@ -514,6 +518,10 @@ export const source = {
   'baseline.body': {
     text: 'Day {{day}}. Eat normally and log everything until {{date}}. Your goal starts then.',
     note: 'Explains the baseline period: no target applies yet. {{day}} is the number of the day since the user started, {{date}} is the date the period ends, already formatted for the locale and written out in full (e.g. "Friday 4 December"). Encouraging, plain, two or three short sentences.',
+  },
+  'baseline.average': {
+    text: 'This week so far: {{kcal}} kcal a day on average.',
+    note: 'Shown during the baseline period. The average of what was logged per day on the days of the current week before today that have anything logged. {{kcal}} is a whole number formatted for the locale. Neutral, one line.',
   },
   'baseline.estimate': {
     text: 'Estimated energy needs for reference: about {{kcal}} kcal a day.',

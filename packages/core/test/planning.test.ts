@@ -106,6 +106,11 @@ describe('weekly budget', () => {
     expect(weeklyBudget(input({}, [done(1500)])).todayTarget).toBeCloseTo(12500 / 6);
     expect(weeklyBudget(input({}, [1, 2, 3, 4, 5, 6].map(() => done(1500)))).todayTarget).toBe(2600);
   });
+  it('averages the logged days before today, leaving out days with nothing logged', () => {
+    const b = weeklyBudget(input({}, [done(2600), { kcal: 0, complete: false }, { kcal: 1800, complete: false }]));
+    expect(b.averageSoFar).toBeCloseTo(2200);
+    expect(weeklyBudget(input({}, [])).averageSoFar).toBeUndefined();
+  });
   it('covers only the days since the first use', () => {
     const b = weeklyBudget(input({ firstDay: week[4]!, today: week[4]! }, []));
     expect(b.weekBudget).toBe(6000);
