@@ -106,7 +106,8 @@ export default function Leftovers() {
       await data.saveMeal({ ...meal, updatedAt: Date.now(), items: applyShares(meal.items, shares) }, []);
       guard.leave();
       router.back();
-    } catch {
+    } catch (e) {
+      console.warn("Saving leftovers failed:", e);
       setSaveError(true);
       setSaving(false);
     }

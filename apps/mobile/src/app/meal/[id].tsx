@@ -13,6 +13,7 @@ import { spacing, useTheme } from '../../components/theme';
 import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem, type EditorAction } from '../../features/editor';
 import { useDiscardGuard } from '../../features/use-discard-guard';
 import { useRenaming } from '../../features/use-renaming';
+import { useUpdateThenSave } from '../../features/use-update-then-save';
 import { currentLocale, formatDay } from '../../i18n';
 import { stepDay } from '../../features/days';
 import { loadLookup, mergeLookup } from '../../features/lookup';
@@ -76,15 +77,6 @@ export default function MealDetail() {
     };
   }, [data, id, begin]);
 
-  if (meal === undefined) return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
-  if (meal === null) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
-        <Text style={{ color: c.muted }}>{t('meal.notFound')}</Text>
-      </View>
-    );
-  }
-
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(false);
@@ -92,13 +84,15 @@ export default function MealDetail() {
       await fn();
       guard.leave();
       router.back();
-    } catch {
+    } catch (e) {
+      console.warn("Saving the meal failed:", e);
       setError(true);
       setBusy(false);
     }
   };
 
   const keep = async () => {
+    if (!meal) return;
     const source = rec.toKeep();
     if (source) await keepSource(meal.id, source).catch(() => undefined);
   };
@@ -106,7 +100,7 @@ export default function MealDetail() {
   // Saves the edits first and replaces this screen: coming back to it would show, and could save, the items as they
   // were before the leftovers.
   const openLeftovers = async () => {
-    if (rec.busy) return;
+    if (rec.busy || !meal) return;
     setBusy(true);
     setError(false);
     try {
@@ -115,19 +109,23 @@ export default function MealDetail() {
       await keep();
       guard.leave();
       router.replace({ pathname: '/leftovers', params: { id: meal.id } });
-    } catch {
+    } catch (e) {
+      console.warn("Saving the meal failed:", e);
       setError(true);
       setBusy(false);
     }
   };
 
   const store = (typed: boolean) =>
+    meal &&
     void run(async () => {
       await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       const source = rec.toKeep(typed);
       if (source) await keepSource(meal.id, source).catch(() => undefined);
     });
+  // Save's prompt for a changed text: Update recognizes the meal again and then saves it.
+  const updateThenSave = useUpdateThenSave(rec, store);
   const save = () => {
     if (rec.busy || renaming.busy) return;
     // A changed text the meal was not updated from is never dropped without a word.
@@ -135,17 +133,27 @@ export default function MealDetail() {
       return Alert.alert(t('save.pending.title'), t('save.pending.body'), [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('save.pending.without'), onPress: () => store(false) },
-        { text: t('rerecognize.button'), onPress: rec.rerun },
+        { text: t('rerecognize.button'), onPress: updateThenSave },
       ]);
     }
     store(true);
   };
   // Deleted at once, with Undo: deleting only marks the meal, and its photos are kept until they expire anyway.
   const remove = () =>
+    meal &&
     void run(async () => {
       await data.deleteMeal(meal.id);
       toast({ message: t('meal.deleted'), action: { label: t('common.undo'), onPress: () => void data.restoreMeal(meal.id).catch(() => undefined) } });
     });
+
+  if (meal === undefined) return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
+  if (meal === null) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
+        <Text style={{ color: c.muted }}>{t('meal.notFound')}</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1 }}>

@@ -17,6 +17,7 @@ import { currentLocale, formatDay } from '../i18n';
 import { isLocalDay, mealTimeForDay, stepDay } from '../features/days';
 import { useDiscardGuard } from '../features/use-discard-guard';
 import { useRenaming } from '../features/use-renaming';
+import { useUpdateThenSave } from '../features/use-update-then-save';
 import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem } from '../features/editor';
 import { clearPendingPackage, getPendingPackage } from '../features/pending-package';
 import { classifyError, isRetryable, type SuggestErrorKind } from '../features/errors';
@@ -144,11 +145,14 @@ export default function Review() {
       if (keep) await keepSource(meal.id, keep).catch(() => undefined);
       guard.leave();
       router.replace('/');
-    } catch {
+    } catch (e) {
+      console.warn("Saving the meal failed:", e);
       setSaveError(true);
       setSaving(false);
     }
   };
+  // Save's prompt for a changed text: Update recognizes the meal again and then saves it.
+  const updateThenSave = useUpdateThenSave(rec, (typed) => void store(typed));
   const save = () => {
     if (rec.busy || renaming.busy) return;
     // A changed text the meal was not updated from is never dropped without a word.
@@ -156,7 +160,7 @@ export default function Review() {
       return Alert.alert(t('save.pending.title'), t('save.pending.body'), [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('save.pending.without'), onPress: () => void store(false) },
-        { text: t('rerecognize.button'), onPress: rec.rerun },
+        { text: t('rerecognize.button'), onPress: updateThenSave },
       ]);
     }
     void store(true);
