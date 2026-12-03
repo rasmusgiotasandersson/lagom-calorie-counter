@@ -124,12 +124,14 @@ export interface RecipeDecomposer {
 }
 
 /**
- * Chooses, for each name, the food that is nearest to it in nutrition. An item marked as a package is a product read off
- * its package, and its options are products: there the same product is wanted, or none.
+ * Chooses, for each name, the food that is the named one, or none: never another food of the same kind. An item marked
+ * as a package is a product read off its package, and its options are products: there the same product is wanted, or none.
  */
 export interface FoodLinker {
   link(request: {
-    readonly items: readonly { readonly name: string; readonly options: readonly string[]; readonly product?: boolean }[];
+    /** product: the options are products, either for a package that was read ('package') or for a generic food that no
+     * generic food fits ('food'), where any brand of that food will do. */
+    readonly items: readonly { readonly name: string; readonly options: readonly string[]; readonly product?: 'package' | 'food' }[];
     readonly locale: Locale;
   }): Promise<{
     /** By position of the item: an index into its options, or, when none is close, a plainer name to look up. */

@@ -231,10 +231,12 @@ const CLOSE_CHOICE = 0.5;
  * Each name to a food. The matcher makes a short list of the same kind of food plus those with a similar name; the
  * model picks from it, since it knows what words mean. Whole-database lists were tried and were worse and dearer
  * (spec: Nutrition data). The matcher only vetoes dry for cooked: a veto on the kind of food was wrong every time it
- * overruled the model (white toast: toast with cheese and ham; sour cream: whipping cream). When nothing in the list fits, the model gives a plainer name instead (manchego: hårdost),
- * and picks once more from that name's list, in a second call for all such names: the matcher's best for a plainer name
- * can still be the wrong food (bread: gluten-free ciabatta). Without a linker, or when its call fails or finds nothing,
- * the matcher's best is used.
+ * overruled the model (white toast: toast with cheese and ham; sour cream: whipping cream). The pick must be the named
+ * food, never a near one (vörtbröd is not sött vetebröd). When nothing in the list is, an item's name is looked up among
+ * products, any brand (own products, then the product source), and the model picks one that is that food; otherwise it
+ * gives a plainer name (manchego: hårdost) and picks once more from that name's list. Both go in a second call for all
+ * such names. Ingredients of dishes are not looked up among products, since a recipe holds only database foods. Without
+ * a linker, or when its first call fails, the matcher's best is used; a "none" from the model stands.
  */
 interface ProductAsk {
   /** The draft it belongs to. */
@@ -249,19 +251,29 @@ interface ProductAsk {
 const askName = (pack: PackageReading) => [packageLabel(pack), pack.size].filter(Boolean).join(', ');
 const optionName = (p: Product) => [productName(p), p.packageAmount !== undefined ? `${p.packageAmount} ${p.basis}` : undefined].filter(Boolean).join(', ');
 
+/** Products offered for a generic food that no database food is. */
+const GENERIC_PRODUCTS = 6;
+
 async function linkFoods(
   deps: ResolveDeps,
   all: readonly string[],
   locale: Locale,
   calls: ModelCall[],
   productAsks: readonly ProductAsk[] = [],
+  /** Names of items rather than ingredients: those may become a product when no database food is them. */
+  items: ReadonlySet<string> = new Set(),
 ): Promise<{
   readonly links: ReadonlyMap<string, Link>;
   /** By draft: the product the model chose, or the generic food it named when none is the same product. */
   readonly products: ReadonlyMap<number, Product>;
   readonly plainer: ReadonlyMap<number, Link>;
+  /** By name: a product that is the generic food, with the products offered. */
+  readonly generic: ReadonlyMap<string, { readonly product: Product; readonly options: readonly Product[] }>;
 }> {
   const picked = new Map<number, Product>();
+  const generic = new Map<string, { product: Product; options: readonly Product[] }>();
+  /** Names the model answered for: its "none" is not overruled by the matcher. */
+  const judged = new Set<string>();
   const plainer = new Map<number, Link>();
   const names = [...new Set([...all, ...productAsks.map((p) => p.stand)])];
   const asked = new Set(all);
@@ -316,11 +328,12 @@ async function linkFoods(
       const r = await deps.linker.link({
         items: [
           ...ask.map((a) => ({ name: a.name, options: a.list.map((m) => option(a.name, m)) })),
-          ...productAsks.map((p) => ({ name: askName(p.pack), options: p.options.map(optionName), product: true })),
+          ...productAsks.map((p) => ({ name: askName(p.pack), options: p.options.map(optionName), product: 'package' as const })),
         ],
         locale,
       });
       calls.push({ purpose: 'link', modelId: r.modelId, usage: r.usage });
+      for (const a of ask) judged.add(a.name);
       await Promise.all(
         productAsks.map(async (p, k) => {
           const { option, plainer: plain } = r.picks[ask.length + k] ?? {};
@@ -336,33 +349,47 @@ async function linkFoods(
         const pick = option === undefined ? undefined : list[option];
         return pick && !dryForCooked(name, foodName(pick.food, locale)) ? pick : undefined;
       };
-      const again: { name: string; plainer: string; list: FoodMatch[] }[] = [];
+      const missed: { name: string; plainer?: string }[] = [];
       for (const [i, a] of ask.entries()) {
         const { option, plainer } = r.picks[i] ?? {};
         const pick = take(a.name, a.list, option);
         if (pick) chosen.set(a.name, pick);
-        else if (option === undefined && plainer) again.push({ name: a.name, plainer, list: [] });
+        else if (option === undefined) missed.push({ name: a.name, ...(plainer ? { plainer } : {}) });
       }
-      if (again.length) {
-        for (const g of again) g.list = await shortlist(g.plainer);
-        const exact = (g: (typeof again)[number]) => exactIn(g.plainer, g.list) !== undefined;
-        for (const g of again) if (exact(g)) chosen.set(g.name, exactIn(g.plainer, g.list)!);
-        const second = again.filter((g) => g.list.length && !exact(g));
-        if (second.length) {
-          try {
-            // Asked by the plainer name, with the name it stands for, so the model still knows what was eaten.
-            const r2 = await deps.linker.link({ items: second.map((g) => ({ name: `${g.plainer} (${g.name})`, options: g.list.map((m) => foodName(m.food, locale)) })), locale });
-            calls.push({ purpose: 'link', modelId: r2.modelId, usage: r2.usage });
-            second.forEach((g, k) => {
-              const pick = take(g.plainer, g.list, r2.picks[k]?.option);
-              if (pick) chosen.set(g.name, pick);
-            });
-          } catch {
-            // the matcher's choice below stands
-          }
+      // No database food is it. An item is looked for among products first (vörtbröd: Pågen's), any brand.
+      const offered = await Promise.all(
+        missed.map(async (m) => (items.has(m.name) ? (await findProducts(deps, { product: m.name }, locale)).options.slice(0, GENERIC_PRODUCTS) : [])),
+      );
+      const byProduct = missed.flatMap((m, i) => (offered[i]!.length ? [{ name: m.name, options: offered[i]! }] : []));
+      const again = missed.flatMap((m, i) => (!offered[i]!.length && m.plainer ? [{ name: m.name, plainer: m.plainer, list: [] as FoodMatch[] }] : []));
+      for (const g of again) g.list = await shortlist(g.plainer);
+      const exact = (g: (typeof again)[number]) => exactIn(g.plainer, g.list) !== undefined;
+      for (const g of again) if (exact(g)) chosen.set(g.name, exactIn(g.plainer, g.list)!);
+      const second = again.filter((g) => g.list.length && !exact(g));
+      if (second.length || byProduct.length) {
+        try {
+          const r2 = await deps.linker.link({
+            items: [
+              // Asked by the plainer name, with the name it stands for, so the model still knows what was eaten.
+              ...second.map((g) => ({ name: `${g.plainer} (${g.name})`, options: g.list.map((m) => foodName(m.food, locale)) })),
+              ...byProduct.map((p) => ({ name: p.name, options: p.options.map(optionName), product: 'food' as const })),
+            ],
+            locale,
+          });
+          calls.push({ purpose: 'link', modelId: r2.modelId, usage: r2.usage });
+          second.forEach((g, k) => {
+            const pick = take(g.plainer, g.list, r2.picks[k]?.option);
+            if (pick) chosen.set(g.name, pick);
+          });
+          byProduct.forEach((p, k) => {
+            const option = r2.picks[second.length + k]?.option;
+            const product = option === undefined ? undefined : p.options[option];
+            if (product) generic.set(p.name, { product, options: p.options });
+          });
+        } catch {
+          // Unanswered: the plainer name's best, where the matcher is sure of its kind. A "none" from the model stands.
+          for (const g of second) if ((g.list[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD) chosen.set(g.name, g.list[0]!);
         }
-        // Still nothing: the plainer name's best, where the matcher is sure of its kind.
-        for (const g of again) if (!chosen.has(g.name) && (g.list[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD) chosen.set(g.name, g.list[0]!);
       }
     } catch {
       // the matcher's choice stands
@@ -371,12 +398,12 @@ async function linkFoods(
   const links = new Map(
     names.map((name, i) => {
       const list = lists[i]!;
-      const top = chosen.get(name) ?? (list[0] && list[0].score >= AUTO_MATCH_THRESHOLD ? list[0] : undefined);
+      const top = chosen.get(name) ?? (!judged.has(name) && list[0] && list[0].score >= AUTO_MATCH_THRESHOLD ? list[0] : undefined);
       const candidates = [...(top ? [top] : []), ...list.filter((m) => m !== top)].slice(0, CANDIDATES);
       return [name, { ...(top ? { foodId: top.food.id } : {}), candidates }] as const;
     }),
   );
-  return { links, products: picked, plainer };
+  return { links, products: picked, plainer, generic };
 }
 
 /**
@@ -466,9 +493,12 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   );
   const names = drafts.flatMap((d) => ('done' in d || d.ask ? [] : d.ingredients ? d.ingredients.map((x) => x.name) : [d.linkName ?? d.item.label]));
   const asks = drafts.flatMap((d, i) => ('ask' in d && d.ask && d.extra.pack ? [{ at: i, pack: d.extra.pack, options: d.ask, stand: d.linkName ?? d.item.label }] : []));
-  const linked = await linkFoods(deps, names, locale, calls, asks);
-  const { products, plainer } = linked;
-  const { links, foods } = await estimateMissing(deps, linked.links, locale, calls);
+  const itemNames = new Set(drafts.flatMap((d) => ('done' in d || d.ask || d.ingredients ? [] : [d.linkName ?? d.item.label])));
+  const ingredientNames = new Set(drafts.flatMap((d) => ('done' in d || !d.ingredients ? [] : d.ingredients.map((x) => x.name))));
+  const linked = await linkFoods(deps, names, locale, calls, asks, itemNames);
+  const { products, plainer, generic } = linked;
+  // A name that became a product needs no estimate, unless a dish's breakdown uses it too.
+  const { links, foods } = await estimateMissing(deps, linked.links, locale, calls, new Set([...generic.keys()].filter((n) => !ingredientNames.has(n))));
 
   const items = drafts.map((d): SuggestedItem => {
     if ('done' in d) return d.done;
@@ -479,7 +509,11 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
         const grams = packageAmount(extra.pack, chosen, seenGrams(drafts.indexOf(d), base[drafts.indexOf(d)]!)) ?? item.grams;
         return { item: { ...item, grams, ref: { kind: 'food', foodId: chosen.id } }, candidates: [], ...extra };
       }
-      const link = plainer.get(drafts.indexOf(d)) ?? links.get(d.linkName ?? item.label)!;
+      const name = d.linkName ?? item.label;
+      const product = extra.pack ? undefined : generic.get(name);
+      // A product that is the food: its values, the item's own amount.
+      if (product) return { item: { ...item, ref: { kind: 'food', foodId: product.product.id } }, candidates: links.get(name)!.candidates, ...extra, products: product.options };
+      const link = plainer.get(drafts.indexOf(d)) ?? links.get(name)!;
       return { item: link.foodId ? { ...item, ref: { kind: 'food', foodId: link.foodId } } : item, candidates: link.candidates, ...extra };
     }
     const missing: { name: string; grams: number }[] = [];
@@ -509,8 +543,8 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
  * and stays first among candidates the user can switch to. Without an estimator, or when its call fails, the names stay
  * for the user to choose, as before.
  */
-async function estimateMissing(deps: ResolveDeps, links: ReadonlyMap<string, Link>, locale: Locale, calls: ModelCall[]): Promise<{ links: ReadonlyMap<string, Link>; foods: Food[] }> {
-  const missing = [...links].filter(([, l]) => !l.foodId).map(([name]) => name);
+async function estimateMissing(deps: ResolveDeps, links: ReadonlyMap<string, Link>, locale: Locale, calls: ModelCall[], skip: ReadonlySet<string> = new Set()): Promise<{ links: ReadonlyMap<string, Link>; foods: Food[] }> {
+  const missing = [...links].filter(([name, l]) => !l.foodId && !skip.has(name)).map(([name]) => name);
   if (!deps.estimator || !missing.length) return { links, foods: [] };
   try {
     const r = await deps.estimator.estimate({ names: missing, locale });

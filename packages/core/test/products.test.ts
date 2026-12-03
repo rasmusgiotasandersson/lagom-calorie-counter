@@ -127,7 +127,7 @@ describe('suggestMeal with packages', () => {
     expect(s.items[0]!.products).toHaveLength(2);
   });
   const two = async () => [snickers, { ...snickers, id: 'product:8', packageAmount: 36, per100g: { ENERC_KCAL: 380 } }];
-  const asked: { name: string; options: readonly string[]; product?: boolean }[][] = [];
+  const asked: { name: string; options: readonly string[]; product?: 'package' | 'food' }[][] = [];
   const linker = (pick: { option?: number; plainer?: string } | 'fail'): FoodLinker => ({
     async link(r) {
       asked.push([...r.items]);
@@ -138,7 +138,7 @@ describe('suggestMeal with packages', () => {
   it('asks the model which product it is, with the sizes, and takes that product\'s size', async () => {
     asked.length = 0;
     const s = await run(pack, [], two, linker({ option: 1 }));
-    expect(asked[0]).toEqual([{ name: 'Snickers', options: ['Snickers, 50 g', 'Snickers, 36 g'], product: true }]);
+    expect(asked[0]).toEqual([{ name: 'Snickers', options: ['Snickers, 50 g', 'Snickers, 36 g'], product: 'package' }]);
     expect(s.items[0]!.item).toMatchObject({ grams: 36, ref: { kind: 'food', foodId: 'product:8' } });
     expect(s.items[0]!.products).toHaveLength(2);
     expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'link']);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameMatchScore, suggestFromRecall, suggestMeal, suggestNamed, type Food, type FoodDatabase, type FoodLinker, type SuggestDeps } from '../src';
+import { nameMatchScore, suggestFromRecall, suggestMeal, suggestNamed, type Food, type FoodDatabase, type FoodLinker, type Product, type SuggestDeps } from '../src';
 
 const food = (id: string, sv: string): Food => ({ id, source: 'lmv', names: { sv }, per100g: { ENERC_KCAL: 100 } });
 const catalog = [food('lmv:1', 'Potatis kokt'), food('lmv:2', 'Köttbullar nöt stekta'), food('lmv:3', 'Gräddsås'), food('lmv:4', 'Lingonsylt'), food('lmv:5', 'Pasta kokt'), food('lmv:6', 'Köttfärssås')];
@@ -254,11 +254,26 @@ describe('linking with a model', () => {
     expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
   });
 
-  it('falls back to the matcher when the call fails or picks nothing', async () => {
-    for (const l of [linker(() => undefined), { link: async () => { throw new Error('offline'); } }]) {
-      const s = await suggestMeal(deps({ ...one('färsk lingonsylt'), linker: l! }), request);
-      expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
-    }
+  it('falls back to the matcher when the call fails, but not when the model finds nothing', async () => {
+    const failed = await suggestMeal(deps({ ...one('färsk lingonsylt'), linker: { link: async () => { throw new Error('offline'); } } }), request);
+    expect(failed.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:4' });
+    const none = await suggestMeal(deps({ ...one('färsk lingonsylt'), linker: linker(() => undefined) }), request);
+    expect(none.items[0]!.item.ref).toBeUndefined();
+    expect(none.items[0]!.candidates.map((c) => c.food.id)).toContain('lmv:4');
+  });
+
+  it('looks for a product that is the food when no database food is, any brand, keeping the amount', async () => {
+    asked.length = 0;
+    const vort: Product = { id: 'product:7', name: 'Vörtbröd', brand: 'Pågen', basis: 'g', packageAmount: 500, per100g: { ENERC_KCAL: 270 }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1 };
+    const searched: string[] = [];
+    const products = { own: async () => [], source: { search: async (r: { product: string }) => (searched.push(r.product), [vort]), byBarcode: async () => undefined } };
+    const l = linker((name, o) => (name === 'vörtbröd' && o[0]?.startsWith('Pågen') ? 0 : undefined), 'bröd');
+    const s = await suggestMeal(deps({ ...one('vörtbröd'), linker: l, products, estimator: { estimate: async () => { throw new Error('no estimate wanted'); } } }), request);
+    expect(searched).toEqual(['vörtbröd']);
+    expect(asked[1]).toEqual([{ name: 'vörtbröd', options: ['Pågen Vörtbröd, 500 g'], product: 'food' }]);
+    expect(s.items[0]!.item).toMatchObject({ grams: 112, ref: { kind: 'food', foodId: 'product:7' } }) // the photo's weight, corrected; not the 500 g package;
+    expect(s.items[0]!.products).toEqual([vort]);
+    expect(s.items[0]!.pack).toBeUndefined();
   });
 });
 

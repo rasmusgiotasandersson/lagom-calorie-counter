@@ -11,7 +11,10 @@ export interface ProductChoice {
 export type ProductChoices = ReadonlyMap<string, ProductChoice>;
 
 export function choicesOf(suggestion: Pick<MealSuggestion, 'items'>): ProductChoices {
-  return new Map(suggestion.items.flatMap((s) => (s.pack ? [[s.item.id, { reading: s.pack, options: s.products ?? [] }] as const] : [])));
+  // A generic food may come with products too (vörtbröd, which only products have): any brand, no reading.
+  return new Map(
+    suggestion.items.flatMap((s) => (s.pack ? [[s.item.id, { reading: s.pack, options: s.products ?? [] }] as const] : s.products?.length ? [[s.item.id, { options: s.products }] as const] : [])),
+  );
 }
 
 export const allOptions = (choices: ProductChoices): Product[] => [...choices.values()].flatMap((c) => c.options);
