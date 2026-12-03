@@ -4,7 +4,7 @@
  */
 
 import * as SQLite from 'expo-sqlite';
-import { adaptExpoDb, type Db, type ExpoRoot } from './db';
+import { adaptExpoDb, BUSY_TIMEOUT_MS, type Db, type ExpoRoot } from './db';
 import { readDataVersion, shouldReplaceFoods } from './foods-version';
 import { prepareUserDb } from './user-db';
 import BUNDLED_FOODS from '../../assets/data/foods-version.json';
@@ -15,6 +15,7 @@ const FOODS_DB = 'foods.db';
 
 async function open(name: string, directory?: string): Promise<Db> {
   const raw = await SQLite.openDatabaseAsync(name, { useNewConnection: true }, directory);
+  await raw.execAsync(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   return adaptExpoDb(raw as unknown as ExpoRoot);
 }
 

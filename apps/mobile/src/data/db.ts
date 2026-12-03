@@ -43,13 +43,21 @@ function wrap(db: ExpoDbLike, transaction: Db['transaction'], close: Db['close']
   };
 }
 
-/** Adapt an open expo-sqlite database. Transactions run on expo's exclusive connection so other queries can't interleave. */
+/** How long a write waits for another connection's write to finish before SQLite gives up with "database is locked". */
+export const BUSY_TIMEOUT_MS = 5000;
+
+/**
+ * Adapt an open expo-sqlite database. Transactions run on expo's exclusive connection so other queries can't interleave.
+ * Each such transaction is a connection of its own, so two of them (saving a food while the call log is written) contend
+ * for the write lock; SQLite's default is to fail at once, so every connection is told to wait instead.
+ */
 export function adaptExpoDb(raw: ExpoRoot): Db {
   return wrap(
     raw,
     async (fn) => {
       let result!: Awaited<ReturnType<typeof fn>>;
       await raw.withExclusiveTransactionAsync(async (txn) => {
+        await txn.execAsync(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
         const tx = wrap(
           txn,
           (inner) => inner(tx), // already in a transaction: join it
