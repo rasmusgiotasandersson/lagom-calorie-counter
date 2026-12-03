@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { summaryFingerprint, weekOf, weekSummary, type Food, type LocalDay, type Lookup, type Meal, type NutrientVector, type WeekSummaryInput } from '../src';
+
+const food = (id: string, per100g: NutrientVector): Food => ({ id, source: 'user', names: { sv: id }, per100g });
+// Bread: 250 kcal, 9 g protein, 3 g fat, 45 g carbs, 6 g fibre, 1 g salt per 100 g. Cheese has no fibre or salt value.
+const foods = new Map([
+  ['bread', food('bread', { ENERC_KCAL: 250, PROT: 9, FAT: 3, FASAT: 1, CHO: 45, FIBT: 6, NACL: 1 })],
+  ['cheese', food('cheese', { ENERC_KCAL: 350, PROT: 25, FAT: 28, FASAT: 18, CHO: 0 })],
+]);
+const lookup: Lookup = { foods, recipes: new Map() };
+const week = weekOf('2026-11-27', 5);
+const meal = (day: LocalDay, items: [string, number][]): Meal => ({
+  id: `${day}-${items[0]![0]}`,
+  createdAt: 0,
+  updatedAt: 0,
+  eatenAt: 0,
+  day,
+  items: items.map(([f, grams], i) => ({ id: `${day}-${i}`, label: f, grams, via: 'live', loggedAt: 0, ref: { kind: 'food', foodId: f } })),
+});
+const input = (over: Partial<WeekSummaryInput>): WeekSummaryInput => ({
+  week,
+  firstDay: week[0]!,
+  meals: week.map((d) => meal(d, [['bread', 800]])),
+  completed: new Set(week),
+  lookup,
+  trend: [],
+  sex: 'male',
+  ageYears: 40,
+  ...over,
+});
+
+describe('weekSummary', () => {
+  it('compares complete days with the recommendations', () => {
+    const s = weekSummary(input({}));
+    expect(s.avgKcal).toBeCloseTo(2000);
+    const by = new Map(s.measures.map((m) => [m.id, m]));
+    expect(by.get('protein')).toMatchObject({ unit: 'E%', status: 'ok' });
+    expect(by.get('protein')!.value).toBeCloseTo((72 * 4 * 100) / 2000);
+    expect(by.get('carbs')!.value).toBeCloseTo(72);
+    expect(by.get('carbs')!.status).toBe('high');
+    // 48 g fibre against 3 g per MJ of 8.37 MJ
+    expect(by.get('fibre')).toMatchObject({ unit: 'g', status: 'ok' });
+    expect(by.get('fibre')!.low).toBeCloseTo(3 * 8.368);
+    expect(by.get('salt')!.status).toBe('high');
+    expect(by.has('freeSugars')).toBe(false);
+  });
+  it('needs three complete days for nutrients, and averages calories over every logged day', () => {
+    const s = weekSummary(input({ completed: new Set(week.slice(0, 2)), meals: [meal(week[0]!, [['bread', 800]]), meal(week[1]!, [['bread', 400]])] }));
+    expect(s.measures).toEqual([]);
+    expect(s.loggedDays).toBe(2);
+    expect(s.avgKcal).toBeCloseTo(1500);
+  });
+  it('leaves out a nutrient that too much of the energy has no value for', () => {
+    // Cheese is 350 of 1350 kcal a day: fibre is known for 74% of the energy.
+    const s = weekSummary(input({ meals: week.map((d) => meal(d, [['bread', 400], ['cheese', 100]])) }));
+    const ids = s.measures.map((m) => m.id);
+    expect(ids).toContain('protein');
+    expect(ids).not.toContain('fibre');
+  });
+  it('lists foods of complete days by energy, and reads the trend across the week', () => {
+    const s = weekSummary(input({ completed: new Set(week.slice(0, 3)), meals: week.map((d) => meal(d, [['bread', 100], ['cheese', 100]])), trend: [{ day: week[0]!, kg: 85 }, { day: '2026-12-04', kg: 84.6 }] }));
+    expect(s.foods.map((f) => f.name)).toEqual(['cheese', 'bread']);
+    expect(s.foods[0]!.grams).toBe(300);
+    expect(s.trendChangeKg).toBeCloseTo(-0.4);
+  });
+  it('asks for new advice only when what the model sees changes', () => {
+    const a = weekSummary(input({}));
+    expect(summaryFingerprint(weekSummary(input({ target: 2500 })))).toBe(summaryFingerprint(a));
+    expect(summaryFingerprint(weekSummary(input({ meals: week.map((d) => meal(d, [['bread', 600]])) })))).not.toBe(summaryFingerprint(a));
+  });
+});

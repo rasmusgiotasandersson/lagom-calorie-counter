@@ -207,6 +207,19 @@ describe('completed days', () => {
   });
 });
 
+describe('week reviews', () => {
+  it('saves, reads and replaces the review of a week', async () => {
+    const { data } = await fresh();
+    const r = { weekStart: '2026-11-20', fingerprint: 'abc', advice: { wentWell: ['Fish twice'], consider: ['More fibre'] }, modelId: 'm', createdAt: 5 };
+    expect(await data.weekReview('2026-11-20')).toBeUndefined();
+    await data.saveWeekReview(r);
+    expect(await data.weekReview('2026-11-20')).toEqual(r);
+    await data.saveWeekReview({ ...r, fingerprint: 'def', advice: { wentWell: [], consider: [] } });
+    expect(await data.weekReview('2026-11-20')).toEqual({ ...r, fingerprint: 'def', advice: { wentWell: [], consider: [] } });
+    expect(await data.weekReview('2026-11-27')).toBeUndefined();
+  });
+});
+
 describe('week targets', () => {
   it('saves, reads and replaces a target per week', async () => {
     const { data } = await fresh();

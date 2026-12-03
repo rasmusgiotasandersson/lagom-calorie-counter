@@ -3,7 +3,7 @@
  * asked. The benchmark imports these too, so it measures exactly what the app sends.
  */
 
-import { earlierLabels, type DecompositionRequest, type Earlier, type Locale } from '@scc/core';
+import { earlierLabels, type DecompositionRequest, type Earlier, type FormulaSex, type Locale, type WeekSummary } from '@scc/core';
 
 /** English name of a language, for telling the model what language to answer in. */
 export function languageName(locale: Locale): string {
@@ -384,3 +384,49 @@ export const ESTIMATE_SCHEMA = {
     },
   },
 };
+
+/**
+ * The week in review (spec: Week in review). The numbers come worked out against the Nordic Nutrition Recommendations
+ * 2023; the model judges the food list against the food-based advice, which code cannot, and writes the advice.
+ */
+export function weekReviewSystemPrompt(locale: Locale): string {
+  return [
+    `You review one week of a person's logged eating and write short, practical advice in ${languageName(locale)}, addressed to them as "you".`,
+    'You get: how many days were logged and marked complete, average kcal a day against their target, the change in their weight trend, nutrients averaged over complete days compared with the Nordic Nutrition Recommendations 2023 (status low, ok or high), and the foods eaten on complete days with grams and kcal for the week.',
+    'Also judge the food list against the Nordic food-based advice: plenty of vegetables, fruit and berries (about 500-800 g a day together); whole grain rather than refined; legumes, nuts and seeds often; fish two to three times a week; little red meat (at most about 350 g cooked a week) and as little processed meat as possible; low-fat dairy; vegetable oils rather than butter; few sweets, sugary drinks, salty snacks and alcohol.',
+    '- wentWell: one to three specific things that were good this week, tied to the numbers or foods.',
+    '- consider: one to three concrete changes with the biggest health gain, each naming a food or habit from their week and a realistic swap or addition (e.g. "Swap the white bread at breakfast for a whole grain one: it lifts fibre, which was low."). The most important first.',
+    'Each point is one or two short sentences. Be calm and kind, never moralising, and make no medical claims or diagnoses. Do not comment on calories or weight unless the average is far from the target; the app handles those.',
+    'Judge only what is logged. If few days are complete or the list is short, say so in one point instead of guessing.',
+    'Answer with JSON only, matching the schema.',
+  ].join('\n');
+}
+
+export const WEEK_REVIEW_SCHEMA = {
+  name: 'week_review',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['wentWell', 'consider'],
+    properties: {
+      wentWell: { type: 'array', items: { type: 'string' } },
+      consider: { type: 'array', items: { type: 'string' } },
+    },
+  },
+} as const;
+
+export function weekReviewUserText(summary: WeekSummary, sex: FormulaSex, ageYears: number): string {
+  const r = (n: number, d = 0) => Number(n.toFixed(d));
+  return JSON.stringify({
+    person: { sex, ageYears },
+    days: summary.days,
+    loggedDays: summary.loggedDays,
+    completeDays: summary.completeDays,
+    avgKcalPerLoggedDay: summary.avgKcal === undefined ? null : r(summary.avgKcal),
+    targetKcal: summary.target === undefined ? null : r(summary.target),
+    trendChangeKg: summary.trendChangeKg === undefined ? null : r(summary.trendChangeKg, 1),
+    nutrientsPerCompleteDay: summary.measures.map((m) => ({ nutrient: m.id, value: r(m.value, 1), unit: m.unit === 'E%' ? 'percent of energy' : 'grams a day', recommended: { min: m.low ?? null, max: m.high ?? null }, status: m.status })),
+    foodsOnCompleteDays: summary.foods.map((f) => ({ name: f.name, grams: r(f.grams), kcal: r(f.kcal) })),
+  });
+}

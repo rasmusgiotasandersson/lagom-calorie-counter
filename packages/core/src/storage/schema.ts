@@ -124,7 +124,7 @@ export const USER_MIGRATIONS: readonly string[] = [
     id TEXT PRIMARY KEY,
     at INTEGER NOT NULL,
     mode TEXT NOT NULL,               -- byok | hosted
-    purpose TEXT NOT NULL,            -- ModelCall purpose: recognize | decompose | recall | leftovers | activity | label | link
+    purpose TEXT NOT NULL,            -- ModelCall purpose: recognize | decompose | recall | leftovers | activity | label | link | estimate | review
     model_id TEXT NOT NULL,
     input_tokens INTEGER NOT NULL,
     output_tokens INTEGER NOT NULL,
@@ -216,6 +216,17 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE usage_ledger ADD COLUMN ms INTEGER;        -- request to answer
   ALTER TABLE usage_ledger ADD COLUMN call_id TEXT;      -- the provider's id for the call (OpenRouter generation id)
   ALTER TABLE usage_ledger ADD COLUMN output TEXT;       -- the model's answer as it came
+  `,
+  `
+  -- The model's advice on a finished week, kept so it is written once. The fingerprint is what the advice was written
+  -- from, to tell when the week has changed since.
+  CREATE TABLE week_reviews (
+    week_start TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL,
+    advice TEXT NOT NULL,             -- JSON WeekAdvice
+    model_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
   `,
 ];
 

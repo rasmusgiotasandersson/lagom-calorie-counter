@@ -9,7 +9,7 @@ import { secureStoreSecrets } from './secrets';
 import { FoodsWithProducts } from './products';
 import { SqlAppData } from './sqlite';
 
-export type { AppData, Secrets, Settings, UsageEntry } from './contract';
+export type { AppData, Secrets, Settings, StoredWeekReview, UsageEntry } from './contract';
 export { newId } from './id';
 
 const DataContext = createContext<AppData | undefined>(undefined);

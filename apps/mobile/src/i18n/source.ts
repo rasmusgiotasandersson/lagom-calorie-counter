@@ -321,7 +321,7 @@ export const source = {
   },
   'review.retry': {
     text: 'Try again',
-    note: 'Button shown after a temporary failure (network problem or model error) that repeats the photo analysis. Imperative, max 16 characters.',
+    note: 'Button shown after a temporary failure (network problem or model error) that repeats the step that failed: the photo analysis, or writing the week in review. Imperative, max 16 characters.',
   },
   'error.noKey': {
     text: 'Add your OpenRouter key in Settings to analyze photos.',
@@ -1050,6 +1050,186 @@ export const source = {
   'weight.edit': {
     text: 'Edit weigh-in',
     note: 'Accessibility label (read aloud, not shown) of a weigh-in row in the list; tapping it loads that weigh-in into the form above for editing.',
+  },
+  'week.title': {
+    text: 'Week in review',
+    note: 'Title of the screen (and of its navigation header) that reviews one finished week of eating: calories, nutrients against the Nordic Nutrition Recommendations and written advice. Max 26 characters.',
+  },
+  'week.prev': {
+    text: 'Previous week',
+    note: 'Accessibility label (read aloud, not shown) of the left arrow that steps to the week before on the week in review screen.',
+  },
+  'week.next': {
+    text: 'Next week',
+    note: 'Accessibility label (read aloud, not shown) of the right arrow that steps to the week after on the week in review screen.',
+  },
+  'week.dates': {
+    text: '{{from}} – {{to}}',
+    note: 'The date range of a week, shown as the heading of the week in review screen. {{from}} and {{to}} are short dates already formatted for the locale (e.g. "20 Nov" and "26 Nov"). Keep the dash between them.',
+  },
+  'week.calories.title': {
+    text: 'Calories',
+    note: 'Heading of the card on the week in review screen that shows the week\'s average energy intake. One word.',
+  },
+  'week.calories.average': {
+    text: 'Average {{kcal}} kcal a day',
+    note: 'Line on the week in review screen: the average energy logged per day over the days of the week that have anything logged, for a week with no daily target (during the first weeks the app only learns the user\'s normal eating). {{kcal}} is a whole number formatted for the locale. Neutral, one line.',
+  },
+  'week.calories.averageTarget': {
+    text: 'Average {{kcal}} kcal a day, against a target of {{target}}',
+    note: 'Line on the week in review screen: the average energy logged per day next to the week\'s plain daily target. {{kcal}} and {{target}} are whole numbers formatted for the locale; {{target}} is only a number, the unit kcal is already named earlier in the sentence. Neutral, no praise or blame, one line.',
+  },
+  'week.calories.none': {
+    text: 'Nothing was logged this week.',
+    note: 'Shown on the week in review screen instead of the average when no day of the week has any food logged. Neutral, one line.',
+  },
+  'week.calories.days': {
+    text: '{{logged}} of {{days}} days logged, {{complete}} complete',
+    note: 'Line on the week in review screen: how many days of the week had anything logged, out of the days the user was using the app that week, and how many of them the user marked as complete (all food of the day logged). {{logged}}, {{days}} and {{complete}} are whole numbers. Not a score; neutral.',
+  },
+  'week.calories.trend': {
+    text: 'Trend weight change: {{kg}} kg',
+    note: 'Line on the week in review screen: how much the smoothed weight trend (not a single weigh-in) changed over the week. {{kg}} is a signed number with one decimal formatted for the locale, e.g. "-0.4" or "+0.2". Neutral, one line.',
+  },
+  'week.nutrients.title': {
+    text: 'Nutrients',
+    note: 'Heading of the card on the week in review screen that compares the week\'s nutrient averages with recommendations. One word.',
+  },
+  'week.nutrients.basis': {
+    text: 'Averaged over {{days}} complete days. Compared with the Nordic Nutrition Recommendations 2023.',
+    note: 'Small note under the nutrient list on the week in review screen. {{days}} is a whole number (at least 3). A complete day is one the user marked as fully logged. The Nordic Nutrition Recommendations 2023 is the name of an official publication; use its established name in the target language. Two short sentences.',
+  },
+  'week.nutrients.need': {
+    text: 'Mark at least {{count}} days in a week as complete to see nutrients.',
+    note: 'Shown in place of the nutrient list on the week in review screen when too few days of the week were marked as complete (all food of the day logged). {{count}} is a whole number (3). One sentence.',
+  },
+  'week.measure.protein': {
+    text: 'Protein',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 18 characters.',
+  },
+  'week.measure.fat': {
+    text: 'Fat',
+    note: 'Name of a nutrient (total fat) in the nutrient list on the week in review screen. Max 18 characters.',
+  },
+  'week.measure.satFat': {
+    text: 'Saturated fat',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 18 characters.',
+  },
+  'week.measure.carbs': {
+    text: 'Carbohydrate',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 18 characters.',
+  },
+  'week.measure.freeSugars': {
+    text: 'Free sugars',
+    note: 'Name of a nutrient (sugars added to food or naturally in juice and honey, not in whole fruit) in the nutrient list on the week in review screen. Max 18 characters.',
+  },
+  'week.measure.fibre': {
+    text: 'Fibre',
+    note: 'Name of a nutrient (dietary fibre) in the nutrient list on the week in review screen. Max 18 characters.',
+  },
+  'week.measure.salt': {
+    text: 'Salt',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 18 characters.',
+  },
+  'week.value.energy': {
+    text: '{{value}} % of energy',
+    note: 'A nutrient\'s average as its share of the day\'s energy (energy percent, E%) on the week in review screen. {{value}} is a whole number. Keep the percent sign convention of the target language.',
+  },
+  'week.value.grams': {
+    text: '{{value}} g a day',
+    note: 'A nutrient\'s average amount per day on the week in review screen. {{value}} is a number formatted for the locale, at most one decimal.',
+  },
+  'week.range.between': {
+    text: '{{low}}–{{high}} {{unit}}',
+    note: 'The recommended range for a nutrient on the week in review screen. {{low}} and {{high}} are numbers formatted for the locale; {{unit}} is a unit sign such as "%" or "g". Keep the dash.',
+  },
+  'week.range.under': {
+    text: 'under {{high}} {{unit}}',
+    note: 'The recommended upper limit for a nutrient given in percent of energy, on the week in review screen. {{high}} is a number; {{unit}} is "%". Lower case, short.',
+  },
+  'week.range.atLeast': {
+    text: 'at least {{low}} {{unit}}',
+    note: 'The recommended lower limit for a nutrient on the week in review screen. {{low}} is a number formatted for the locale; {{unit}} is "%" or "g". Lower case, short.',
+  },
+  'week.range.atMost': {
+    text: 'at most {{high}} {{unit}}',
+    note: 'The recommended upper limit for a nutrient given in grams, on the week in review screen. {{high}} is a number formatted for the locale; {{unit}} is "g". Lower case, short.',
+  },
+  'week.unit.percent': {
+    text: '%',
+    note: 'The percent sign as used next to a number in a recommended range (e.g. "10–20 %"). Include a leading space only in the sentence, not here; just the sign.',
+  },
+  'week.unit.grams': {
+    text: 'g',
+    note: 'The abbreviation for grams as used next to a number in a recommended range (e.g. "at least 25 g").',
+  },
+  'week.status.low': {
+    text: 'Low',
+    note: 'Status word next to a nutrient whose weekly average is below the recommended range, on the week in review screen. Calm and neutral, not a warning. One word, max 10 characters.',
+  },
+  'week.status.ok': {
+    text: 'Within',
+    note: 'Status word next to a nutrient whose weekly average is within the recommended range, on the week in review screen. Calm and neutral. Max 12 characters.',
+  },
+  'week.status.high': {
+    text: 'High',
+    note: 'Status word next to a nutrient whose weekly average is above the recommended range, on the week in review screen. Calm and neutral, not a warning. One word, max 10 characters.',
+  },
+  'week.advice.title': {
+    text: 'Advice',
+    note: 'Heading of the card on the week in review screen with the written advice from the AI model about the week. One word.',
+  },
+  'week.advice.wentWell': {
+    text: 'Went well',
+    note: 'Sub-heading above a list of things in the week\'s eating that went well, in the advice on the week in review screen. Max 20 characters.',
+  },
+  'week.advice.consider': {
+    text: 'Worth trying',
+    note: 'Sub-heading above a list of gentle suggestions for the coming weeks, in the advice on the week in review screen. Friendly, not demanding. Max 20 characters.',
+  },
+  'week.advice.writing': {
+    text: 'Writing your review…',
+    note: 'Status text shown with a spinner while the AI model writes the advice for the week on the week in review screen. Ends with an ellipsis character. Max 32 characters.',
+  },
+  'week.advice.stale': {
+    text: 'The week has changed since this was written.',
+    note: 'Note shown with stored advice on the week in review screen when meals of that week were added, changed or removed after the advice was written. Followed by an Update button. One short sentence.',
+  },
+  'week.advice.update': {
+    text: 'Update',
+    note: 'Button on the week in review screen that makes the AI model write the advice for the week again from the week as it is now. Imperative, max 14 characters.',
+  },
+  'week.advice.needComplete': {
+    text: 'The review needs days marked as complete, with their food logged.',
+    note: 'Shown in place of the advice on the week in review screen when no day of the week has been marked as complete, so there is nothing for the AI model to review. One sentence.',
+  },
+  'week.needProfile': {
+    text: 'Add your profile to see the week in review.',
+    note: 'Shown on the week in review screen when the user has no profile yet; the recommendations depend on sex and age. One line, followed by a button that opens the profile.',
+  },
+  'week.empty': {
+    text: 'There is no finished week to review yet.',
+    note: 'Shown on the week in review screen when no week has ended yet since the user started logging. One line.',
+  },
+  'lastWeek.title': {
+    text: 'Last week',
+    note: 'Heading of a card on the home screen that sums up the most recent finished week. Two words at most.',
+  },
+  'lastWeek.average': {
+    text: '{{kcal}} kcal a day on average',
+    note: 'Line in the last week card on the home screen: the average energy logged per day over the days of that week that have anything logged. {{kcal}} is a whole number formatted for the locale. Neutral, one line.',
+  },
+  'lastWeek.averageTarget': {
+    text: '{{kcal}} kcal a day on average, against a target of {{target}}',
+    note: 'Line in the last week card on the home screen: the average energy logged per day next to that week\'s daily target. {{kcal}} and {{target}} are whole numbers formatted for the locale; {{target}} is only a number, the unit kcal is named earlier in the sentence. Neutral, no praise or blame.',
+  },
+  'lastWeek.complete': {
+    text: '{{done}} of {{total}} days complete',
+    note: 'Modest line in the last week card on the home screen: how many days of that week the user marked as complete, out of the days the user was using the app. Not a streak and not a score. {{done}} and {{total}} are whole numbers.',
+  },
+  'lastWeek.open': {
+    text: 'Week in review',
+    note: 'Label of the button in the last week card on the home screen that opens the week in review screen. Max 26 characters.',
   },
 } as const satisfies Record<string, { text: string; note: string }>;
 

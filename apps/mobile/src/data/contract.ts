@@ -4,7 +4,7 @@
  */
 
 import type { CarbStyle } from '../features/carbs';
-import type { DayCompletion, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekTarget, WeightEntry } from '@scc/core';
+import type { DayCompletion, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
 
 export interface UsageEntry extends ModelCall {
   readonly at: number;
@@ -20,6 +20,16 @@ export interface Settings {
   goalRate: number;
   /** How carbohydrate is shown; unset means the default for the phone's region. */
   carbs: CarbStyle;
+}
+
+/** The model's advice on a finished week, with what it was written from. */
+export interface StoredWeekReview {
+  readonly weekStart: LocalDay;
+  /** summaryFingerprint of the week when the advice was written. */
+  readonly fingerprint: string;
+  readonly advice: WeekAdvice;
+  readonly modelId: string;
+  readonly createdAt: number;
 }
 
 export interface AppData {
@@ -73,6 +83,10 @@ export interface AppData {
   getWeekTarget(weekStart: LocalDay): Promise<WeekTarget | undefined>;
   /** Replaces the week's target. */
   saveWeekTarget(target: WeekTarget): Promise<void>;
+
+  weekReview(weekStart: LocalDay): Promise<StoredWeekReview | undefined>;
+  /** Replaces the week's review. */
+  saveWeekReview(review: StoredWeekReview): Promise<void>;
 
   logUsage(entries: readonly UsageEntry[]): Promise<void>;
 

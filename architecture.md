@@ -17,6 +17,7 @@ simple-calorie-counter/
 │       │   ├── scan.tsx     Scanning a barcode
 │       │   ├── profile.tsx  Profile, activity in words, goal
 │       │   ├── weight.tsx   Weigh-ins, trend chart, what calibration knows
+│       │   ├── week/[start].tsx Week in review: calories, nutrients against the Nordic recommendations, the model's advice
 │       │   └── settings.tsx Language, day switch, week start, OpenRouter key, model in use, data credits
 │       ├── src/components/  Reusable views: MealEditor, SaveBar, Toast, FoodPicker, Button, theme (light/dark)
 │       ├── src/features/    Screen logic without React Native: editing reducer, totals, error mapping, photo handoff
@@ -188,6 +189,7 @@ Every model call reports token usage, which feeds the usage ledger that cost gua
    profile.ts      formula estimate of maintenance, floor, allowed goals
    calibration.ts  maintenance from weight and intake, starting at the formula
    budget.ts       this week's budget and today's adapted target
+   week-review.ts  a finished week's numbers against the recommendations (not part of makePlan)
         │
         ▼
  Today and Weight screens; the week's target is saved so it stays fixed for the week
@@ -198,6 +200,8 @@ All of it is pure functions in core, so it is tested without a phone. Nothing de
 **Days** (`core/days.ts`) are dates, decided once when a meal is logged and stored on it. Everything later is date arithmetic without time zones, so travel or a changed switch time never moves old meals.
 
 **Calibration** is a Kalman filter: a running estimate that trusts each observation according to how certain it is. It tracks three unknowns: trend weight, maintenance, and how much more is eaten on days that are not complete. The third is there because giving those days a typical intake plus noise would let the noise average out, and the filter would grow confident from days it knows nothing about. Two more safeguards: the trend weight is allowed to move freely for ten days after a large change in intake, since water shifts then, and an implausible weigh-in barely counts. Each is covered by a test on simulated people that fails if the safeguard is removed.
+
+**The week in review** (`core/week-review.ts`, spec: Week in review) follows the same split. `weekSummary` works out a finished week's numbers from the same records the plan reads: average kcal, days logged and complete, the trend change, and nutrients over complete days as shares of energy or grams a day, each against the Nordic recommendations held in one `reference` function. A nutrient is computed per item, not per meal, so one food without a fibre value does not hide fibre for its whole meal, and it is dropped when too much of the energy has no value. The model (`WeekReviewer`, implemented by `OpenRouterModel.reviewWeek`) gets those numbers plus the food list and returns two short lists of advice; judging the food list is its job, the arithmetic is not. The advice is the one derived thing stored besides the week's target (`week_reviews` in user.db), because it costs a model call. It is stored with a fingerprint of what the model saw, rounded so a gram here or there does not count, so an edit to that week shows the advice as out of date instead of silently keeping or silently paying to replace it.
 
 **Model calls only read, never calculate.** Activity text becomes structured fields that a fixed formula uses. Words become foods with grams like a photo does; a weight the words state is taken as given, and only a weight judged from a photo gets the photo gram correction. Leftovers come back as grams of each named item still on the plate, which core corrects and compares with what was served, so the first photo need not be kept.
 

@@ -48,7 +48,7 @@ export interface SuggestDeps {
 }
 
 export interface ModelCall {
-  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label' | 'link' | 'estimate';
+  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label' | 'link' | 'estimate' | 'review';
   readonly modelId: string;
   readonly usage: TokenUsage;
 }

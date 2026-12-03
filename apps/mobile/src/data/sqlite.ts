@@ -1,7 +1,7 @@
 /** AppData over user.db (plus the bundled foods). Platform-free: takes a Db, an id generator and a clock. */
 
-import type { DayCompletion, Food, FoodDatabase, ItemRef, LinkChoice, Locale, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekTarget, WeightEntry } from '@scc/core';
-import type { AppData, Settings, UsageEntry } from './contract';
+import type { DayCompletion, Food, FoodDatabase, ItemRef, LinkChoice, Locale, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
+import type { AppData, Settings, StoredWeekReview, UsageEntry } from './contract';
 import type { Db, SqlValue } from './db';
 import { loadProducts, upsertProduct } from './products';
 import { loadChoices, rememberChoices, saveUserFoods } from './user-foods';
@@ -338,6 +338,20 @@ export class SqlAppData implements AppData {
        ON CONFLICT(week_start) DO UPDATE SET daily_kcal = excluded.daily_kcal, maintenance = excluded.maintenance,
          rate_kg_per_week = excluded.rate_kg_per_week, updated_at = excluded.updated_at`,
       [t.weekStart, t.dailyKcal, t.maintenance, t.rateKgPerWeek, this.now()],
+    );
+  }
+
+  async weekReview(weekStart: LocalDay): Promise<StoredWeekReview | undefined> {
+    const r = await this.db.get<{ week_start: string; fingerprint: string; advice: string; model_id: string; created_at: number }>('SELECT * FROM week_reviews WHERE week_start = ?', [weekStart]);
+    return r ? { weekStart: r.week_start, fingerprint: r.fingerprint, advice: JSON.parse(r.advice) as WeekAdvice, modelId: r.model_id, createdAt: r.created_at } : undefined;
+  }
+
+  async saveWeekReview(r: StoredWeekReview): Promise<void> {
+    await this.db.run(
+      `INSERT INTO week_reviews (week_start, fingerprint, advice, model_id, created_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(week_start) DO UPDATE SET fingerprint = excluded.fingerprint, advice = excluded.advice,
+         model_id = excluded.model_id, created_at = excluded.created_at`,
+      [r.weekStart, r.fingerprint, JSON.stringify(r.advice), r.modelId, r.createdAt],
     );
   }
 

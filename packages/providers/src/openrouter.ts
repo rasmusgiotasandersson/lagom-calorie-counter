@@ -33,9 +33,14 @@ import type {
   RecognizedItem,
   TokenUsage,
   VisionModel,
+  WeekAdvice,
+  WeekReviewer,
 } from '@scc/core';
 import { availableFromTotal, earlierLabels, normalizeBarcode } from '@scc/core';
 import {
+  WEEK_REVIEW_SCHEMA,
+  weekReviewSystemPrompt,
+  weekReviewUserText,
   ACTIVITY_SCHEMA,
   DECOMPOSITION_SCHEMA,
   ESTIMATE_NUTRIENTS,
@@ -91,7 +96,7 @@ interface ChatResponse {
 
 const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -191,6 +196,17 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       LEFTOVERS_SCHEMA,
     );
     return { grams: parseLeftovers(json, request.names.length), modelId, usage };
+  }
+
+  async reviewWeek(request: Parameters<WeekReviewer['reviewWeek']>[0]): ReturnType<WeekReviewer['reviewWeek']> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: weekReviewSystemPrompt(request.locale) },
+        { role: 'user', content: weekReviewUserText(request.summary, request.sex, request.ageYears) },
+      ],
+      WEEK_REVIEW_SCHEMA,
+    );
+    return { advice: parseWeekAdvice(json), modelId, usage };
   }
 
   async readActivity(request: { readonly text: string; readonly locale: Locale }): Promise<ActivityResult> {
@@ -379,6 +395,15 @@ export function parseLeftovers(json: unknown, count: number): number[] {
 }
 
 /** Validate and clamp to plausible ranges; the user sees and corrects the fields anyway. */
+/** At most three points each, empty strings dropped. */
+export function parseWeekAdvice(json: unknown): WeekAdvice {
+  if (!isObj(json)) throw new ProviderError('Week review output is not an object');
+  const points = (v: unknown) => (Array.isArray(v) ? v : []).flatMap((p: unknown) => (typeof p === 'string' && p.trim() ? [p.trim()] : [])).slice(0, 3);
+  const advice = { wentWell: points(json.wentWell), consider: points(json.consider) };
+  if (!advice.wentWell.length && !advice.consider.length) throw new ProviderError('Week review gave no advice');
+  return advice;
+}
+
 export function parseActivity(json: unknown): ActivityFields {
   if (!isObj(json)) throw new ProviderError('Activity output is not an object');
   const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));

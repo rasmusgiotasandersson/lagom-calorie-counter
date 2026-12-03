@@ -154,6 +154,14 @@ People log food in their native language, so localization is built in from the f
 - The weekly budget counts whatever is logged on every day, checked or not. Calorie figures everywhere mean what has been logged, stated as plain numbers without "at least" or similar qualifiers. An item without a food shows that on its own row.
 - **Reward.** The app shows progress for completed days. A day completed by filling gaps counts as much as one logged in full, and an honest "not complete" costs nothing already earned, since the reward must never make it attractive to tick the box untruthfully.
 
+### Week in review
+
+- Once a week has ended, the home screen shows it in a "Last week" card: average logged kcal a day against that week's target, and how many days were complete. It opens the week in review, which can step back through earlier weeks.
+- The review has three parts. Calories: the average, the target (none during the baseline), days logged and complete, and the change in trend weight. Nutrients: protein, fat, saturated fat, carbohydrate and free sugars as a share of energy, fibre and salt in grams a day, each against the Nordic Nutrition Recommendations 2023 (NNR2023, the Nordic health guidelines Livsmedelsverket builds on) and marked low, within or high. Advice: one to three things that went well and one to three concrete changes worth trying, the one with the biggest health gain first.
+- Nutrients are averaged over complete days only, since a half-logged day makes every nutrient look low, and only with at least three of them. A nutrient is left out when foods with no value for it make up more than a fifth of the energy; otherwise the foods without a value are taken to be like the rest.
+- Code works out the numbers. A model writes the advice from them and from the week's foods with their grams, since judging a food list against the food-based advice (vegetables and fruit, whole grain, fish, red and processed meat) is a judgement of meaning. It is calm and practical, never moralising, makes no medical claims, and leaves calories and weight to the rest of the app.
+- The advice is written once, when the review is first opened, and stored. If a meal of that week changes so that what the model saw changes, the stored advice shows as out of date with a button to write it again. Tested 2026-12-03 on a made-up week of Swedish everyday food: specific, sensible advice in Swedish, $0.0006 and 2.4 s per review.
+
 ### Weighing
 
 - Recommended: weigh daily, in the morning after the toilet and before eating or drinking. The user decides; the app uses whatever entries it gets, at any frequency and with gaps.
@@ -281,4 +289,5 @@ Languages beyond Swedish and English, social features, cloud sync, photo storage
 - What form the progress for completed days takes.
 - Weight entry UX: the screen for entering weight and showing the trend.
 - How far the adapted daily target may rise when the user has eaten little early in the week. Provisional: 30% above the plain target.
+- The NNR2023 values the week in review uses, taken from summaries since the report's site refuses automated reading, to be checked against the report: protein 10-20% of energy (15-25% from 65), fat 25-40%, saturated fat under 10%, carbohydrate 45-60%, free sugars under 10%, fibre at least 3 g per MJ, sodium at most 2.3 g a day (5.75 g salt).
 - Recipe cache (saved decompositions of composite dishes, so the same dish needs no new model call): shared across users (needs care) or per-user only.

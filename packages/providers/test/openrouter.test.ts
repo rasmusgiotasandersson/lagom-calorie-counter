@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OpenRouterModel, ProviderError, parseActivity, parseJsonContent, parseLeftovers, parseLinks, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseLeftovers, parseLinks, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -134,5 +134,14 @@ describe('leftovers and activity parsing', () => {
       work: 'seated',
       sessions: [{ label: 'gym', minutes: 60, timesPerWeek: 2, intensity: 'moderate', countedInSteps: false }],
     });
+  });
+});
+
+describe('parseWeekAdvice', () => {
+  it('keeps up to three non-empty points of each kind', () => {
+    expect(parseWeekAdvice({ wentWell: [' Gröt ', '', 3], consider: ['a', 'b', 'c', 'd'] })).toEqual({ wentWell: ['Gröt'], consider: ['a', 'b', 'c'] });
+  });
+  it('refuses an answer with no advice', () => {
+    expect(() => parseWeekAdvice({ wentWell: [], consider: [] })).toThrow(ProviderError);
   });
 });
