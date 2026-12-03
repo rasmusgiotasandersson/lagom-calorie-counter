@@ -339,6 +339,10 @@ export const source = {
     text: 'Could not reach the model. Check your connection and try again.',
     note: 'Error shown when the request to the AI service failed or timed out because of the network. Short, calm. Up to two lines.',
   },
+  'error.app': {
+    text: 'Something went wrong in the app. Try again.',
+    note: 'Error shown when the step failed on the phone itself (for example its local database), not at the AI service or the network. Short, calm. One or two lines.',
+  },
   'error.server': {
     text: 'The model returned an error. Try again.',
     note: 'Error shown when the AI service answered with an unexpected error. Short, neutral. One or two lines.',

@@ -82,6 +82,7 @@
   "error.invalidKey": "OpenRouter avvisade din nyckel. Kontrollera den i inställningarna.",
   "error.noCredits": "Ditt OpenRouter-konto har slut på krediter. Fyll på krediter på openrouter.ai och försök igen.",
   "error.network": "Det gick inte att nå modellen. Kontrollera din anslutning och försök igen.",
+  "error.app": "Något gick fel i appen. Försök igen.",
   "error.server": "Modellen svarade med ett fel. Försök igen.",
   "item.name": "Livsmedel",
   "item.chooseFood": "Välj livsmedel",

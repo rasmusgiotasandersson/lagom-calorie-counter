@@ -11,6 +11,11 @@ describe('classifyError', () => {
     expect(classifyError(new ProviderError('x', 503))).toBe('network');
     expect(classifyError(new ProviderError('x', 400))).toBe('server');
     expect(classifyError(new TypeError('Network request failed'))).toBe('network');
+    expect(classifyError(Object.assign(new Error('Aborted'), { name: 'AbortError' }))).toBe('network');
+  });
+  it('does not blame the connection for a failure on the phone', () => {
+    expect(classifyError(new Error('Error code 5: database is locked'))).toBe('app');
+    expect(isRetryable('app')).toBe(true);
   });
   it('retries only transient failures', () => {
     expect(isRetryable('network')).toBe(true);
