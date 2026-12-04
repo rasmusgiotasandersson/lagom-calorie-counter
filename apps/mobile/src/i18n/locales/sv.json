@@ -341,5 +341,7 @@
   "lastWeek.average": "{{kcal}} kcal per dag i snitt",
   "lastWeek.averageTarget": "{{kcal}} kcal per dag i snitt, mot ett mål på {{target}}",
   "lastWeek.complete": "{{done}} av {{total}} dagar kompletta",
-  "lastWeek.open": "Veckan i sammandrag"
+  "lastWeek.open": "Veckan i sammandrag",
+  "week.advice.fixes": "Näringsämne för näringsämne",
+  "week.nutrients.mostlyFrom": "Mest från: {{foods}}"
 }

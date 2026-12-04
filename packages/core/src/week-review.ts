@@ -50,6 +50,8 @@ export interface MeasureResult {
    * probably enough but below what covers nearly everyone. high: over the range or UL.
    */
   readonly status: 'low' | 'under' | 'ok' | 'high';
+  /** The foods that supplied most of it this week, largest first, with their share of the total (0-1). At most three. */
+  readonly sources: readonly { readonly name: string; readonly share: number }[];
 }
 
 export interface WeekSummary {
@@ -218,14 +220,19 @@ export function weekSummary(input: WeekSummaryInput): WeekSummary {
       // Per item, so that one food without the value does not hide it for a whole meal. A sum needs every part.
       let amount = 0;
       let knownKcal = 0;
+      const byFood = new Map<string, { name: string; amount: number }>();
       for (const { meal } of onComplete)
         for (const item of meal.items) {
           const r = resolveItem(item, input.lookup);
           const vs = nutrients.map((n) => (r.incomplete.has(n) ? undefined : r.nutrients[n]));
           if (vs.some((v) => v === undefined)) continue;
-          amount += vs.reduce<number>((a, v) => a + v!, 0);
+          const v = vs.reduce<number>((a, x) => a + x!, 0);
+          amount += v;
           knownKcal += r.nutrients.ENERC_KCAL ?? 0;
+          const key = item.label.trim().toLowerCase();
+          byFood.set(key, { name: byFood.get(key)?.name ?? item.label.trim(), amount: (byFood.get(key)?.amount ?? 0) + v });
         }
+      const sources = amount > 0 ? [...byFood.values()].sort((a, b) => b.amount - a.amount).slice(0, 3).map((f) => ({ name: f.name, share: f.amount / amount })) : [];
       if (knownKcal < MIN_COVERAGE * totalKcal || knownKcal <= 0) {
         unknown.push(id);
         continue;
@@ -239,7 +246,7 @@ export function weekSummary(input: WeekSummaryInput): WeekSummary {
         : ref.low !== undefined && value < ref.low ? (ref.ar !== undefined ? 'under' : 'low')
         : ref.high !== undefined && value > ref.high ? 'high'
         : 'ok';
-      measures.push({ id, group, value, unit: kcalPerG ? 'E%' : (NUTRIENTS.find((d) => d.id === nutrients[0])!.unit as MeasureResult['unit']), ...ref, status });
+      measures.push({ id, group, value, unit: kcalPerG ? 'E%' : (NUTRIENTS.find((d) => d.id === nutrients[0])!.unit as MeasureResult['unit']), ...ref, status, sources });
     }
   }
 
@@ -273,6 +280,16 @@ export function weekSummary(input: WeekSummaryInput): WeekSummary {
 export interface WeekAdvice {
   readonly wentWell: readonly string[];
   readonly consider: readonly string[];
+  /**
+   * For each nutrient that is too little, too much, or out of range: a concrete change, with foods and amounts. One fix
+   * may cover several nutrients (fatty fish: vitamin D, omega-3, selenium). Absent in advice stored before fixes existed.
+   */
+  readonly fixes?: readonly WeekFix[];
+}
+
+export interface WeekFix {
+  readonly nutrients: readonly ReviewMeasure[];
+  readonly text: string;
 }
 
 export interface WeekReviewer {
@@ -288,7 +305,9 @@ export interface WeekReviewer {
  * model sees counts, rounded so that a gram here or there does not ask for new advice.
  */
 export function summaryFingerprint(s: WeekSummary): string {
+  // The first entry is the advice's version: raising it shows advice written by an earlier prompt as out of date.
   const text = JSON.stringify([
+    2,
     s.completeDays,
     s.measures.map((m) => [m.id, Number(m.value.toPrecision(2))]),
     s.foods.map((f) => [f.name, Math.round(f.grams / 10)]),

@@ -78,6 +78,12 @@ describe('weekSummary', () => {
     expect(at('male', 30).get('vitD')).toMatchObject({ unit: 'µg', status: 'low' });
     expect(at('male', 30).get('vitC')!.status).toBe('ok');
   });
+  it('names the foods a nutrient mostly came from', () => {
+    // Per day: 400 g bread gives 36 g protein, 100 g cheese 25 g.
+    const s = weekSummary(input({ meals: week.map((d) => meal(d, [['bread', 400], ['cheese', 100]])) }));
+    expect(s.measures.find((m) => m.id === 'protein')!.sources.map((x) => x.name)).toEqual(['bread', 'cheese']);
+    expect(s.measures.find((m) => m.id === 'protein')!.sources[0]!.share).toBeCloseTo(36 / (36 + 25));
+  });
   it('lists what too little of the energy has a value for, and needs every part of a sum', () => {
     const s = weekSummary(input({}));
     // Bread has no omega-3 parts, vitamins or minerals other than salt.

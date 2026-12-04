@@ -1335,6 +1335,14 @@ export const source = {
     text: 'Worth trying',
     note: 'Sub-heading above a list of gentle suggestions for the coming weeks, in the advice on the week in review screen. Friendly, not demanding. Max 20 characters.',
   },
+  'week.advice.fixes': {
+    text: 'Nutrient by nutrient',
+    note: 'Sub-heading above concrete fixes for specific nutrients that were too low or too high (each fix has the nutrient names above it), in the advice on the week in review screen. Max 24 characters.',
+  },
+  'week.nutrients.mostlyFrom': {
+    text: 'Mostly from: {{foods}}',
+    note: 'Small line under a nutrient that was too high this week, on the week in review screen, naming the logged foods it mostly came from. {{foods}} is a comma-separated list of food names as the user logged them.',
+  },
   'week.advice.writing': {
     text: 'Writing your review…',
     note: 'Status text shown with a spinner while the AI model writes the advice for the week on the week in review screen. Ends with an ellipsis character. Max 32 characters.',

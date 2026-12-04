@@ -165,6 +165,9 @@ export default function WeekScreen() {
                       <Text style={{ color: c.text, fontWeight: '600' }}>{t(`week.measure.${m.id}` as const)}</Text>
                       <Text style={{ color: c.text }}>{valueText(m)}</Text>
                       <Text style={{ color: c.muted }}>{rangeText(m)}</Text>
+                      {m.status === 'high' && m.sources.length > 0 ? (
+                        <Text style={{ color: c.muted }}>{t('week.nutrients.mostlyFrom', { foods: m.sources.map((s) => s.name).join(', ') })}</Text>
+                      ) : null}
                     </View>
                     <Text style={{ color: statusColor(m), fontWeight: '600' }}>{statusText(m)}</Text>
                   </View>
@@ -184,6 +187,17 @@ export default function WeekScreen() {
           <>
             {advice.advice.wentWell.length > 0 ? <Bullets title={t('week.advice.wentWell')} items={advice.advice.wentWell} /> : null}
             {advice.advice.consider.length > 0 ? <Bullets title={t('week.advice.consider')} items={advice.advice.consider} /> : null}
+            {advice.advice.fixes?.length ? (
+              <View style={{ gap: spacing.sm }}>
+                <Text style={{ color: c.text, fontWeight: '700' }}>{t('week.advice.fixes')}</Text>
+                {advice.advice.fixes.map((f, i) => (
+                  <View key={i} style={{ gap: 2 }}>
+                    <Text style={{ color: c.muted, fontWeight: '600' }}>{f.nutrients.map((n) => t(`week.measure.${n}` as const)).join(', ')}</Text>
+                    <Text style={{ color: c.text }}>{f.text}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </>
         ) : null}
         {advice.stale && !advice.busy ? (

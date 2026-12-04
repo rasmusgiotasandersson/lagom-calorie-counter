@@ -141,6 +141,13 @@ describe('parseWeekAdvice', () => {
   it('keeps up to three non-empty points of each kind', () => {
     expect(parseWeekAdvice({ wentWell: [' Gröt ', '', 3], consider: ['a', 'b', 'c', 'd'] })).toEqual({ wentWell: ['Gröt'], consider: ['a', 'b', 'c'] });
   });
+  it('keeps fixes for nutrients the summary shows, and drops one that names none of them', () => {
+    const a = parseWeekAdvice(
+      { wentWell: ['x'], consider: [], fixes: [{ nutrients: ['vitD', 'omega3', 'nonsense'], text: ' Lax två gånger i veckan. ' }, { nutrients: ['iron'], text: 'Mer bönor.' }, { nutrients: ['vitD'], text: ' ' }] },
+      ['vitD', 'omega3', 'salt'],
+    );
+    expect(a.fixes).toEqual([{ nutrients: ['vitD', 'omega3'], text: 'Lax två gånger i veckan.' }]);
+  });
   it('refuses an answer with no advice', () => {
     expect(() => parseWeekAdvice({ wentWell: [], consider: [] })).toThrow(ProviderError);
   });

@@ -33,6 +33,7 @@ import type {
   RecognizedItem,
   TokenUsage,
   VisionModel,
+  ReviewMeasure,
   WeekAdvice,
   WeekReviewer,
 } from '@scc/core';
@@ -206,7 +207,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       ],
       WEEK_REVIEW_SCHEMA,
     );
-    return { advice: parseWeekAdvice(json), modelId, usage };
+    return { advice: parseWeekAdvice(json, request.summary.measures.map((m) => m.id)), modelId, usage };
   }
 
   async readActivity(request: { readonly text: string; readonly locale: Locale }): Promise<ActivityResult> {
@@ -396,10 +397,19 @@ export function parseLeftovers(json: unknown, count: number): number[] {
 
 /** Validate and clamp to plausible ranges; the user sees and corrects the fields anyway. */
 /** At most three points each, empty strings dropped. */
-export function parseWeekAdvice(json: unknown): WeekAdvice {
+/** Fixes keep only nutrient ids the summary shows; a fix naming none of them is dropped. */
+export function parseWeekAdvice(json: unknown, shown: readonly ReviewMeasure[] = []): WeekAdvice {
   if (!isObj(json)) throw new ProviderError('Week review output is not an object');
   const points = (v: unknown) => (Array.isArray(v) ? v : []).flatMap((p: unknown) => (typeof p === 'string' && p.trim() ? [p.trim()] : [])).slice(0, 3);
-  const advice = { wentWell: points(json.wentWell), consider: points(json.consider) };
+  const known = new Set<string>(shown);
+  const fixes = (Array.isArray(json.fixes) ? json.fixes : [])
+    .flatMap((f: unknown) => {
+      if (!isObj(f) || typeof f.text !== 'string' || !f.text.trim() || !Array.isArray(f.nutrients)) return [];
+      const nutrients = [...new Set(f.nutrients.filter((n): n is ReviewMeasure => typeof n === 'string' && known.has(n)))];
+      return nutrients.length ? [{ nutrients, text: f.text.trim() }] : [];
+    })
+    .slice(0, 8);
+  const advice = { wentWell: points(json.wentWell), consider: points(json.consider), ...(fixes.length ? { fixes } : {}) };
   if (!advice.wentWell.length && !advice.consider.length) throw new ProviderError('Week review gave no advice');
   return advice;
 }

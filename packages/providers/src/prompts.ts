@@ -399,6 +399,7 @@ export function weekReviewSystemPrompt(locale: Locale): string {
     'Also judge the food list against the Nordic food-based advice: plenty of vegetables, fruit and berries (about 500-800 g a day together); whole grain rather than refined; legumes, nuts and seeds often; fish two to three times a week; little red meat (at most about 350 g cooked a week) and as little processed meat as possible; low-fat dairy; vegetable oils rather than butter; few sweets, sugary drinks, salty snacks and alcohol.',
     '- wentWell: one to three specific things that were good this week, tied to the numbers or foods.',
     '- consider: one to three concrete changes with the biggest health gain, each naming a food or habit from their week and a realistic swap or addition (e.g. "Swap the white bread at breakfast for a whole grain one: it lifts fibre, which was low."). The most important first.',
+    '- fixes: nutrient by nutrient, a concrete fix for every nutrient with status low or high, and also for those with status under when there are three or fewer low or high ones. Say what to eat more or less of, how much in portions people know with grams (a handful, about 30 g; two slices; a glass, 2 dl), and how often (e.g. "Salmon or mackerel for dinner twice a week, about 125 g each time: that covers most of your vitamin D and omega-3."). For too much of something, start from the foods it mostly came from this week (sources) and give a swap that keeps the meal. Prefer foods the person already eats or that fit their week. One fix may cover several nutrients when one change solves them together: list every nutrient id it addresses. Every fix gives an amount and how often. Each food a fix names must be a rich source of every nutrient it lists, in the Nordic diet (selenium and B12: fish, eggs, meat, dairy; calcium: milk, yoghurt, cheese or fortified plant drinks, more of them rather than other ones); split a fix rather than stretch it. Leave out under ones when there are more than three low or high. Do not state exact nutrient contents of foods; say "covers most of" or "about half of" instead. The most important first, at most eight. consider is the big picture; fixes need not repeat it word for word but may come back to the same food.',
     'Each point is one or two short sentences. Be calm and kind, never moralising, and make no medical claims or diagnoses. Do not comment on calories or weight unless the average is far from the target; the app handles those.',
     'Judge only what is logged. If few days are complete or the list is short, say so in one point instead of guessing.',
     'Answer with JSON only, matching the schema.',
@@ -411,10 +412,19 @@ export const WEEK_REVIEW_SCHEMA = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['wentWell', 'consider'],
+    required: ['wentWell', 'consider', 'fixes'],
     properties: {
       wentWell: { type: 'array', items: { type: 'string' } },
       consider: { type: 'array', items: { type: 'string' } },
+      fixes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['nutrients', 'text'],
+          properties: { nutrients: { type: 'array', items: { type: 'string' } }, text: { type: 'string' } },
+        },
+      },
     },
   },
 } as const;
@@ -429,12 +439,14 @@ export function weekReviewUserText(summary: WeekSummary, sex: FormulaSex, ageYea
     avgKcalPerLoggedDay: summary.avgKcal === undefined ? null : r(summary.avgKcal),
     targetKcal: summary.target === undefined ? null : r(summary.target),
     trendChangeKg: summary.trendChangeKg === undefined ? null : r(summary.trendChangeKg, 1),
+    // Where each nutrient came from this week, as percent of its total.
     nutrientsPerCompleteDay: summary.measures.map((m) => {
+      const sources = (x: typeof m) => x.sources.map((s) => `${s.name} ${Math.round(s.share * 100)}%`);
       const unit = m.unit === 'E%' ? 'percent of energy' : `${m.unit} a day`;
       const amount = (n: number | undefined) => (n === undefined ? null : Number(n.toPrecision(3)));
       return m.ar === undefined
-        ? { nutrient: m.id, value: amount(m.value), unit, recommended: { min: amount(m.low), max: amount(m.high) }, status: m.status }
-        : { nutrient: m.id, value: amount(m.value), unit, recommended: amount(m.low), averageRequirement: amount(m.ar), upperLimit: amount(m.high), status: m.status };
+        ? { nutrient: m.id, value: amount(m.value), unit, recommended: { min: amount(m.low), max: amount(m.high) }, status: m.status, sources: sources(m) }
+        : { nutrient: m.id, value: amount(m.value), unit, recommended: amount(m.low), averageRequirement: amount(m.ar), upperLimit: amount(m.high), status: m.status, sources: sources(m) };
     }),
     notSure: summary.unknown,
     foodsOnCompleteDays: summary.foods.map((f) => ({ name: f.name, grams: r(f.grams), kcal: r(f.kcal) })),
