@@ -12,7 +12,7 @@ import { addDays, type LocalDay } from './days';
 import type { Locale, Meal } from './model';
 import type { TokenUsage } from './ports';
 import { resolveItem, resolveMeal, type Lookup } from './resolve';
-import type { NutrientId } from './nutrients';
+import { NUTRIENTS, type NutrientId } from './nutrients';
 import type { FormulaSex } from './profile';
 
 /** Fewer complete days than this and the nutrient averages say too little to judge by. */
@@ -23,17 +23,33 @@ const KJ_PER_KCAL = 4.184;
 /** Foods sent to the model, largest share of energy first. */
 const MAX_FOODS = 40;
 
-export type ReviewMeasure = 'protein' | 'fat' | 'satFat' | 'carbs' | 'freeSugars' | 'fibre' | 'salt';
+export type ReviewMeasure =
+  | 'protein' | 'fat' | 'satFat' | 'carbs' | 'freeSugars' | 'fibre' | 'salt'
+  | 'mufa' | 'pufa' | 'omega3'
+  | 'vitA' | 'vitD' | 'vitE' | 'thiamin' | 'riboflavin' | 'niacin' | 'vitB6' | 'folate' | 'vitB12' | 'vitC'
+  | 'calcium' | 'phosphorus' | 'potassium' | 'magnesium' | 'iron' | 'zinc' | 'iodine' | 'selenium';
 
-/** One measure against its recommendation. `share` measures are percent of energy (E%); the others grams a day. */
+export type MeasureGroup = 'energy' | 'fat' | 'vitamin' | 'mineral';
+
+/**
+ * One measure against its reference. E% is percent of energy; the others are amounts a day. For energy nutrients and
+ * fats, low and high bound the recommended range. For vitamins and minerals, low is the recommended intake (RI, or AI
+ * where the evidence only allows an adequate intake), ar the average requirement (AR, provisional where NNR derives it
+ * from AI), and high the upper intake level (UL).
+ */
 export interface MeasureResult {
   readonly id: ReviewMeasure;
+  readonly group: MeasureGroup;
   readonly value: number;
-  readonly unit: 'E%' | 'g';
-  /** The recommended range; either end may be open. */
+  readonly unit: 'E%' | 'g' | 'mg' | 'µg';
   readonly low?: number;
   readonly high?: number;
-  readonly status: 'low' | 'ok' | 'high';
+  readonly ar?: number;
+  /**
+   * low: under the range, or for a vitamin or mineral under AR, where too little is likely. under: between AR and RI,
+   * probably enough but below what covers nearly everyone. high: over the range or UL.
+   */
+  readonly status: 'low' | 'under' | 'ok' | 'high';
 }
 
 export interface WeekSummary {
@@ -50,6 +66,8 @@ export interface WeekSummary {
   readonly trendChangeKg?: number;
   /** Over complete days; empty with fewer than MIN_COMPLETE_DAYS of them. */
   readonly measures: readonly MeasureResult[];
+  /** Measures left out because too much of the energy came from foods without a value for them. */
+  readonly unknown: readonly ReviewMeasure[];
   /** What was eaten on complete days, by name, largest share of energy first. */
   readonly foods: readonly { readonly name: string; readonly grams: number; readonly kcal: number }[];
 }
@@ -67,15 +85,27 @@ export interface WeekSummaryInput {
   readonly ageYears: number;
 }
 
+type Ref = { readonly low?: number; readonly high?: number; readonly ar?: number };
+type Sexed = readonly [women: number, men: number];
+
+/** Age bands of the NNR2023 tables: 18-24, 25-50, 51-70, over 70. Younger users get the first. */
+const band = (age: number): 0 | 1 | 2 | 3 => (age <= 24 ? 0 : age <= 50 ? 1 : age <= 70 ? 2 : 3);
+/** Women's and men's values; with no sex given, their mean. */
+const bySex = (v: Sexed, sex: FormulaSex): number => (sex === 'female' ? v[0] : sex === 'male' ? v[1] : (v[0] + v[1]) / 2);
+/** Per age band, women's and men's. */
+const byAge = (bands: readonly [Sexed, Sexed, Sexed, Sexed], age: number, sex: FormulaSex) => bySex(bands[band(age)], sex);
+
 /**
- * NNR2023 for adults (provisional until checked against the report itself, spec: Open questions). Protein 10-20 E%
- * (15-25 E% from 65), fat 25-40 E%, saturated fat under 10 E%, carbohydrate 45-60 E%, free sugars under 10 E%, fibre at
- * least 3 g per MJ, sodium at most 2.3 g a day (5.75 g salt).
+ * NNR2023 for adults, as in Livsmedelsverket's summary "Referensvärden för energi och näringsämnen" (tables 4, 5, 7-10,
+ * 12-16), read 2026-12-04, which Sweden has adopted as its official recommendations. Protein is 10-20 E% for all adults
+ * (18 E% is the planning target for older people, not a different range). Fibre is at least 3 g per MJ. Vitamin A's UL is for retinol alone, which the app does not total, and
+ * magnesium's for supplements, so neither is used. Iron for women to 50 assumes they menstruate (15 mg; 8 mg if not).
+ * Zinc assumes a mixed diet (phytate about 600 mg a day).
  */
-function reference(id: ReviewMeasure, ageYears: number, mj: number): { low?: number; high?: number } {
+function reference(id: ReviewMeasure, sex: FormulaSex, age: number, mj: number): Ref {
   switch (id) {
     case 'protein':
-      return ageYears >= 65 ? { low: 15, high: 25 } : { low: 10, high: 20 };
+      return { low: 10, high: 20 };
     case 'fat':
       return { low: 25, high: 40 };
     case 'satFat':
@@ -88,17 +118,82 @@ function reference(id: ReviewMeasure, ageYears: number, mj: number): { low?: num
       return { low: 3 * mj };
     case 'salt':
       return { high: 5.75 };
+    case 'mufa':
+      return { low: 10, high: 20 };
+    case 'pufa':
+      return { low: 5, high: 10 };
+    case 'omega3':
+      return { low: 1 };
+    case 'vitA':
+      return { low: byAge([[700, 800], [700, 800], [700, 800], [650, 750]], age, sex), ar: byAge([[540, 630], [540, 630], [530, 610], [510, 590]], age, sex) };
+    case 'vitD':
+      return { low: age >= 75 ? 20 : 10, ar: 7.5, high: 100 };
+    case 'vitE':
+      return { low: byAge([[10, 11], [10, 11], [9, 11], [9, 11]], age, sex), ar: bySex([8, 9], sex), high: 300 };
+    case 'thiamin':
+      return { low: 0.1 * mj, ar: 0.07 * mj };
+    case 'riboflavin':
+      return { low: 1.6, ar: 1.3 };
+    case 'niacin':
+      return { low: 1.6 * mj, ar: 1.3 * mj };
+    case 'vitB6':
+      return { low: byAge([[1.6, 1.8], [1.6, 1.8], [1.6, 1.8], [1.6, 1.7]], age, sex), ar: bySex([1.3, 1.5], sex), high: 12 };
+    case 'folate':
+      return { low: 330, ar: 250 };
+    case 'vitB12':
+      return { low: 4, ar: 3.2 };
+    case 'vitC':
+      return { low: bySex([95, 110], sex), ar: bySex([75, 90], sex) };
+    case 'calcium':
+      return { low: age <= 24 ? 1000 : 950, ar: age <= 24 ? 870 : 750, high: 2500 };
+    case 'phosphorus':
+      return { low: age <= 24 ? 550 : 520, ar: age <= 24 ? 440 : 420, high: 3000 };
+    case 'potassium':
+      return { low: 3500, ar: 2800 };
+    case 'magnesium':
+      return { low: bySex([300, 350], sex), ar: bySex([240, 280], sex) };
+    case 'iron':
+      return { low: byAge([[15, 9], [15, 9], [8, 9], [7, 9]], age, sex), ar: byAge([[9, 7], [9, 7], [6, 7], [6, 7]], age, sex), high: 60 };
+    case 'zinc':
+      return { low: byAge([[9.7, 12.7], [9.7, 12.7], [9.5, 12.4], [9.3, 12.1]], age, sex), ar: byAge([[8.1, 10.6], [8.1, 10.6], [7.9, 10.4], [7.7, 10.1]], age, sex), high: 25 };
+    case 'iodine':
+      return { low: 150, ar: 120, high: 600 };
+    case 'selenium':
+      return { low: byAge([[75, 90], [75, 90], [75, 90], [75, 85]], age, sex), ar: bySex([60, 70], sex), high: 255 };
   }
 }
 
-const SOURCES: Record<ReviewMeasure, { nutrient: NutrientId; kcalPerG?: number }> = {
-  protein: { nutrient: 'PROT', kcalPerG: 4 },
-  fat: { nutrient: 'FAT', kcalPerG: 9 },
-  satFat: { nutrient: 'FASAT', kcalPerG: 9 },
-  carbs: { nutrient: 'CHO', kcalPerG: 4 },
-  freeSugars: { nutrient: 'SUGFR', kcalPerG: 4 },
-  fibre: { nutrient: 'FIBT' },
-  salt: { nutrient: 'NACL' },
+/** Where each measure comes from: one nutrient, or a sum (omega-3); kcal per gram for those given as E%. */
+const SOURCES: Record<ReviewMeasure, { readonly nutrients: readonly NutrientId[]; readonly group: MeasureGroup; readonly kcalPerG?: number }> = {
+  protein: { nutrients: ['PROT'], group: 'energy', kcalPerG: 4 },
+  fat: { nutrients: ['FAT'], group: 'energy', kcalPerG: 9 },
+  carbs: { nutrients: ['CHO'], group: 'energy', kcalPerG: 4 },
+  freeSugars: { nutrients: ['SUGFR'], group: 'energy', kcalPerG: 4 },
+  fibre: { nutrients: ['FIBT'], group: 'energy' },
+  salt: { nutrients: ['NACL'], group: 'energy' },
+  satFat: { nutrients: ['FASAT'], group: 'fat', kcalPerG: 9 },
+  mufa: { nutrients: ['FAMS'], group: 'fat', kcalPerG: 9 },
+  pufa: { nutrients: ['FAPU'], group: 'fat', kcalPerG: 9 },
+  // Alpha-linolenic acid, EPA, DPA and DHA.
+  omega3: { nutrients: ['F18:3', 'F20:5', 'F22:5', 'F22:6'], group: 'fat', kcalPerG: 9 },
+  vitA: { nutrients: ['VITA'], group: 'vitamin' },
+  vitD: { nutrients: ['VITD'], group: 'vitamin' },
+  vitE: { nutrients: ['VITE'], group: 'vitamin' },
+  thiamin: { nutrients: ['THIA'], group: 'vitamin' },
+  riboflavin: { nutrients: ['RIBF'], group: 'vitamin' },
+  niacin: { nutrients: ['NIAEQ'], group: 'vitamin' },
+  vitB6: { nutrients: ['VITB6'], group: 'vitamin' },
+  folate: { nutrients: ['FOL'], group: 'vitamin' },
+  vitB12: { nutrients: ['VITB12'], group: 'vitamin' },
+  vitC: { nutrients: ['VITC'], group: 'vitamin' },
+  calcium: { nutrients: ['CA'], group: 'mineral' },
+  phosphorus: { nutrients: ['P'], group: 'mineral' },
+  potassium: { nutrients: ['K'], group: 'mineral' },
+  magnesium: { nutrients: ['MG'], group: 'mineral' },
+  iron: { nutrients: ['FE'], group: 'mineral' },
+  zinc: { nutrients: ['ZN'], group: 'mineral' },
+  iodine: { nutrients: ['ID'], group: 'mineral' },
+  selenium: { nutrients: ['SE'], group: 'mineral' },
 };
 
 export function weekSummary(input: WeekSummaryInput): WeekSummary {
@@ -114,29 +209,37 @@ export function weekSummary(input: WeekSummaryInput): WeekSummary {
   const onComplete = resolved.filter(({ meal }) => input.completed.has(meal.day));
   const totalKcal = onComplete.reduce((a, { r }) => a + (r.nutrients.ENERC_KCAL ?? 0), 0);
   const measures: MeasureResult[] = [];
+  const unknown: ReviewMeasure[] = [];
   if (complete.length >= MIN_COMPLETE_DAYS && totalKcal > 0) {
     const kcalPerDay = totalKcal / complete.length;
     const mj = (kcalPerDay * KJ_PER_KCAL) / 1000;
     for (const id of Object.keys(SOURCES) as ReviewMeasure[]) {
-      const { nutrient, kcalPerG } = SOURCES[id];
-      // Per item, so that one food without the value does not hide it for a whole meal.
-      let grams = 0;
+      const { nutrients, group, kcalPerG } = SOURCES[id];
+      // Per item, so that one food without the value does not hide it for a whole meal. A sum needs every part.
+      let amount = 0;
       let knownKcal = 0;
       for (const { meal } of onComplete)
         for (const item of meal.items) {
           const r = resolveItem(item, input.lookup);
-          const v = r.nutrients[nutrient];
-          if (v === undefined || r.incomplete.has(nutrient)) continue;
-          grams += v;
+          const vs = nutrients.map((n) => (r.incomplete.has(n) ? undefined : r.nutrients[n]));
+          if (vs.some((v) => v === undefined)) continue;
+          amount += vs.reduce<number>((a, v) => a + v!, 0);
           knownKcal += r.nutrients.ENERC_KCAL ?? 0;
         }
-      if (knownKcal < MIN_COVERAGE * totalKcal || knownKcal <= 0) continue;
+      if (knownKcal < MIN_COVERAGE * totalKcal || knownKcal <= 0) {
+        unknown.push(id);
+        continue;
+      }
       // Scaled up to all the energy, as if the foods without a value were like those with one.
-      const perDay = (grams * (totalKcal / knownKcal)) / complete.length;
+      const perDay = (amount * (totalKcal / knownKcal)) / complete.length;
       const value = kcalPerG ? (100 * perDay * kcalPerG) / kcalPerDay : perDay;
-      const ref = reference(id, input.ageYears, mj);
-      const status = ref.low !== undefined && value < ref.low ? 'low' : ref.high !== undefined && value > ref.high ? 'high' : 'ok';
-      measures.push({ id, value, unit: kcalPerG ? 'E%' : 'g', ...ref, status });
+      const ref = reference(id, input.sex, input.ageYears, mj);
+      const status =
+        ref.ar !== undefined && value < ref.ar ? 'low'
+        : ref.low !== undefined && value < ref.low ? (ref.ar !== undefined ? 'under' : 'low')
+        : ref.high !== undefined && value > ref.high ? 'high'
+        : 'ok';
+      measures.push({ id, group, value, unit: kcalPerG ? 'E%' : (NUTRIENTS.find((d) => d.id === nutrients[0])!.unit as MeasureResult['unit']), ...ref, status });
     }
   }
 
@@ -161,6 +264,7 @@ export function weekSummary(input: WeekSummaryInput): WeekSummary {
     ...(input.target !== undefined ? { target: input.target } : {}),
     ...(start && end ? { trendChangeKg: end.kg - start.kg } : {}),
     measures,
+    unknown,
     foods: [...foods.values()].sort((a, b) => b.kcal - a.kcal).slice(0, MAX_FOODS),
   };
 }
@@ -186,7 +290,7 @@ export interface WeekReviewer {
 export function summaryFingerprint(s: WeekSummary): string {
   const text = JSON.stringify([
     s.completeDays,
-    s.measures.map((m) => [m.id, Math.round(m.value)]),
+    s.measures.map((m) => [m.id, Number(m.value.toPrecision(2))]),
     s.foods.map((f) => [f.name, Math.round(f.grams / 10)]),
   ]);
   let h = 5381;

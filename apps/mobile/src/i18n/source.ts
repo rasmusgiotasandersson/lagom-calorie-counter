@@ -1175,6 +1175,154 @@ export const source = {
     text: 'High',
     note: 'Status word next to a nutrient whose weekly average is above the recommended range, on the week in review screen. Calm and neutral, not a warning. One word, max 10 characters.',
   },
+  'week.measure.mufa': {
+    text: 'Monounsaturated fat',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.pufa': {
+    text: 'Polyunsaturated fat',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.omega3': {
+    text: 'Omega-3 fatty acids',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.vitA': {
+    text: 'Vitamin A',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.vitD': {
+    text: 'Vitamin D',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.vitE': {
+    text: 'Vitamin E',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.thiamin': {
+    text: 'Thiamin (B1)',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.riboflavin': {
+    text: 'Riboflavin (B2)',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.niacin': {
+    text: 'Niacin (B3)',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.vitB6': {
+    text: 'Vitamin B6',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.folate': {
+    text: 'Folate',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.vitB12': {
+    text: 'Vitamin B12',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.vitC': {
+    text: 'Vitamin C',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.calcium': {
+    text: 'Calcium',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.phosphorus': {
+    text: 'Phosphorus',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.potassium': {
+    text: 'Potassium',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.magnesium': {
+    text: 'Magnesium',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.iron': {
+    text: 'Iron',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.zinc': {
+    text: 'Zinc',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.iodine': {
+    text: 'Iodine',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.measure.selenium': {
+    text: 'Selenium',
+    note: 'Name of a nutrient in the nutrient list on the week in review screen. Max 20 characters.',
+  },
+  'week.group.energy': {
+    text: 'Energy nutrients',
+    note: 'Sub-heading above the protein, fat, carbohydrate, sugar, fibre and salt rows on the week in review screen. Short, max 28 characters.',
+  },
+  'week.group.fat': {
+    text: 'Fats',
+    note: 'Sub-heading above the rows for types of fat (monounsaturated, polyunsaturated, omega-3) on the week in review screen. One word.',
+  },
+  'week.group.vitamin': {
+    text: 'Vitamins',
+    note: 'Sub-heading above the vitamin rows on the week in review screen. One word.',
+  },
+  'week.group.mineral': {
+    text: 'Minerals',
+    note: 'Sub-heading above the mineral rows on the week in review screen. One word.',
+  },
+  'week.unit.mg': {
+    text: 'mg',
+    note: 'The abbreviation for milligrams as used next to a number on the week in review screen.',
+  },
+  'week.unit.ug': {
+    text: 'µg',
+    note: 'The abbreviation for micrograms as used next to a number on the week in review screen.',
+  },
+  'week.value.mg': {
+    text: '{{value}} mg a day',
+    note: 'A nutrient\'s average amount per day in milligrams on the week in review screen. {{value}} is a number formatted for the locale, at most two significant digits.',
+  },
+  'week.value.ug': {
+    text: '{{value}} µg a day',
+    note: 'A nutrient\'s average amount per day in micrograms on the week in review screen. {{value}} is a number formatted for the locale, at most two significant digits.',
+  },
+  'week.range.recommended': {
+    text: 'recommended {{low}} {{unit}}',
+    note: 'The recommended daily intake of a vitamin or mineral on the week in review screen. {{low}} is a number formatted for the locale; {{unit}} is "mg" or "µg" (or "g"). Lower case, short.',
+  },
+  'week.range.limit': {
+    text: 'upper limit {{high}} {{unit}}',
+    note: 'The upper safe intake limit of a vitamin or mineral, shown only when the user\'s average is above it, on the week in review screen. {{high}} is a number formatted for the locale; {{unit}} is "mg" or "µg". Lower case, short.',
+  },
+  'week.status.tooLittle': {
+    text: 'Too little',
+    note: 'Status word next to a vitamin or mineral whose weekly average is below the average requirement, so too little is likely, on the week in review screen. Calm and factual, not alarming. Max 12 characters.',
+  },
+  'week.status.under': {
+    text: 'A little low',
+    note: 'Status word next to a vitamin or mineral whose weekly average is above the average requirement but below the recommended intake, on the week in review screen. Calm, mild. Max 12 characters.',
+  },
+  'week.status.enough': {
+    text: 'Enough',
+    note: 'Status word next to a vitamin or mineral whose weekly average reaches the recommended intake on the week in review screen. Calm and neutral. Max 14 characters.',
+  },
+  'week.status.tooMuch': {
+    text: 'Too much',
+    note: 'Status word next to a vitamin or mineral whose weekly average is above the upper safe limit on the week in review screen. Calm and factual, not alarming. Max 12 characters.',
+  },
+  'week.nutrients.supplements': {
+    text: 'From food only: supplements aren\'t counted. The recommended intake covers nearly everyone; “A little low” is still above what half of people need.',
+    note: 'Small note under the vitamin and mineral rows on the week in review screen. “A little low” quotes the status word of that name, so use the same word as the translation of "A little low". Two short sentences.',
+  },
+  'week.nutrients.unknown': {
+    text: 'Too few values in the logged foods for: {{names}}.',
+    note: 'Small note at the end of the nutrient list on the week in review screen, naming nutrients left out because the logged foods lack data for them. {{names}} is a list of nutrient names joined for the locale, e.g. "Iodine, Selenium". One sentence.',
+  },
   'week.advice.title': {
     text: 'Advice',
     note: 'Heading of the card on the week in review screen with the written advice from the AI model about the week. One word.',

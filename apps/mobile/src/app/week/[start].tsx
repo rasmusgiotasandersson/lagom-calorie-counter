@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MIN_COMPLETE_DAYS, addDays, type LocalDay, type MeasureResult, type ReviewMeasure } from '@scc/core';
+import { MIN_COMPLETE_DAYS, addDays, type LocalDay, type MeasureResult } from '@scc/core';
 import { useData } from '../../data';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -21,15 +21,10 @@ const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 const fmtAmount = (n: number) => formatNumber(n, { maximumFractionDigits: n < 10 ? 1 : 0 });
 const fmtSigned = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
-const NAME_KEYS = {
-  protein: 'week.measure.protein',
-  fat: 'week.measure.fat',
-  satFat: 'week.measure.satFat',
-  carbs: 'week.measure.carbs',
-  freeSugars: 'week.measure.freeSugars',
-  fibre: 'week.measure.fibre',
-  salt: 'week.measure.salt',
-} as const satisfies Record<ReviewMeasure, string>;
+const GROUPS = ['energy', 'fat', 'vitamin', 'mineral'] as const;
+
+/** Vitamins and minerals in mg or µg: whole numbers from 100 up, otherwise two significant digits (0.65, 1.2, 12). */
+const fmtSmall = (n: number) => formatNumber(n, n >= 100 ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 2 });
 
 export default function WeekScreen() {
   const { t } = useTranslation();
@@ -108,14 +103,32 @@ export default function WeekScreen() {
   }
   if (!summary) return <ScrollView contentContainerStyle={container}>{nav}</ScrollView>;
 
+  const unitKey = { 'E%': 'week.unit.percent', g: 'week.unit.grams', mg: 'week.unit.mg', µg: 'week.unit.ug' } as const;
   const rangeText = (m: MeasureResult): string => {
-    const unit = t(m.unit === 'E%' ? 'week.unit.percent' : 'week.unit.grams');
-    const fmt = m.unit === 'E%' ? fmt0 : fmtAmount;
+    const unit = t(unitKey[m.unit]);
+    const fmt = m.unit === 'E%' ? fmt0 : m.unit === 'g' ? fmtAmount : fmtSmall;
+    if (m.ar !== undefined) {
+      if (m.status === 'high' && m.high !== undefined) return t('week.range.limit', { high: fmt(m.high), unit });
+      return t('week.range.recommended', { low: fmt(m.low ?? 0), unit });
+    }
     if (m.low !== undefined && m.high !== undefined) return t('week.range.between', { low: fmt(m.low), high: fmt(m.high), unit });
     if (m.low !== undefined) return t('week.range.atLeast', { low: fmt(m.low), unit });
     return t(m.unit === 'E%' ? 'week.range.under' : 'week.range.atMost', { high: fmt(m.high ?? 0), unit });
   };
-  const valueText = (m: MeasureResult) => (m.unit === 'E%' ? t('week.value.energy', { value: fmt0(m.value) }) : t('week.value.grams', { value: fmtAmount(m.value) }));
+  const valueText = (m: MeasureResult) => {
+    if (m.unit === 'E%') return t('week.value.energy', { value: fmt0(m.value) });
+    if (m.unit === 'g') return t('week.value.grams', { value: fmtAmount(m.value) });
+    return t(m.unit === 'mg' ? 'week.value.mg' : 'week.value.ug', { value: fmtSmall(m.value) });
+  };
+  const statusText = (m: MeasureResult) => {
+    if (m.ar === undefined) return t(`week.status.${m.status === 'under' ? 'low' : m.status}` as const);
+    return t({ low: 'week.status.tooLittle', under: 'week.status.under', ok: 'week.status.enough', high: 'week.status.tooMuch' }[m.status] as 'week.status.under');
+  };
+  const statusColor = (m: MeasureResult) => (m.status === 'ok' ? c.muted : m.status === 'under' ? c.text : c.warn);
+  const grouped = GROUPS.map((g) => ({ group: g, measures: summary.measures.filter((m) => m.group === g) })).filter((g) => g.measures.length > 0);
+  const hasMicro = grouped.some((g) => g.group === 'vitamin' || g.group === 'mineral');
+  // A plain comma list: Hermes does not reliably have Intl.ListFormat.
+  const unknownNames = summary.unknown.map((id) => t(`week.measure.${id}` as const)).join(', ');
 
   const k = advice.error;
   return (
@@ -143,16 +156,23 @@ export default function WeekScreen() {
           <Text style={{ color: c.muted }}>{t('week.nutrients.need', { count: MIN_COMPLETE_DAYS })}</Text>
         ) : (
           <>
-            {summary.measures.map((m) => (
-              <View key={m.id} style={[styles.measure, { borderColor: c.border }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontWeight: '600' }}>{t(NAME_KEYS[m.id])}</Text>
-                  <Text style={{ color: c.text }}>{valueText(m)}</Text>
-                  <Text style={{ color: c.muted }}>{rangeText(m)}</Text>
-                </View>
-                <Text style={{ color: m.status === 'ok' ? c.muted : c.warn, fontWeight: '600' }}>{t(`week.status.${m.status}` as const)}</Text>
+            {grouped.map(({ group, measures }) => (
+              <View key={group}>
+                <Text style={[styles.subheading, { color: c.muted }]}>{t(`week.group.${group}` as const)}</Text>
+                {measures.map((m) => (
+                  <View key={m.id} style={[styles.measure, { borderColor: c.border }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: '600' }}>{t(`week.measure.${m.id}` as const)}</Text>
+                      <Text style={{ color: c.text }}>{valueText(m)}</Text>
+                      <Text style={{ color: c.muted }}>{rangeText(m)}</Text>
+                    </View>
+                    <Text style={{ color: statusColor(m), fontWeight: '600' }}>{statusText(m)}</Text>
+                  </View>
+                ))}
               </View>
             ))}
+            {hasMicro ? <Text style={{ color: c.muted }}>{t('week.nutrients.supplements')}</Text> : null}
+            {summary.unknown.length > 0 ? <Text style={{ color: c.muted }}>{t('week.nutrients.unknown', { names: unknownNames })}</Text> : null}
             <Text style={{ color: c.muted }}>{t('week.nutrients.basis', { days: summary.completeDays })}</Text>
           </>
         )}
@@ -208,6 +228,7 @@ function Bullets({ title, items }: { title: string; items: readonly string[] }) 
 
 const styles = StyleSheet.create({
   heading: { fontSize: 18, fontWeight: '700' },
+  subheading: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: spacing.sm },
   measure: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   busy: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bullet: { flexDirection: 'row', gap: spacing.sm },

@@ -393,7 +393,9 @@ export const ESTIMATE_SCHEMA = {
 export function weekReviewSystemPrompt(locale: Locale): string {
   return [
     `You review one week of a person's logged eating and write short, practical advice in ${languageName(locale)}, addressed to them as "you".`,
-    'You get: how many days were logged and marked complete, average kcal a day against their target, the change in their weight trend, nutrients averaged over complete days compared with the Nordic Nutrition Recommendations 2023 (status low, ok or high), and the foods eaten on complete days with grams and kcal for the week.',
+    'You get: how many days were logged and marked complete, average kcal a day against their target, the change in their weight trend, nutrients averaged over complete days compared with the Nordic Nutrition Recommendations 2023, and the foods eaten on complete days with grams and kcal for the week.',
+    'Nutrient status: for energy nutrients and fats, low, ok or high against the recommended range. For vitamins and minerals, recommended is the recommended intake, which covers nearly everyone, averageRequirement is what half of people need, and upperLimit the most that is safe: low means under the average requirement, where too little is likely; under means between the two, probably enough for most; high means over the upper limit. A low vitamin or mineral matters more than an under one; mention an under one only when nothing more important is left. Name foods from the Nordic diet that supply it, preferably ones that also fit the other advice. notSure lists nutrients the logged foods had too few values for: say nothing about those.',
+    'The numbers are from food alone: supplements are not logged. Vitamin D is hard to reach from food, especially in winter; if it is low, suggest fatty fish and fortified dairy or spreads, and add that a vitamin D supplement is commonly advised in the Nordic winter, without dosing.',
     'Also judge the food list against the Nordic food-based advice: plenty of vegetables, fruit and berries (about 500-800 g a day together); whole grain rather than refined; legumes, nuts and seeds often; fish two to three times a week; little red meat (at most about 350 g cooked a week) and as little processed meat as possible; low-fat dairy; vegetable oils rather than butter; few sweets, sugary drinks, salty snacks and alcohol.',
     '- wentWell: one to three specific things that were good this week, tied to the numbers or foods.',
     '- consider: one to three concrete changes with the biggest health gain, each naming a food or habit from their week and a realistic swap or addition (e.g. "Swap the white bread at breakfast for a whole grain one: it lifts fibre, which was low."). The most important first.',
@@ -427,7 +429,14 @@ export function weekReviewUserText(summary: WeekSummary, sex: FormulaSex, ageYea
     avgKcalPerLoggedDay: summary.avgKcal === undefined ? null : r(summary.avgKcal),
     targetKcal: summary.target === undefined ? null : r(summary.target),
     trendChangeKg: summary.trendChangeKg === undefined ? null : r(summary.trendChangeKg, 1),
-    nutrientsPerCompleteDay: summary.measures.map((m) => ({ nutrient: m.id, value: r(m.value, 1), unit: m.unit === 'E%' ? 'percent of energy' : 'grams a day', recommended: { min: m.low ?? null, max: m.high ?? null }, status: m.status })),
+    nutrientsPerCompleteDay: summary.measures.map((m) => {
+      const unit = m.unit === 'E%' ? 'percent of energy' : `${m.unit} a day`;
+      const amount = (n: number | undefined) => (n === undefined ? null : Number(n.toPrecision(3)));
+      return m.ar === undefined
+        ? { nutrient: m.id, value: amount(m.value), unit, recommended: { min: amount(m.low), max: amount(m.high) }, status: m.status }
+        : { nutrient: m.id, value: amount(m.value), unit, recommended: amount(m.low), averageRequirement: amount(m.ar), upperLimit: amount(m.high), status: m.status };
+    }),
+    notSure: summary.unknown,
     foodsOnCompleteDays: summary.foods.map((f) => ({ name: f.name, grams: r(f.grams), kcal: r(f.kcal) })),
   });
 }
