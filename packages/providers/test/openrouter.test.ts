@@ -102,6 +102,41 @@ describe('prompts', () => {
     const items = [{ name: 'a', grams: 1, kind: 'primitive', repeats: 'b1' }, { name: 'b', grams: 1, kind: 'primitive', repeats: '' }, { name: 'c', grams: 1, kind: 'primitive', repeats: 'C1' }];
     expect(parseRecognition({ items }, earlier).map((i) => i.repeats)).toEqual([3, undefined, undefined]);
   });
+  it('list what the person usually has, with the rules for reading words and photos against it', () => {
+    const item = (label: string, grams: number) => ({ id: label, label, grams, via: 'live' as const, loggedAt: 1 });
+    const usual = [
+      { item: item('Annas Pepparkakor', 9), count: 14, words: [] },
+      { item: item('Bülow Lakrids', 10), count: 5, words: ['julkalendergodis', 'jul "x"'] },
+    ];
+    const earlier = { now: 'now', meals: [{ when: 'yesterday 12:00', text: 'julkalendergodis', items: [{ item: item('Bülow Lakrids', 10) }] }], usual };
+    const withWords = recognitionUserText([], 'pepparkaka', earlier);
+    expect(withWords).toContain('Meal A, yesterday 12:00 (they wrote: "julkalendergodis"): A1 Bülow Lakrids 10 g');
+    expect(withWords).toContain('U1 Annas Pepparkakor, usually 9 g, 14 times\n');
+    expect(withWords).toContain('U2 Bülow Lakrids, usually 10 g, 5 times, when they wrote "julkalendergodis", "jul \'x\'"');
+    expect(withWords).toContain('Read their words the way someone who knows their habits would');
+    expect(withWords).toContain('In the photo, when a food you see matches');
+    expect(withWords).toContain('For every other item, repeats is "".');
+    const photoOnly = recognitionUserText([], undefined, { ...earlier, meals: [] });
+    expect(photoOnly).toContain('U1 Annas Pepparkakor');
+    expect(photoOnly).not.toContain('Read their words');
+    expect(photoOnly).not.toContain('Meal A');
+    expect(photoOnly).toContain('In the photo, when a food you see matches');
+    expect(recallUserText('', [], earlier)).not.toContain('Meal A');
+    expect(recallUserText('', [], earlier)).toContain('U2 Bülow Lakrids');
+    expect(recallUserText('pepparkaka', [], earlier)).toContain('Read their words');
+    const items = [{ name: 'a', grams: 1, kind: 'primitive', repeats: 'u2' }, { name: 'b', grams: 1, kind: 'primitive', repeats: 'U3' }];
+    expect(parseRecognition({ items }, earlier).map((i) => i.repeats)).toEqual([3, undefined]);
+  });
+  it('asks for repeats from a photo alone when there are usual items', async () => {
+    const seen: { body?: any } = {};
+    const reply = { choices: [{ message: { content: '{"items":[]}' } }] };
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, reply, seen) });
+    const usual = [{ item: { id: 'a', label: 'Annas Pepparkakor', grams: 9, via: 'live' as const, loggedAt: 1 }, count: 3, words: [] }];
+    await model.recognize({ image, locale: 'sv', hints: [], earlier: { now: 'now', meals: [], usual } });
+    expect(JSON.stringify(seen.body.response_format)).toContain('repeats');
+    await model.recognize({ image, locale: 'sv', hints: [] });
+    expect(JSON.stringify(seen.body.response_format)).not.toContain('repeats');
+  });
   it('name the answer language', () => {
     expect(recognitionSystemPrompt('sv')).toContain('in Swedish');
     expect(recognitionSystemPrompt('en')).toContain('in English');

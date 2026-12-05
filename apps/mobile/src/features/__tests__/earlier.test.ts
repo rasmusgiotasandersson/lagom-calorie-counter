@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Meal } from '@scc/core';
-import { earlierOf } from '../earlier';
+import { earlierOf, loadEarlier, usualOf } from '../earlier';
 
 const meal = (id: string, eatenAt: number, labels: string[], over: Partial<Meal> = {}): Meal => ({
   id, eatenAt, day: '2026-11-27', createdAt: 1, updatedAt: 1,
@@ -26,5 +26,70 @@ describe('earlier meals', () => {
     const withRecipe = { ...m, items: [{ ...m.items[0]!, ref: { kind: 'recipe' as const, recipeId: 'r' } }] };
     expect(earlierOf([withRecipe], new Map([['r', r]]), now)!.meals[0]!.items[0]!.recipe).toBe(r);
     expect(earlierOf([], new Map(), now)).toBeUndefined();
+  });
+});
+
+describe('what the person usually has', () => {
+  const now = new Date(2026, 10, 27, 12, 0).getTime();
+  const DAY = 86_400_000;
+  const linked = (id: string, label: string, grams: number, foodId = `f:${label}`) => ({ id, label, grams, via: 'live' as const, loggedAt: 1, ref: { kind: 'food' as const, foodId } });
+  const m = (id: string, ago: number, items: ReturnType<typeof linked>[], over: Partial<Meal> = {}): Meal => ({ id, eatenAt: now - ago * DAY, day: '2026-11-20', createdAt: 1, updatedAt: 1, items, ...over });
+
+  it('groups by label, with the typical amount, the count and the words, most often first', () => {
+    const meals = [
+      m('a', 1, [linked('a1', 'Annas Pepparkakor', 9), linked('a2', 'Bülow Lakrids', 10)], { text: 'julkalendergodis' }),
+      m('b', 2, [linked('b1', ' annas pepparkakor ', 15)], { text: 'pepparkaka' }),
+      m('c', 3, [linked('c1', 'Annas Pepparkakor', 12), linked('c2', 'Annas Pepparkakor', 12), linked('c3', 'Bülow Lakrids', 10)], { text: 'julkalendergodis' }),
+      m('d', 4, [linked('d1', 'Annas Pepparkakor', 100)]),
+      m('e', 5, [linked('e1', 'Ensam', 5)]),
+    ];
+    const usual = usualOf(meals, new Map(), now);
+    expect(usual.map((u) => [u.item.label, u.count, u.item.grams, u.words])).toEqual([
+      ['Annas Pepparkakor', 4, 12, ['julkalendergodis', 'pepparkaka']],
+      ['Bülow Lakrids', 2, 10, ['julkalendergodis']],
+    ]);
+  });
+  it('skips unlinked, empty, weightless, deleted, future and edited items, keeps the order of a tie, and caps at 50', () => {
+    const unlinked = { id: 'u', label: 'Okänt', grams: 5, via: 'live' as const, loggedAt: 1 };
+    const meals = [
+      m('a', 1, [linked('a1', 'Old', 5), linked('a2', 'New', 5), linked('a3', 'Noll', 0), linked('a4', ' ', 5), unlinked as never]),
+      m('b', 2, [linked('b1', 'Old', 5), linked('b2', 'New', 5), linked('b3', 'Noll', 0), linked('b4', ' ', 5), unlinked as never]),
+      m('c', 3, [linked('c1', 'Gone', 5)], { deletedAt: 1 }),
+      m('d', 4, [linked('d1', 'Gone', 5)]),
+      m('f', -1, [linked('f1', 'Gone', 5)]),
+      m('g', 5, [linked('g1', 'Edited', 5)]),
+      m('h', 6, [linked('h1', 'Edited', 5)]),
+    ];
+    expect(usualOf(meals, new Map(), now, 'g').map((u) => u.item.label)).toEqual(['Old', 'New']);
+    const many = [...Array(2)].map((_, k) => m(`x${k}`, k + 1, [...Array(60)].map((_, i) => linked(`i${k}${i}`, `food ${i}`, 5))));
+    expect(usualOf(many, new Map(), now)).toHaveLength(50);
+  });
+  it('keeps the latest three distinct words, cut to 80 characters, and the dish of a recipe item', () => {
+    const r = { id: 'r', name: 'Skorpa', ingredients: [], createdAt: 1, updatedAt: 1 };
+    const dish = (id: string) => ({ id, label: 'Skorpa', grams: 30, via: 'live' as const, loggedAt: 1, ref: { kind: 'recipe' as const, recipeId: 'r' } });
+    const meals = ['a', 'b', 'a', 'c', 'd'].map((t, k) => ({ ...m(`m${k}`, k + 1, []), items: [dish(`i${k}`)], text: t === 'a' && k === 0 ? 'x'.repeat(100) : t }));
+    const [u] = usualOf(meals, new Map([['r', r]]), now);
+    expect(u!.recipe).toBe(r);
+    expect(u!.words).toEqual(['x'.repeat(80), 'b', 'a']);
+  });
+  it('puts the words of a recent meal on it', () => {
+    const e = earlierOf([m('a', 0.1, [linked('a1', 'Skorpa', 20)], { text: 'skorpa' })], new Map(), now)!;
+    expect(e.meals[0]!.text).toBe('skorpa');
+  });
+  it('reads sixty days, shows only the last week as meals, and gives usual items alone when nothing is recent', async () => {
+    const asked: string[] = [];
+    const today = '2026-11-27';
+    const meals = [
+      { ...m('a', 20, [linked('a1', 'Gröt', 200)]), day: '2026-11-07' },
+      { ...m('b', 21, [linked('b1', 'Gröt', 200)]), day: '2026-11-06' },
+    ];
+    const data = { mealsInDays: async (from: string, to: string) => (asked.push(from, to), meals), getRecipes: async () => new Map() } as never;
+    const e = await loadEarlier(data, now);
+    expect(asked).toEqual(['2026-09-28', '2026-11-28']);
+    expect(e!.meals).toEqual([]);
+    expect(e!.usual!.map((u) => u.item.label)).toEqual(['Gröt']);
+    const recent = await loadEarlier({ mealsInDays: async () => [{ ...meals[0]!, day: today }, { ...meals[1]!, day: today }], getRecipes: async () => new Map() } as never, now);
+    expect(recent!.meals).toHaveLength(2);
+    expect(await loadEarlier({ mealsInDays: async () => [], getRecipes: async () => new Map() } as never, now)).toBeUndefined();
   });
 });

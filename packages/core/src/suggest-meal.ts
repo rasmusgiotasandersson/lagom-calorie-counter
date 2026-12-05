@@ -408,7 +408,7 @@ async function linkFoods(
 
 /**
  * An earlier item the user's words refer back to, copied with its food, or with a copy of its dish so that editing one
- * meal never changes the other. The amount is the model's: the earlier one times how many now.
+ * meal never changes the other. The amount is given: the model's own for words, the corrected photo weight for a photo.
  */
 function repeated(deps: ResolveDeps, from: EarlierItem, item: MealItem, grams: number): { item: MealItem; recipe?: Recipe } | undefined {
   const ref = from.item.ref;
@@ -433,13 +433,13 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   /** What the model judged an item weighs, from a photo or from words; none when the words state it. */
   const seenGrams = (i: number, item: MealItem): number | undefined => (recognition.items[i]!.amountFrom === 'stated' ? undefined : item.grams);
   // Amounts the model judged, from a photo or from words, scaled by what the user logged for the same food before, in
-  // place of the general correction. Stated amounts, package sizes and repeats of an earlier item are known rather than
-  // judged; a package whose amount is still the judged one (a loose biscuit of a known brand, no count) learns like any food.
+  // place of the general correction. Stated amounts, package sizes and repeats by words are known rather than
+  // judged (a repeat judged from a photo is corrected like any food); a package whose amount is still the judged one (a loose biscuit of a known brand, no count) learns like any food.
   const past = deps.pastAmounts ? await deps.pastAmounts().catch(() => []) : [];
   const learn = (item: MealItem, i: number): MealItem => {
     const r = recognition.items[i]!;
     const sized = r.pack !== undefined && item.grams !== base[i]!.grams;
-    if (!past.length || r.amountFrom === 'stated' || sized || r.repeats !== undefined || item.suggested === undefined) return item;
+    if (!past.length || r.amountFrom === 'stated' || sized || (r.repeats !== undefined && (r.amountFrom ?? 'photo') !== 'photo') || item.suggested === undefined) return item;
     const prior = (r.amountFrom ?? 'photo') === 'photo' ? deps.profile.gramsFactor : 1;
     const f = learnedFactor(past, item, recognition.modelId, prior);
     return f === undefined ? item : { ...item, grams: Math.round(item.suggested.grams * f) };
@@ -451,7 +451,9 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       const { kind, pack, repeats } = recognition.items[i]!;
       const from = repeats !== undefined ? before[repeats - 1] : undefined;
       if (from) {
-        const r = repeated(deps, from, item, recognition.items[i]!.grams);
+        // Judged from the photo: the weight gets the same corrections as any food. Stated or from words: the model's own.
+        const grams = (recognition.items[i]!.amountFrom ?? 'photo') === 'photo' ? learn(item, i).grams : recognition.items[i]!.grams;
+        const r = repeated(deps, from, item, grams);
         if (r) {
           if (r.recipe) recipes.push(r.recipe);
           return { done: { item: r.item, kind, candidates: [] } };

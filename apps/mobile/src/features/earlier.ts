@@ -1,11 +1,21 @@
-/** The user's recent meals, for words that refer back to one ("en till skorpa"). */
+/**
+ * What the model may read the person's words and photos against: their recent meals, for words that refer back to
+ * one ("en till skorpa"), and what they usually have, for what their words and photos usually mean.
+ */
 
-import { addDays, dayOf, type Earlier, type Meal, type Recipe } from '@scc/core';
+import { addDays, dayOf, type Earlier, type EarlierItem, type Meal, type Recipe, type UsualItem } from '@scc/core';
 import type { AppData } from '../data';
 
 /** A week back, at most this many meals: enough for "the same as on Monday", a few hundred tokens. */
 const DAYS = 7;
 const MEALS = 12;
+/** What is usual is read over this many days, so that a habit from a few weeks back still counts. */
+const USUAL_DAYS = 60;
+const USUAL_ITEMS = 50;
+/** The typical amount is the median of this many latest instances. */
+const TYPICAL_OF = 5;
+const WORDS = 3;
+const WORDS_LENGTH = 80;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 // In English whatever the app's language: the prompt is English, and these words need no working out.
@@ -25,29 +35,74 @@ export function whenText(at: number, now: number): string {
   return `${days === 0 ? 'today' : days === 1 ? 'yesterday' : date(d)} ${clock(d)}`;
 }
 
+const kept = (m: Meal, now: number, exclude?: string) => m.id !== exclude && m.deletedAt === undefined && m.eatenAt <= now;
+const median = (xs: readonly number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  const h = s.length >> 1;
+  return s.length % 2 ? s[h]! : (s[h - 1]! + s[h]!) / 2;
+};
+const entry = (item: Meal['items'][number], recipes: ReadonlyMap<string, Recipe>): EarlierItem => {
+  const recipe = item.ref?.kind === 'recipe' ? recipes.get(item.ref.recipeId) : undefined;
+  return recipe ? { item, recipe } : { item };
+};
+
 /** Newest first; the meal being edited is left out, so its own words cannot refer to itself. */
 export function earlierOf(meals: readonly Meal[], recipes: ReadonlyMap<string, Recipe>, now: number, exclude?: string): Earlier | undefined {
   const recent = meals
-    .filter((m) => m.id !== exclude && m.deletedAt === undefined && m.eatenAt <= now)
+    .filter((m) => kept(m, now, exclude))
     .sort((a, b) => b.eatenAt - a.eatenAt)
     .slice(0, MEALS)
     .map((m) => ({
       when: whenText(m.eatenAt, now),
-      items: m.items
-        .filter((i) => i.grams > 0 && i.label.trim())
-        .map((item) => {
-          const recipe = item.ref?.kind === 'recipe' ? recipes.get(item.ref.recipeId) : undefined;
-          return recipe ? { item, recipe } : { item };
-        }),
+      ...(m.text ? { text: m.text } : {}),
+      items: m.items.filter((i) => i.grams > 0 && i.label.trim()).map((item) => entry(item, recipes)),
     }))
     .filter((m) => m.items.length > 0);
   return recent.length ? { now: nowText(now), meals: recent } : undefined;
 }
 
+/**
+ * What the person has in at least two meals, most often first: grouped by label, with the typical amount, how often,
+ * and the words they wrote for the meals it was in. Only linked items count, since only those can be copied. The meal
+ * being edited is left out.
+ */
+export function usualOf(meals: readonly Meal[], recipes: ReadonlyMap<string, Recipe>, now: number, exclude?: string): UsualItem[] {
+  const groups = new Map<string, { at: number; item: Meal['items'][number]; grams: number[]; meals: number; words: string[] }>();
+  for (const m of [...meals].filter((m) => kept(m, now, exclude)).sort((a, b) => b.eatenAt - a.eatenAt)) {
+    const seen = new Set<string>();
+    for (const item of m.items) {
+      const key = item.label.trim().toLowerCase();
+      if (!key || !(item.grams > 0) || !item.ref) continue;
+      const g = groups.get(key) ?? { at: m.eatenAt, item, grams: [], meals: 0, words: [] };
+      groups.set(key, g);
+      if (g.grams.length < TYPICAL_OF) g.grams.push(item.grams);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      g.meals++;
+      const text = m.text?.trim().slice(0, WORDS_LENGTH);
+      if (text && !g.words.includes(text) && g.words.length < WORDS) g.words.push(text);
+    }
+  }
+  return [...groups.values()]
+    .filter((g) => g.meals >= 2)
+    .sort((a, b) => b.meals - a.meals || b.at - a.at)
+    .slice(0, USUAL_ITEMS)
+    .map((g) => ({ ...entry({ ...g.item, grams: Math.round(median(g.grams)) }, recipes), count: g.meals, words: g.words }));
+}
+
 export async function loadEarlier(data: AppData, now: number, exclude?: string): Promise<Earlier | undefined> {
   // Calendar days are enough for a window; which day a meal counts toward does not matter here.
   const today = dayOf(now, 0);
-  const meals = await data.mealsInDays(addDays(today, -DAYS), addDays(today, 1));
-  const ids = meals.flatMap((m) => m.items.flatMap((i) => (i.ref?.kind === 'recipe' ? [i.ref.recipeId] : [])));
-  return earlierOf(meals, await data.getRecipes(ids), now, exclude);
+  const meals = await data.mealsInDays(addDays(today, -USUAL_DAYS), addDays(today, 1));
+  const ids = [...new Set(meals.flatMap((m) => m.items.flatMap((i) => (i.ref?.kind === 'recipe' ? [i.ref.recipeId] : []))))];
+  const recipes = await data.getRecipes(ids);
+  const recent = earlierOf(
+    meals.filter((m) => m.day >= addDays(today, -DAYS)),
+    recipes,
+    now,
+    exclude,
+  );
+  const usual = usualOf(meals, recipes, now, exclude);
+  if (!recent && usual.length === 0) return undefined;
+  return { now: nowText(now), meals: recent?.meals ?? [], ...(usual.length ? { usual } : {}) };
 }

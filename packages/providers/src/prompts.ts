@@ -56,24 +56,51 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
   ].join('\n');
 }
 
+const quoted = (s: string) => `"${s.replace(/"/g, "'")}"`;
+
+/** Whether `earlier` has anything to show: recent meals count only when the person's words may refer back to them. */
+export const hasEarlier = (earlier: Earlier | undefined, withWords: boolean): earlier is Earlier => !!earlier && ((withWords && earlier.meals.length > 0) || (earlier.usual?.length ?? 0) > 0);
+
 /**
- * The person's recent meals with every item numbered, so that words referring back to one ("en till skorpa") can be
- * answered with the item itself. Empty without any.
+ * What the person's words and photos are read against, every item numbered: their recent meals, so that words
+ * referring back to one ("en till skorpa") can be answered with the item itself (only with words), and what they usually
+ * have, so that "pepparkaka" means the gingerbread they always log, and a photo of it is named the same. Empty without any.
  */
-export function earlierText(earlier: Earlier | undefined): string[] {
-  if (!earlier?.meals.length) return [];
+export function earlierText(earlier: Earlier | undefined, withWords: boolean): string[] {
+  if (!hasEarlier(earlier, withWords)) return [];
   const labels = earlierLabels(earlier);
+  const out: string[] = [];
   let n = 0;
-  const meals = earlier.meals.map((m, i) => `Meal ${String.fromCharCode(65 + i)}, ${m.when}: ${m.items.map((e) => `${labels[n++]} ${e.item.label} ${Math.round(e.item.grams)} g`).join('; ')}`);
-  return [
-    `The person's recent meals, newest first. It is now ${earlier.now}.`,
-    ...meals,
-    'When their words refer back to something they had before (another one, more of, the same as; in Swedish "en till", "mer", "samma som igår"), list each earlier item it means with repeats set to its label (such as B2), its name as listed, and grams set to its earlier weight times how many now. A food that was eaten with something on or in it comes with it again: what was spread on it, topped on it, filled or poured in it (butter, cheese, jam, sauce, milk in coffee), unless the words say otherwise. So "en till skorpa", after a rusk with butter and cheese, repeats the rusk, the butter and the cheese. Nothing else from that meal comes along unless the words say so. Take the latest such meal unless the words say which. For every other item, repeats is "".',
-  ];
+  const meals = earlier.meals.map((m, i) => {
+    const line = `Meal ${String.fromCharCode(65 + i)}, ${m.when}${m.text ? ` (they wrote: ${quoted(m.text)})` : ''}: ${m.items.map((e) => `${labels[n++]} ${e.item.label} ${Math.round(e.item.grams)} g`).join('; ')}`;
+    return line;
+  });
+  if (withWords && meals.length) {
+    out.push(
+      `The person's recent meals, newest first. It is now ${earlier.now}.`,
+      ...meals,
+      'When their words refer back to something they had before (another one, more of, the same as; in Swedish "en till", "mer", "samma som igår"), list each earlier item it means with repeats set to its label (such as B2), its name as listed, and grams set to its earlier weight times how many now. A food that was eaten with something on or in it comes with it again: what was spread on it, topped on it, filled or poured in it (butter, cheese, jam, sauce, milk in coffee), unless the words say otherwise. So "en till skorpa", after a rusk with butter and cheese, repeats the rusk, the butter and the cheese. Nothing else from that meal comes along unless the words say so. Take the latest such meal unless the words say which.',
+    );
+  }
+  const usual = earlier.usual ?? [];
+  if (usual.length) {
+    out.push(
+      'What the person usually has, most often first, with how many times and in their own words:',
+      ...usual.map((u, i) => `U${i + 1} ${u.item.label}, usually ${Math.round(u.item.grams)} g, ${u.count} times${u.words.length ? `, when they wrote ${u.words.map(quoted).join(', ')}` : ''}`),
+    );
+    if (withWords) {
+      out.push(
+        'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean what those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give, or its usual weight when they give none. Words that say otherwise win: when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
+      );
+    }
+    out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, but judge the weight from the photo.');
+  }
+  out.push('For every other item, repeats is "".');
+  return out;
 }
 
 export function recognitionUserText(hints: readonly string[], note?: string, earlier?: Earlier): string {
-  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`, ...earlierText(earlier)] : [])];
+  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`] : []), ...earlierText(earlier, !!note)];
   if (hints.length === 0) return ask.join('\n');
   return [
     ...ask,
@@ -130,7 +157,7 @@ export function recallSystemPrompt(locale: Locale): string {
 export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier): string {
   return [
     `What the person wrote:\n${text.trim() || '(no text, see the photos)'}`,
-    ...(text.trim() && earlier?.meals.length ? [earlierText(earlier).join('\n')] : []),
+    ...(hasEarlier(earlier, text.trim() !== '') ? [earlierText(earlier, text.trim() !== '').join('\n')] : []),
     ...(hints.length ? [`For reference, the person often logs: ${hints.join('; ')}. These are hints for naming only.`] : []),
   ].join('\n\n');
 }

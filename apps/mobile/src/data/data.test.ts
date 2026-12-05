@@ -139,16 +139,6 @@ describe('meals', () => {
     await ctx.data.deleteMeal('b');
     expect(await ctx.data.firstDay()).toBe('2026-11-20');
   });
-
-  it('lists recent distinct item names, newest first, skipping deleted meals', async () => {
-    const m = (id: string, t: number, ...labels: string[]) => meal({ id, eatenAt: t, items: labels.map((l, i) => ({ id: `${id}${i}`, label: l, grams: 1, via: 'live', loggedAt: 1 })) });
-    await ctx.data.saveMeal(m('a', 100, 'Ägg', 'Bröd'), []);
-    await ctx.data.saveMeal(m('b', 200, 'Bröd', 'Ost'), []);
-    await ctx.data.saveMeal(m('c', 300, 'Gurka'), []);
-    await ctx.data.deleteMeal('c');
-    expect(await ctx.data.recentItemNames(10)).toEqual(['Bröd', 'Ost', 'Ägg']);
-    expect(await ctx.data.recentItemNames(2)).toEqual(['Bröd', 'Ost']);
-  });
 });
 
 const weight = (over: Partial<WeightEntry> = {}): WeightEntry => ({
@@ -288,6 +278,25 @@ describe('migrating a version 1 database', () => {
     }
     expect((await data.weights())[0]).toMatchObject({ id: 'w', day: '2026-11-20', morning: true, kg: 80 });
     expect(await data.firstDay()).toBe('2026-11-20');
+  });
+});
+
+describe('the words of a meal', () => {
+  it('round-trips, is cleared when absent, and is added by a migration to a database without it', async () => {
+    const { data, db } = await fresh();
+    await data.saveMeal(meal({ text: 'julkalendergodis' }), [recipe]);
+    expect((await data.getMeal('m1'))?.text).toBe('julkalendergodis');
+    const { text: _, ...without } = meal();
+    await data.saveMeal(without, []);
+    expect(await data.getMeal('m1')).not.toHaveProperty('text');
+
+    const old = openNodeDb();
+    const before = USER_MIGRATIONS.findIndex((m) => m.includes('ADD COLUMN text TEXT'));
+    await migrate(old, USER_MIGRATIONS.slice(0, before));
+    await old.run('INSERT INTO meals (id, eaten_at, day, created_at, updated_at) VALUES (?, 1, ?, 1, 1)', ['o', '2026-11-20']);
+    await prepareUserDb(old);
+    expect(await new SqlAppData(old, { search: async () => [], get: async () => undefined, getMany: async () => new Map<string, Food>() }, newId).getMeal('o')).not.toHaveProperty('text');
+    void db;
   });
 });
 

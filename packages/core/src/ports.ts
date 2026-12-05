@@ -43,18 +43,32 @@ export interface EarlierItem {
  */
 export interface Earlier {
   readonly now: string;
-  readonly meals: readonly { readonly when: string; readonly items: readonly EarlierItem[] }[];
+  /** `text` is the person's own words for the meal, when they wrote any. At most 20 meals, so that letters never reach U. */
+  readonly meals: readonly { readonly when: string; readonly text?: string; readonly items: readonly EarlierItem[] }[];
+  /** What the person has logged often over the last weeks, most often first: what their words and photos usually mean. */
+  readonly usual?: readonly UsualItem[];
 }
 
-/** Earlier items in the order they are numbered for the model. */
-export const earlierItems = (earlier: Earlier | undefined): readonly EarlierItem[] => earlier?.meals.flatMap((m) => m.items) ?? [];
+/** An item the person logs often. `item` is its latest instance, with the grams they typically have. */
+export interface UsualItem extends EarlierItem {
+  /** In how many meals it was logged. */
+  readonly count: number;
+  /** The person's own words for meals it was in, newest first, at most three. */
+  readonly words: readonly string[];
+}
+
+/** Earlier items in the order they are numbered for the model: the recent meals' items, then the usual ones. */
+export const earlierItems = (earlier: Earlier | undefined): readonly EarlierItem[] => [...(earlier?.meals.flatMap((m) => m.items) ?? []), ...(earlier?.usual ?? [])];
 
 /**
- * What the model calls an earlier item: the meal's letter and the item's place in it, "B2". Short labels tied to the
- * meal, since with one running count it pointed at the wrong item (2026-11-27). Up to 26 meals.
+ * What the model calls an earlier item: the meal's letter and the item's place in it, "B2"; usual items "U1", "U2"
+ * and so on. Short labels tied to the meal, since with one running count it pointed at the wrong item (2026-11-27).
+ * Up to 20 meals, so that no letter reaches U.
  */
-export const earlierLabels = (earlier: Earlier | undefined): readonly string[] =>
-  earlier?.meals.flatMap((m, i) => m.items.map((_, k) => `${String.fromCharCode(65 + i)}${k + 1}`)) ?? [];
+export const earlierLabels = (earlier: Earlier | undefined): readonly string[] => [
+  ...(earlier?.meals.flatMap((m, i) => m.items.map((_, k) => `${String.fromCharCode(65 + i)}${k + 1}`)) ?? []),
+  ...(earlier?.usual ?? []).map((_, i) => `U${i + 1}`),
+];
 
 export interface TokenUsage {
   readonly inputTokens: number;
@@ -85,7 +99,7 @@ export interface RecognitionRequest {
   readonly more?: readonly ImageInput[];
   /** Recently and frequently logged item names, passed as hints the photo overrides (spec: Context hints). */
   readonly hints: readonly string[];
-  /** Only with a note: what it may refer back to. */
+  /** What a note may refer back to (recent meals, only with a note) and what the person usually has (also for a photo alone). */
   readonly earlier?: Earlier;
 }
 

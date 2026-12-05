@@ -25,7 +25,7 @@ import { loadLookup, mergeLookup } from '../features/lookup';
 import { clearPendingPhoto, getPendingPhoto, type PendingPhoto } from '../features/pending-photo';
 import { allOptions, choicesOf } from '../features/products';
 import { keepSource } from '../features/photo-cache';
-import { newSource } from '../features/rerecognize';
+import { newSource, withWords } from '../features/rerecognize';
 import { useRecognize, useRerecognition } from '../features/use-recognition';
 import { EMPTY_LOOKUP } from '../features/totals';
 import { useProducts } from '../features/use-products';
@@ -135,13 +135,13 @@ export default function Review() {
     setSaveError(false);
     try {
       const mealDay = day ?? base.current.day;
-      const built = buildMeal({ ...base.current, day: mealDay }, state, Date.now(), t('item.name'));
+      const keep = rec.toKeep(typed);
+      const built = withWords(buildMeal({ ...base.current, day: mealDay }, state, Date.now(), t('item.name')), keep);
       // Logged for a day that had passed: what is logged now was eaten then, so it counts as filled in afterwards.
       const meal = today && mealDay < today ? { ...built, items: built.items.map((i) => (i.via === 'live' ? { ...i, via: 'recall' as const } : i)) } : built;
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
       await data.saveMeal(meal, recipes, products.toSave(state));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
-      const keep = rec.toKeep(typed);
       if (keep) await keepSource(meal.id, keep).catch(() => undefined);
       guard.leave();
       router.replace('/');

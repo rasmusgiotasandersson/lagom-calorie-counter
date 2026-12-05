@@ -307,4 +307,21 @@ describe('words that refer back to an earlier meal', () => {
     expect(s.items[0]!.item).toMatchObject({ label: 'Okänt' });
     expect(s.items[1]!.item).toMatchObject({ label: 'kokt potatis', ref: { kind: 'food', foodId: 'lmv:1' } });
   });
+
+  describe('usual items', () => {
+    const usualEarlier = { now: '2026-11-27 10:00', meals: [], usual: [{ item: { id: 'u', label: 'Annas Pepparkakor', grams: 9, ref: { kind: 'food' as const, foodId: 'product:42' }, ...at }, count: 14, words: ['pepparkaka'] }] };
+    const run = (amountFrom: 'photo' | 'words', grams: number, profile?: Partial<SuggestDeps['profile']>) =>
+      suggestFromRecall(
+        deps({ ...(profile ? { profile: { ...deps().profile, ...profile } } : {}), recall: { async recall() { return { modelId: 'v', usage, items: [{ name: 'pepparkaka', grams, confidence: 1, kind: 'primitive' as const, amountFrom, repeats: 1 }] }; } } } as Partial<SuggestDeps>) as SuggestDeps & { recall: never },
+        { text: 'pepparkaka', images: [], locale: 'sv', hints: [], earlier: usualEarlier },
+      );
+    it('copies the product it is, with the words\' own weight', async () => {
+      const s = await run('words', 20);
+      expect(s.items[0]!.item).toMatchObject({ label: 'Annas Pepparkakor', grams: 20, ref: { kind: 'food', foodId: 'product:42' } });
+    });
+    it('corrects a weight judged from a photo like any other, and keeps one from words', async () => {
+      expect((await run('photo', 20, { gramsFactor: 0.5 })).items[0]!.item.grams).toBe(10);
+      expect((await run('words', 20, { gramsFactor: 0.5 })).items[0]!.item.grams).toBe(20);
+    });
+  });
 });

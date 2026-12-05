@@ -58,6 +58,7 @@ import {
   activitySystemPrompt,
   decompositionSystemPrompt,
   decompositionUserText,
+  hasEarlier,
   itemSchema,
   leftoversUserText,
   recallSystemPrompt,
@@ -109,7 +110,8 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
   async recognize(request: RecognitionRequest): Promise<RecognitionResult> {
     const { image, locale, hints } = request;
     const note = request.note?.trim() || undefined;
-    const earlier = note && request.earlier?.meals.length ? request.earlier : undefined;
+    // Labels are read against the whole of it, so that a repeat's number is the one the resolution counts.
+    const earlier = hasEarlier(request.earlier, note !== undefined) ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recognitionSystemPrompt(locale, note !== undefined, request.packages) },
@@ -122,7 +124,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
           ],
         },
       ],
-      note || request.packages ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined }) : RECOGNITION_SCHEMA,
+      note || request.packages || earlier ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined }) : RECOGNITION_SCHEMA,
     );
     return { items: parseRecognition(json, earlier), modelId, usage };
   }
@@ -161,7 +163,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
   }
 
   async recall(request: RecallRequest): Promise<RecognitionResult> {
-    const earlier = request.text.trim() && request.earlier?.meals.length ? request.earlier : undefined;
+    const earlier = hasEarlier(request.earlier, request.text.trim() !== '') ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recallSystemPrompt(request.locale) },

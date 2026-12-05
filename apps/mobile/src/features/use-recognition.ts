@@ -67,14 +67,17 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
-      const hints = await data.recentItemNames(20);
       const deps = resolveDeps(data, model);
       const help = { details: detailsOf(source.photos), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
-      // Only words can refer back to an earlier meal; a failing read just leaves them out.
-      const earlier = note.trim() ? await loadEarlier(data, Date.now(), editing).catch(() => undefined) : undefined;
-      const more = earlier ? { earlier } : {};
+      // What the person usually has helps with words and photos alike; only words can refer back to an earlier meal. A
+      // failing read just leaves them out.
+      const loaded = await loadEarlier(data, Date.now(), editing).catch(() => undefined);
+      const earlier = loaded && (note.trim() ? loaded : { ...loaded, meals: [] });
+      const more = earlier && (earlier.meals.length || earlier.usual?.length) ? { earlier } : {};
+      // What they usually have supersedes the bare names they used to be hinted with.
+      const hints: readonly string[] = [];
       const images = source.photos.map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
       const suggestion =
         images[0]

@@ -98,6 +98,8 @@ export interface Meal extends RecordMeta {
   readonly items: readonly MealItem[];
   /** The model that produced the suggestion, if any. */
   readonly modelId?: string;
+  /** The user's own words for the meal as last used for recognition (not the generated corrections); absent when none. */
+  readonly text?: string;
 }
 
 export interface WeightEntry extends RecordMeta {

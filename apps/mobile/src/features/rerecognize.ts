@@ -3,7 +3,7 @@
  * the model about the user's changes, and how the new answer is combined with what the user set by hand.
  */
 
-import { withEatenShare, type MealItem, type MealSuggestion } from '@scc/core';
+import { withEatenShare, type Meal, type MealItem, type MealSuggestion } from '@scc/core';
 import { hasNewLabel, toEditItem, type EditItem, type EditorState } from './editor';
 import type { PendingPhoto } from './pending-photo';
 
@@ -19,6 +19,17 @@ export interface MealSource {
 }
 
 export const newSource = (s: Pick<MealSource, 'photos' | 'note'> & Partial<MealSource>): MealSource => ({ corrections: [], touched: [], ...s });
+
+/**
+ * The meal with the person's own words for it: what they wrote, trimmed, which later words are read against. A meal
+ * with no source keeps the words it had; a source with no words clears them.
+ */
+export function withWords(meal: Meal, source: MealSource | null): Meal {
+  if (!source) return meal;
+  const { text: _, ...rest } = meal;
+  const text = source.note.trim();
+  return text ? { ...rest, text } : rest;
+}
 
 export const canRecognize = (s: MealSource | null): s is MealSource => s !== null && (s.photos.length > 0 || s.note.trim() !== '');
 

@@ -19,6 +19,7 @@ import { stepDay } from '../../features/days';
 import { loadLookup, mergeLookup } from '../../features/lookup';
 import { keepSource, loadSource } from '../../features/photo-cache';
 import { allOptions, choicesOf } from '../../features/products';
+import { withWords } from '../../features/rerecognize';
 import { useRerecognition } from '../../features/use-recognition';
 import { EMPTY_LOOKUP } from '../../features/totals';
 import { useProducts } from '../../features/use-products';
@@ -104,7 +105,7 @@ export default function MealDetail() {
     setBusy(true);
     setError(false);
     try {
-      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      await data.saveMeal(withWords(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), rec.toKeep()), referencedRecipes(state, lookup.recipes), products.toSave(state));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       await keep();
       guard.leave();
@@ -119,9 +120,9 @@ export default function MealDetail() {
   const store = (typed: boolean) =>
     meal &&
     void run(async () => {
-      await data.saveMeal(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), referencedRecipes(state, lookup.recipes), products.toSave(state));
-      data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       const source = rec.toKeep(typed);
+      await data.saveMeal(withWords(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), source), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       if (source) await keepSource(meal.id, source).catch(() => undefined);
     });
   // Save's prompt for a changed text: Update recognizes the meal again and then saves it.

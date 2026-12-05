@@ -64,9 +64,6 @@ export interface AppData {
   /** Remember foods chosen for names, replacing an earlier choice for the same words. */
   rememberChoices(choices: readonly LinkChoice[], locale: Locale): Promise<void>;
 
-  /** Names of recently and frequently logged items, newest first, for model hints (spec: Context hints). */
-  recentItemNames(limit: number): Promise<string[]>;
-
   /** Days marked complete in from..to inclusive. */
   completedDays(from: LocalDay, to: LocalDay): Promise<DayCompletion[]>;
   setDayComplete(day: LocalDay, complete: boolean): Promise<void>;
