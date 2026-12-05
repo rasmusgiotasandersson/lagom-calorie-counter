@@ -49,7 +49,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 ## Nutrition model
 
 - Store the full nutrient vector per ingredient: energy, macros and detailed micronutrients (vitamins, minerals, fibre, fatty-acid classes where the source has them).
-- The v1 UI may show only kcal and macros. The data model must not prevent micronutrient views later.
+- Meals and days show kcal and macros. Vitamins, minerals and fatty acids are shown in the week in review, as weekly averages against the Nordic Nutrition Recommendations (see Week in review).
 - Carbohydrate is stored one way for every source: available carbohydrate (what the body digests, the Nordic and EU definition Livsmedelsverket uses) with fibre separate, and energy counting fibre at 2 kcal per gram. USDA data and North American labels give total carbohydrate, which includes fibre, so importers and label reading subtract the fibre before storing. Model estimates are asked for in the same definition. Mixing the two would give the same food different calories depending on where it came from, which calibration cannot tell apart from eating more.
 - A name is linked only to a food that is it: the same food in another state, fat content or cut, or the generic food it is a variety of (manchego: a hard cheese). Never another food of the same group, however close: vörtbröd is not sweet wheat bread (356 kcal against about 270). When the bundled database has no such food, an item's name is looked up among products, the user's own and then Open Food Facts, and the model picks one that is that food, of any brand; the item keeps its own amount. Recipe ingredients are not looked up there, since a recipe holds only database foods. Tested 2026-12-03 ($0.0024): vörtbröd and manchego got products, polarbröd and tunnbrödsrulle estimates. On the 164 hard names ($0.022) the stricter rule fixed five wrong links (black pepper had been pepper sauce, wholemeal toast a gluten-free ciabatta) and left five names that had a near food without one (lactose-free milk, duck fat, vanilla sugar, chili flakes, oat cream): those now get a product or an estimate.
 - When no food fits a name, the model estimates the nutrients itself rather than leaving the item without any: energy and macros at least, and the full nutrient vector where it can. Each value is marked as estimated.
@@ -57,7 +57,6 @@ Hobby project first, personal tool first, business possible later. Keep doors op
   - It mostly kept to the carbohydrate definition it was given: on the 19 foods with 5 g fibre or more (20 g on average), its carbohydrate ran 5.7 g above the database's, where counting total carbohydrate would have added the whole 20. Its energy matched its own macros (median gap 3 kcal).
   - Gemini 3.8 Flash, on 100 of the same foods: energy the same (83% against 86%), the macros somewhat better (fat 69% against 60%, carbohydrate 77% against 69%), vitamins and minerals no better, at almost four times the cost ($0.0019 per food) and 12 seconds per call. Not worth it for a fallback; Flash Lite stays.
   - These foods were named as the database names them, an easier case than a name the database lacks.
-- Future feature: percent of reference intake per nutrient (e.g. Nordic Nutrition Recommendations) as an overall nutrition-quality breakdown.
 - Absolute amounts are the noisiest input, so prefer weekly averages and percentage bands over exact single-day figures.
 - User corrections (recipes, portion habits) are saved as personal versions and reused.
 - Photo names vary between photos of the same food, which limits remembering corrections by name. In the benchmark's 20 dishes photographed from above and from four sides (no hints, English, 2026-11-29), 44% of the side views' items had the same words as an item seen from above, 22% other words but the same best database match ("almonds, raw" and "almonds"), and 34% neither, mostly because the model saw another food (duck for chicken, sweet potato for squash). The same held for Gemini 3.5 Flash Lite and 3.8 Flash (42% and 47%). The recent-names hints make names converge: on the same 20 dishes in Swedish, with the overhead photo's names given as hints, 93% of the side views' items reused one of those names word for word, against 49% without hints ($0.06). A remembered correction is therefore used for the same words, and offered in the short list for names close to it, where the linking model judges it. Whether hints also lead the model to reuse a name for a food that is not the same was not measured: here the hints always came from the same dish.
@@ -283,7 +282,7 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 
 ## Out of scope for v1
 
-Languages beyond Swedish and English, social features, cloud sync, photo storage or similarity search, billing, iOS release, the micronutrient percent-of-reference UI.
+Languages beyond Swedish and English, social features, cloud sync, photo storage or similarity search, billing, iOS release.
 
 ## Open questions
 
