@@ -1,0 +1,12 @@
+# What this project produces. The Soredia app lists these on the project's overview.
+# The app itself is a mobile (Expo) app, run on a phone or simulator with `pnpm --filter @scc/mobile start`; it has no web build.
+
+[[deliverable]]
+name = "Model benchmark report"
+description = "How the vision models compare on recognising meals: charts, examples and per-dish results."
+open = "tools/model-bench/bench/report/report.md"
+
+[[deliverable]]
+name = "Model benchmark results"
+description = "The scored summary of the latest benchmark run."
+open = "tools/model-bench/bench/results.md"
