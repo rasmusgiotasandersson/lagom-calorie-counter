@@ -15,6 +15,9 @@ import { amountFor, choicesOf, productsToSave, type ProductChoices } from './pro
 
 const MAX_LABEL_PHOTOS = 4;
 
+/** What `reading` holds while the food search reads a package: no item is being read. */
+export const PICKER = 'picker';
+
 export const productSource = new OpenFoodFacts();
 
 export interface Missing {
@@ -26,7 +29,7 @@ export interface ProductTools {
   readonly choices: ProductChoices;
   /** Every product at hand, by id. */
   readonly known: ReadonlyMap<string, Product>;
-  /** The item whose label is being read. */
+  /** The item whose label is being read, or `PICKER` for a package read in the food search. */
   readonly reading: string | null;
   /** Ingredients of a dish that matched no food, by item. */
   readonly missing: ReadonlyMap<string, readonly Missing[]>;
@@ -36,6 +39,8 @@ export interface ProductTools {
   /** A product picked in the food search: kept with the meal when something refers to it. */
   adopt(product: Product): void;
   readLabel(item: EditItem): void;
+  /** Photograph and read a package for the food search; undefined when nothing came of it. */
+  readPackage(nameHint: string): Promise<Product | undefined>;
 }
 
 export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Food) => void) {
@@ -82,15 +87,20 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
       ], { onDismiss: () => resolve(false) }),
     );
 
-  const readLabel = async (e: EditItem) => {
+  /**
+   * Photograph a package (up to four photos), read its label and find the product: the shared part of correcting an
+   * item and of the food search. `busy` is what `reading` holds meanwhile. Undefined when nothing came of it; the
+   * user has been told why, except when they cancelled.
+   */
+  const readPackage = async (nameHint: string, busy: string): Promise<Product | undefined> => {
     const photos: PendingPhoto[] = [];
     for (;;) {
       const shot = await captureImages('camera');
       if (shot.status === 'ok') photos.push(...shot.images);
-      else if (shot.status !== 'canceled' || photos.length === 0) return photoProblem(shot.status);
+      else if (shot.status !== 'canceled' || photos.length === 0) return void photoProblem(shot.status);
       if (shot.status === 'canceled' || photos.length >= MAX_LABEL_PHOTOS || !(await askForMore())) break;
     }
-    setReading(e.item.id);
+    setReading(busy);
     try {
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
@@ -100,22 +110,29 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
       data.logUsage([{ purpose: 'label', modelId: r.modelId, usage: r.usage, at: Date.now(), mode: 'byok' }]).catch(() => undefined);
       const code = r.label.barcode;
       const found = code ? (own.find((p) => p.barcode === code) ?? (await productSource.byBarcode(code, locale).catch(() => undefined))) : undefined;
-      const product = productFromLabel(r.label, found, e.item.label.trim() || t('item.name'), newId, Date.now());
-      if (!product) return Alert.alert(t('label.unreadable.title'), t('label.unreadable.body'));
-      setChoices((prev) => {
-        const c = prev.get(e.item.id);
-        return new Map(prev).set(e.item.id, { ...c, options: [product, ...(c?.options ?? []).filter((p) => p.id !== product.id)] });
-      });
-      choose(e, product);
+      const product = productFromLabel(r.label, found, nameHint.trim() || t('item.name'), newId, Date.now());
+      if (!product) Alert.alert(t('label.unreadable.title'), t('label.unreadable.body'));
+      return product;
     } catch (err) {
       const kind = classifyError(err);
       Alert.alert(t(`error.${kind}` as 'error.network'));
+      return undefined;
     } finally {
       setReading(null);
     }
   };
 
-  const tools: ProductTools = { choices, known, reading, missing, adopt: (p) => setAdopted((a) => [...a.filter((x) => x.id !== p.id), p]), found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e) };
+  const readLabel = async (e: EditItem) => {
+    const product = await readPackage(e.item.label, e.item.id);
+    if (!product) return;
+    setChoices((prev) => {
+      const c = prev.get(e.item.id);
+      return new Map(prev).set(e.item.id, { ...c, options: [product, ...(c?.options ?? []).filter((p) => p.id !== product.id)] });
+    });
+    choose(e, product);
+  };
+
+  const tools: ProductTools = { choices, known, reading, missing, adopt: (p) => setAdopted((a) => [...a.filter((x) => x.id !== p.id), p]), found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e), readPackage: (nameHint) => readPackage(nameHint, PICKER) };
   return {
     tools,
     load: useCallback((s: Pick<MealSuggestion, 'items'>) => {

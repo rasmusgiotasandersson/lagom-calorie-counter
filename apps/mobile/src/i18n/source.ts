@@ -407,6 +407,22 @@ export const source = {
     text: 'Couldn\'t reach Open Food Facts',
     note: 'Muted line under the Products heading in the food picker when the online product search failed, usually for lack of a connection. Open Food Facts is a product name: do not translate. Calm, no blame. Max 40 characters.',
   },
+  'picker.scan': {
+    text: 'Scan barcode',
+    note: 'Button under the search field in the food picker that opens the camera to scan the barcode on a food package and use that product. Imperative, max 20 characters; sits beside the "Photograph package" button.',
+  },
+  'picker.photo': {
+    text: 'Photograph package',
+    note: 'Button under the search field in the food picker that opens the camera to photograph a food package (front, nutrition table, barcode) so the model reads the exact product. Imperative, max 22 characters; sits beside the "Scan barcode" button. Also offered as a choice when a scanned barcode is unknown.',
+  },
+  'picker.scan.unknown.title': {
+    text: 'Barcode not found',
+    note: 'Title of a message in the food picker after a scanned barcode matched no product, neither among the user\'s own nor in the Open Food Facts database. Max 30 characters.',
+  },
+  'picker.scan.unknown.body': {
+    text: 'Photograph the package instead, and its label will be read.',
+    note: 'Text of the message after an unknown barcode was scanned in the food picker; its buttons are "Photograph package" and "Cancel". Friendly, up to two lines.',
+  },
   'picker.noKcal': {
     text: 'No energy data',
     note: 'Shown under a food in the food picker when the database has no energy value for it. Max 20 characters.',

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { findFoods, pickText, productName, type Food, type FoodDatabase, type FoodMatch, type Product } from '@scc/core';
 import { useData } from '../data';
 import { currentLocale, formatNumber } from '../i18n';
 import { matchingProducts } from '../features/products';
+import { findByBarcode } from '../features/scan';
 import { productSource } from '../features/use-products';
+import { BarcodeScanner } from './BarcodeScanner';
 import { Button } from './Button';
 import { radius, spacing, TOUCH, useTheme } from './theme';
 
@@ -17,6 +19,8 @@ interface Props {
   onPick: (food: Food) => void;
   /** A product chosen from the user's own or Open Food Facts. */
   onPickProduct: (product: Product) => void;
+  /** Photograph a package and read it, with the name to give the product if the label has none. */
+  readPackage: (nameHint: string) => Promise<Product | undefined>;
   onClose: () => void;
 }
 
@@ -34,7 +38,7 @@ const MAX_ONLINE = 10;
 /** Typing must pause this long before the online search is asked: each keystroke would be a request. */
 const ONLINE_DELAY_MS = 500;
 
-function PickerBody({ initialQuery, foods, onPick, onPickProduct, onClose }: Omit<Props, 'visible'>) {
+function PickerBody({ initialQuery, foods, onPick, onPickProduct, readPackage, onClose }: Omit<Props, 'visible'>) {
   const { t } = useTranslation();
   const c = useTheme();
   const [query, setQuery] = useState(initialQuery);
@@ -87,6 +91,53 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, onClose }: Omi
     };
   }, [query]);
 
+  const [scanning, setScanning] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const [offline, setOffline] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
+  const [reading, setReading] = useState(false);
+
+  const photograph = async () => {
+    setReading(true);
+    try {
+      const product = await readPackage(query);
+      if (product) onPickProduct(product);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const lookUp = async (barcode: string) => {
+    setOffline(null);
+    setLooking(true);
+    try {
+      const mineNow = await data.products().catch(() => own);
+      const r = await findByBarcode(barcode, mineNow, productSource, currentLocale());
+      if (r.status === 'found') onPickProduct(r.product);
+      else if (r.status === 'offline') setOffline(barcode);
+      else {
+        const scanAgain = () => setAgain((n) => n + 1);
+        Alert.alert(
+          t('picker.scan.unknown.title'),
+          t('picker.scan.unknown.body'),
+          [
+            {
+              text: t('picker.photo'),
+              onPress: () => {
+                setScanning(false);
+                void photograph();
+              },
+            },
+            { text: t('common.cancel'), style: 'cancel', onPress: scanAgain },
+          ],
+          { onDismiss: scanAgain },
+        );
+      }
+    } finally {
+      setLooking(false);
+    }
+  };
+
   const q = query.trim();
   const mine = matchingProducts(own, q);
   const asked = online !== null && online.query === q;
@@ -97,6 +148,33 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, onClose }: Omi
 
   const results = found && found.query === query.trim() ? found.results : [];
   const searched = found !== null && found.query === query.trim();
+
+  if (scanning) {
+    return (
+      <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: c.text }]}>{t('scan.title')}</Text>
+          <Button title={t('common.cancel')} variant="ghost" onPress={() => setScanning(false)} />
+        </View>
+        <BarcodeScanner paused={looking || !!offline} again={again} onBarcode={(barcode) => void lookUp(barcode)}>
+          {looking ? (
+            <>
+              <ActivityIndicator color={c.primary} />
+              <Text style={{ color: c.text }}>{t('scan.looking')}</Text>
+            </>
+          ) : offline ? (
+            <>
+              <Text style={{ color: c.text, textAlign: 'center' }}>{t('scan.offline')}</Text>
+              <Button title={t('scan.tryAgain')} onPress={() => void lookUp(offline)} />
+              <Button title={t('picker.photo')} variant="secondary" onPress={() => { setScanning(false); void photograph(); }} />
+            </>
+          ) : (
+            <Text style={{ color: c.text, textAlign: 'center' }}>{t('scan.hint')}</Text>
+          )}
+        </BarcodeScanner>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <>
@@ -115,6 +193,10 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, onClose }: Omi
             style={[styles.input, { color: c.text, backgroundColor: c.card, borderColor: c.border }]}
             returnKeyType="search"
           />
+          <View style={styles.actions}>
+            <Button title={t('picker.scan')} variant="secondary" disabled={reading} onPress={() => setScanning(true)} style={styles.action} />
+            <Button title={t('picker.photo')} variant="secondary" busy={reading} onPress={() => void photograph()} style={styles.action} />
+          </View>
           <FlatList
             data={results}
             keyExtractor={(m) => m.food.id}
@@ -174,6 +256,8 @@ const styles = StyleSheet.create({
   input: { minHeight: TOUCH, marginHorizontal: spacing.lg, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16 },
   row: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius, padding: spacing.md, gap: 2 },
   name: { fontSize: 16, fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.sm },
+  action: { flex: 1 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   section: { fontSize: 16, fontWeight: '700' },
 });

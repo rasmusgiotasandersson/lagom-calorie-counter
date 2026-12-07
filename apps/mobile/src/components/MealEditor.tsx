@@ -120,7 +120,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
       ))}
       <Button title={t('items.add')} variant="secondary" onPress={addItem} />
       {children}
-      <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onPickProduct={pickProduct} onClose={() => setPicking(null)} />
+      <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onPickProduct={pickProduct} readPackage={(hint) => products.readPackage(hint)} onClose={() => setPicking(null)} />
     </View>
   );
 }
