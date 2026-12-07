@@ -399,6 +399,14 @@ export const source = {
     text: '{{kcal}} kcal / 100 g',
     note: 'Energy per 100 grams of a food, shown under each result in the food picker. {{kcal}} is a whole number already formatted for the active locale. Keep "kcal" and "100 g".',
   },
+  'picker.products': {
+    text: 'Products',
+    note: 'Heading of the section below the food results in the food picker, listing packaged products: the user\'s own first, then ones found in Open Food Facts (an online product database). Plural noun, one word, max 16 characters.',
+  },
+  'picker.products.offline': {
+    text: 'Couldn\'t reach Open Food Facts',
+    note: 'Muted line under the Products heading in the food picker when the online product search failed, usually for lack of a connection. Open Food Facts is a product name: do not translate. Calm, no blame. Max 40 characters.',
+  },
   'picker.noKcal': {
     text: 'No energy data',
     note: 'Shown under a food in the food picker when the database has no energy value for it. Max 20 characters.',

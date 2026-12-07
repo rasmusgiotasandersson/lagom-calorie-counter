@@ -105,7 +105,7 @@ export default function MealDetail() {
     setBusy(true);
     setError(false);
     try {
-      await data.saveMeal(withWords(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), rec.toKeep()), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      await data.saveMeal(withWords(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), rec.toKeep()), referencedRecipes(state, lookup.recipes), products.toSave(state, lookup.recipes));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       await keep();
       guard.leave();
@@ -121,7 +121,7 @@ export default function MealDetail() {
     meal &&
     void run(async () => {
       const source = rec.toKeep(typed);
-      await data.saveMeal(withWords(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), source), referencedRecipes(state, lookup.recipes), products.toSave(state));
+      await data.saveMeal(withWords(buildMeal({ ...meal, day }, state, Date.now(), t('item.name')), source), referencedRecipes(state, lookup.recipes), products.toSave(state, lookup.recipes));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       if (source) await keepSource(meal.id, source).catch(() => undefined);
     });

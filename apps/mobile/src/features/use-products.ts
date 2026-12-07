@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch } from 'react';
 import { Alert, Linking } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { productFood, productFromLabel, productName, type Food, type MealSuggestion, type Product } from '@scc/core';
+import { productFood, productFromLabel, productName, type Food, type MealSuggestion, type Product, type Recipe } from '@scc/core';
 import { DEFAULT_MODEL, OpenFoodFacts, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets } from '../data';
 import { currentLocale } from '../i18n';
@@ -33,6 +33,8 @@ export interface ProductTools {
   /** The user picked a food for one of them. */
   found(itemId: string, index: number): void;
   choose(item: EditItem, product: Product): void;
+  /** A product picked in the food search: kept with the meal when something refers to it. */
+  adopt(product: Product): void;
   readLabel(item: EditItem): void;
 }
 
@@ -43,6 +45,7 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
   const [choices, setChoices] = useState<ProductChoices>(new Map());
   const [own, setOwn] = useState<readonly Product[]>([]);
   const [missing, setMissing] = useState<ReadonlyMap<string, readonly Missing[]>>(new Map());
+  const [adopted, setAdopted] = useState<readonly Product[]>([]);
   const [reading, setReading] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,8 +59,9 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
   const known = useMemo(() => {
     const m = new Map(own.map((p) => [p.id, p]));
     for (const c of choices.values()) for (const p of c.options) m.set(p.id, p);
+    for (const p of adopted) m.set(p.id, p);
     return m;
-  }, [own, choices]);
+  }, [own, choices, adopted]);
 
   const choose = (e: EditItem, product: Product) => {
     onFood(productFood(product));
@@ -111,7 +115,7 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
     }
   };
 
-  const tools: ProductTools = { choices, known, reading, missing, found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e) };
+  const tools: ProductTools = { choices, known, reading, missing, adopt: (p) => setAdopted((a) => [...a.filter((x) => x.id !== p.id), p]), found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e) };
   return {
     tools,
     load: useCallback((s: Pick<MealSuggestion, 'items'>) => {
@@ -119,6 +123,6 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
       setChoices((m) => new Map([...m, ...choicesOf(s)]));
       setMissing((m) => new Map([...m, ...s.items.flatMap((i) => (i.missing ? [[i.item.id, i.missing] as const] : []))]));
     }, []),
-    toSave: (state: EditorState) => productsToSave(state, choices, known, Date.now()),
+    toSave: (state: EditorState, recipes: ReadonlyMap<string, Recipe>) => productsToSave(state, choices, known, Date.now(), recipes),
   };
 }

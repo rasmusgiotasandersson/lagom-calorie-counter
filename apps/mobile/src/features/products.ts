@@ -1,7 +1,7 @@
 /** Choosing and keeping packaged goods while a meal is edited. Pure. */
 
-import { packageAmountEaten, packageLabel, type MealSuggestion, type PackageReading, type Product } from '@scc/core';
-import type { EditorState } from './editor';
+import { packageAmountEaten, packageLabel, productName, type MealSuggestion, type PackageReading, type Product, type Recipe } from '@scc/core';
+import { referencedRecipes, type EditorState } from './editor';
 
 /** What an item that is (or may be) a packaged product offers: what was read on it, and the products it may be. */
 export interface ProductChoice {
@@ -25,10 +25,24 @@ export function amountFor(choice: ProductChoice | undefined, product: Product): 
 }
 
 /**
- * The products to store with the meal: those its items point at. Each remembers what the model called it, so the same
+ * The user's own products that fit what was typed in the food search: every word of the query is in the product's name,
+ * brand or an alias. Plain containment, since this is search (the user reads the result), not a judgement of meaning.
+ */
+export function matchingProducts(own: readonly Product[], query: string, limit = 10): Product[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return own.filter((p) => {
+    const hay = [productName(p), ...p.aliases].join(' ').toLowerCase();
+    return words.every((w) => hay.includes(w));
+  }).slice(0, limit);
+}
+
+/**
+ * The products to store with the meal: those its items point at, and those that ingredients of its dishes point at (the
+ * user can pick a product for an ingredient). Each item's product remembers what the model called it, so the same
  * package is recognized next time even when its printed and database names differ.
  */
-export function productsToSave(state: EditorState, choices: ProductChoices, known: ReadonlyMap<string, Product>, now: number): Product[] {
+export function productsToSave(state: EditorState, choices: ProductChoices, known: ReadonlyMap<string, Product>, now: number, recipes: ReadonlyMap<string, Recipe>): Product[] {
   const out = new Map<string, Product>();
   for (const { item } of state.items) {
     if (item.ref?.kind !== 'food') continue;
@@ -40,5 +54,10 @@ export function productsToSave(state: EditorState, choices: ProductChoices, know
     const aliases = alias && !product.aliases.includes(alias) ? [...product.aliases, alias] : product.aliases;
     out.set(id, { ...product, aliases, updatedAt: now });
   }
+  for (const recipe of referencedRecipes(state, recipes))
+    for (const { foodId } of recipe.ingredients) {
+      const product = out.get(foodId) ?? known.get(foodId);
+      if (product) out.set(foodId, { ...product, updatedAt: now });
+    }
   return [...out.values()];
 }

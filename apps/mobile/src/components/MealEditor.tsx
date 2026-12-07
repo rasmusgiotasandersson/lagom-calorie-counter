@@ -1,7 +1,7 @@
 import { useRef, useState, type Dispatch, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ingredientTotal, ingredientsAt, pickText, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup, type Recipe, type RecipeIngredient } from '@scc/core';
+import { ingredientTotal, ingredientsAt, pickText, productFood, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup, type Product, type Recipe, type RecipeIngredient } from '@scc/core';
 import { currentLocale, formatNumber } from '../i18n';
 import { editedRecipe, hasNewLabel, manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
 import { parseAmount, parseDecimal, portionsDown, portionsUp } from '../features/number';
@@ -82,6 +82,19 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
     setPicking(null);
   };
 
+  /** A product chosen in the search: the item keeps its amount (its own, not the package's) and takes the product's name. */
+  const pickProduct = (product: Product) => {
+    if (!picking) return;
+    products.adopt(product);
+    const food = productFood(product);
+    onFoodPicked(food);
+    const current = state.items.find((e) => e.item.id === picking.id);
+    if (picking.ingredient) {
+      if (current) pickIngredient(food, picking.ingredient, current);
+    } else dispatch({ type: 'link', id: picking.id, ref: { kind: 'food', foodId: product.id }, label: productName(product) });
+    setPicking(null);
+  };
+
   const addItem = () => {
     const item = manualItem(newId());
     dispatch({ type: 'add', item });
@@ -107,7 +120,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
       ))}
       <Button title={t('items.add')} variant="secondary" onPress={addItem} />
       {children}
-      <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onClose={() => setPicking(null)} />
+      <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onPickProduct={pickProduct} onClose={() => setPicking(null)} />
     </View>
   );
 }

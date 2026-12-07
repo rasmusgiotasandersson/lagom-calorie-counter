@@ -97,6 +97,8 @@
   "picker.search": "Sök livsmedel",
   "picker.empty": "Inga livsmedel hittades.",
   "picker.per100g": "{{kcal}} kcal / 100 g",
+  "picker.products": "Produkter",
+  "picker.products.offline": "Kunde inte nå Open Food Facts",
   "picker.noKcal": "Saknar energidata",
   "settings.apiKey.title": "OpenRouter-nyckel",
   "settings.apiKey.stored": "En nyckel är sparad på den här enheten.",

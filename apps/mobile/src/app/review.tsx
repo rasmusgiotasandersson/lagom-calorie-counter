@@ -140,7 +140,7 @@ export default function Review() {
       // Logged for a day that had passed: what is logged now was eaten then, so it counts as filled in afterwards.
       const meal = today && mealDay < today ? { ...built, items: built.items.map((i) => (i.via === 'live' ? { ...i, via: 'recall' as const } : i)) } : built;
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
-      await data.saveMeal(meal, recipes, products.toSave(state));
+      await data.saveMeal(meal, recipes, products.toSave(state, lookup.recipes));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       if (keep) await keepSource(meal.id, keep).catch(() => undefined);
       guard.leave();
