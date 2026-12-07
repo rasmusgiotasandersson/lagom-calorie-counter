@@ -40,6 +40,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "i18n:check": "tsx src/i18n/check.ts",
+    "i18n:review": "tsx scripts/review-translations.ts",
     "test": "tsx src/i18n/check.ts && vitest run",
     "lint": "expo lint"
   },

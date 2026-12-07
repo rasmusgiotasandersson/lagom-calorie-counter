@@ -106,6 +106,7 @@ People log food in their native language, so localization is built in from the f
   - Food names are translated with what the source knows about the food: its category, scientific name and description (Livsmedelsverket provides these).
   - A shared glossary fixes the translation of recurring terms (e.g. portion, maintenance, goal) so they stay consistent across the app.
   - The translation step sends the note, the glossary and the string together, never the bare string.
+- Every translated interface string is reviewed by a stronger model than the one that wrote it (Claude Sonnet), against its English, note and glossary, for spelling, grammar, natural wording, meaning, glossary terms and length. A string that has changed since its last review fails the test suite, so none reaches a commit unreviewed. The first review (2026-12-07, $0.36 for 354 strings) corrected 22: mostly glossary terms that had drifted ("mål" for the daily target, "komplett" for a complete day) and strings over their length limit.
 
 ## Calibration loop
 

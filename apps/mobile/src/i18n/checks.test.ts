@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkGlossary, checkSource, checkTranslations, placeholders } from './checks';
+import { checkGlossary, checkReviewed, reviewHash, checkSource, checkTranslations, placeholders } from './checks';
 
 const source = {
   a: { text: 'Hello', note: 'Greeting.' },
@@ -47,5 +47,40 @@ describe('checkGlossary', () => {
   it('flags missing note and missing translation', () => {
     const errs = checkGlossary({ t: { note: '', translations: { en: 'a' } } }, locales);
     expect(errs).toHaveLength(2);
+  });
+});
+
+describe('reviewHash', () => {
+  it('is stable and changes with any of its three inputs', () => {
+    const base = reviewHash('Hello', 'Greeting.', 'Hej');
+    expect(reviewHash('Hello', 'Greeting.', 'Hej')).toBe(base);
+    expect(base).toMatch(/^[0-9a-f]{14}$/);
+    expect(reviewHash('Hello!', 'Greeting.', 'Hej')).not.toBe(base);
+    expect(reviewHash('Hello', 'Greeting', 'Hej')).not.toBe(base);
+    expect(reviewHash('Hello', 'Greeting.', 'Hej!')).not.toBe(base);
+  });
+  it('does not confuse field boundaries', () => {
+    expect(reviewHash('ab', 'c', 'd')).not.toBe(reviewHash('a', 'bc', 'd'));
+  });
+});
+
+describe('checkReviewed', () => {
+  const tr = { sv: { a: 'Hej', b: '{{kcal}} kcal' } };
+  const good = {
+    sv: { a: reviewHash('Hello', 'Greeting.', 'Hej'), b: reviewHash('{{kcal}} kcal', 'Total.', '{{kcal}} kcal') },
+  };
+  it('passes when every hash matches', () => expect(checkReviewed(source, tr, good)).toEqual([]));
+  it('flags a missing hash', () => {
+    const errs = checkReviewed(source, tr, { sv: { a: good.sv.a } });
+    expect(errs).toEqual(['sv: "b" changed since it was last reviewed; run pnpm --filter @scc/mobile i18n:review']);
+  });
+  it('flags a missing locale record', () => expect(checkReviewed(source, tr, {})).toHaveLength(2));
+  it('flags a changed translation, English text or note', () => {
+    expect(checkReviewed(source, { sv: { ...tr.sv, a: 'Hallå' } }, good)).toHaveLength(1);
+    expect(checkReviewed({ ...source, a: { text: 'Hi', note: 'Greeting.' } }, tr, good)).toHaveLength(1);
+    expect(checkReviewed({ ...source, a: { text: 'Hello', note: 'Other.' } }, tr, good)).toHaveLength(1);
+  });
+  it('ignores recorded keys that no longer exist', () => {
+    expect(checkReviewed(source, tr, { sv: { ...good.sv, gone: 'abc' } })).toEqual([]);
   });
 });
