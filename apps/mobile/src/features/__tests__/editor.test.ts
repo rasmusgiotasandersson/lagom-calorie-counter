@@ -14,6 +14,11 @@ describe('editorReducer', () => {
     s = editorReducer(s, { type: 'multiply', id: 'a', factor: 1 });
     expect(s.items[0]!.item.grams).toBe(100);
   });
+  it('rounds a portion count to a tenth of a gram', () => {
+    const s = editorReducer(initialState([toEditItem(item('a', 33))]), { type: 'multiply', id: 'a', factor: 1.5 });
+    expect(s.items[0]!.item.grams).toBe(49.5);
+    expect(editorReducer(s, { type: 'multiply', id: 'a', factor: 0.25 }).items[0]!.item.grams).toBe(8.3);
+  });
   it('setGrams sanitizes invalid values', () => {
     const s = editorReducer(start(), { type: 'setGrams', id: 'a', grams: NaN });
     expect(s.items[0]!.item.grams).toBe(0);

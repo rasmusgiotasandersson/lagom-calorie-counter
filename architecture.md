@@ -103,7 +103,7 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
                       no estimate ─────▶ left for you to choose (candidates shown)
                                    │
                                    ▼
- MealEditor: rename, grams, ×0.5/×1/×1.5, choose food, add, remove
+ MealEditor: rename, grams, portion count (− / field / +), choose food, add, remove
      live total via resolveMeal (core/resolve.ts); an unresolved item counts as nothing until a food is chosen
                                    │
                                    ▼
@@ -143,6 +143,8 @@ Only step 1, the breakdowns in step 3 and the choice in step 4 call a model. Eve
 **How names are matched.** The database puts the main food first, then preparation; "m."/"w/" introduces accompaniments and "u."/"w/o" exclusions. Swedish compounds are split: cutting off a part leaves the food ("fläskfilé" is fläsk), cutting off a base leaves only a description ("rödlök" is lök, "smördeg" is not smör). Cooking words count little, except that dry is never linked for cooked. Some nouns are too varied to stand for each other (sås, olja): there the front of the compound must match too. The word lists, and the database's words for what others call something else (zucchini, squash; one dried spice stands for all), are data in `food-words.ts`. They are mostly Swedish; English gets the structure but a thin list. `match.ts` still compares names as equals, for products and for what the user types in search. `SqlFoodDatabase.search` fills half its places with `food-match` results, since the right food may share no word with the name.
 
 **How the screens and storage are kept apart.** Screens know only `src/data/contract.ts`. The SQLite code sits behind it, and its queries go through a small `Db` interface. On the phone that interface is expo-sqlite; in tests it is Node's built-in SQLite, so the tests run the real migrations and search the real `foods.db`. Screen logic that doesn't need React Native (the editing reducer, totals, error mapping) lives in `src/features/` and is tested the same way.
+
+**Portions.** An item's amount is edited as grams or as a portion count (MealEditor's stepper). One portion is `EditItem.baseGrams`: the first suggested amount, a whole dish, or a package (`setBase`). The count is always derived (shown grams divided by `baseGrams`), never stored, so the two fields cannot disagree; setting a count dispatches `multiply`, which rounds to a tenth of a gram. The stepping rules (whole portions up, whole portions down above 1, halving below, minimum a quarter) and the parser for decimals and fractions (`parseAmount`) are pure functions in features/number.ts, tested in Node.
 
 **Food search runs in memory.** All ~18,700 food names (two languages, both sources) are loaded when the app opens. SQLite's case-insensitive search only handles A–Z, so "ÄPPLE" would have missed "Äpple". Searching them in JavaScript takes a few milliseconds.
 

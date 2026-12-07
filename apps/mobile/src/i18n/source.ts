@@ -31,9 +31,21 @@ export const source = {
     text: 'Add item',
     note: 'Button below the list of recognised food items that adds one more food item by hand when the model missed something. Imperative, max 16 characters.',
   },
-  'portion.multiplier': {
-    text: '×{{factor}}',
-    note: 'Quick button that scales the estimated portion of one food item, e.g. ×0.5, ×1, ×1.5. {{factor}} is the multiplier, already formatted as a number for the active locale (decimal comma in Swedish). Keep the × sign; normally no change is needed. Max 6 characters.',
+  'portion.count': {
+    text: 'portions',
+    note: 'Label after the portion stepper (minus button, number field, plus button) on a food item: the number says how many portions of the suggested amount (a whole dish, or one package) are eaten, e.g. "1.5 portions". Lowercase plural noun, max 12 characters.',
+  },
+  'portion.less': {
+    text: 'One portion less',
+    note: 'Screen-reader label of the minus button in the portion stepper on a food item; it lowers the number of portions. Not shown on screen. Max 24 characters.',
+  },
+  'portion.more': {
+    text: 'One portion more',
+    note: 'Screen-reader label of the plus button in the portion stepper on a food item; it raises the number of portions. Not shown on screen. Max 24 characters.',
+  },
+  'portion.count.field': {
+    text: 'Number of portions',
+    note: 'Screen-reader label of the number field in the portion stepper on a food item. The field takes decimals and fractions such as 1,5 or 1/2. Not shown on screen. Max 28 characters.',
   },
   'portion.grams': {
     text: 'grams',

@@ -4,14 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { ingredientTotal, ingredientsAt, pickText, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup, type Recipe, type RecipeIngredient } from '@scc/core';
 import { currentLocale, formatNumber } from '../i18n';
 import { editedRecipe, hasNewLabel, manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
-import { parseDecimal } from '../features/number';
+import { parseAmount, parseDecimal, portionsDown, portionsUp } from '../features/number';
 import { amountFor } from '../features/products';
 import type { ProductTools } from '../features/use-products';
 import { Button } from './Button';
 import { FoodPicker } from './FoodPicker';
 import { radius, spacing, TOUCH, useTheme } from './theme';
 
-const FACTORS = [0.5, 1, 1.5] as const;
 const fmtKcal = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 const fmtGrams = (n: number) => formatNumber(n, { maximumFractionDigits: 1, useGrouping: false });
 
@@ -180,21 +179,13 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
       <View style={styles.rowTop}>
         <GramsField grams={shown} onChange={(g) => dispatch({ type: 'setGrams', id: item.id, grams: g })} />
         <Text style={{ color: c.muted }}>{t(leftover ? 'item.grams.served' : product?.basis === 'ml' ? 'portion.millilitres' : 'portion.grams')}</Text>
-        <View style={styles.factors}>
-          {FACTORS.map((f) => (
-            <Pressable
-              key={f}
-              accessibilityRole="button"
-              onPress={() => dispatch({ type: 'multiply', id: item.id, factor: f })}
-              style={[styles.factor, { borderColor: c.primary }, Math.round(edit.baseGrams * f) === shown && { backgroundColor: c.primary }]}
-            >
-              <Text style={{ color: Math.round(edit.baseGrams * f) === shown ? c.onPrimary : c.primary, fontWeight: '600' }}>
-                {t('portion.multiplier', { factor: formatNumber(f) })}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
       </View>
+      {edit.baseGrams > 0 ? (
+        <View style={styles.rowTop}>
+          <PortionStepper count={shown / edit.baseGrams} onChange={(factor) => dispatch({ type: 'multiply', id: item.id, factor })} />
+          <Text style={{ color: c.muted }}>{t('portion.count')}</Text>
+        </View>
+      ) : null}
 
       {leftover ? (
         <View style={{ gap: 2 }}>
@@ -307,6 +298,53 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
   );
 }
 
+const fmtCount = (n: number) => formatNumber(n, { maximumFractionDigits: 2, useGrouping: false });
+
+/** Portions as a count: minus and plus step by whole portions, the field takes decimals and fractions ("1/2", "1,5"). */
+function PortionStepper({ count, onChange }: { count: number; onChange: (count: number) => void }) {
+  const { t } = useTranslation();
+  const c = useTheme();
+  // What is shown is rounded to two decimals, and so is what the steps start from.
+  const rounded = Math.round(count * 100) / 100;
+  const [text, setText] = useState(fmtCount(count));
+  const [seen, setSeen] = useState(count);
+  if (seen !== count) {
+    // Only external changes (grams, the buttons) rewrite the text; typing keeps what was typed.
+    setSeen(count);
+    const parsed = parseAmount(text);
+    if (Number.isNaN(parsed) || Math.abs(parsed - count) > 0.005) setText(fmtCount(count));
+  }
+  const step = (next: number) => {
+    setText(fmtCount(next));
+    onChange(next);
+  };
+  const button = (label: string, a11y: string, next: number) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={() => step(next)} style={[styles.step, { borderColor: c.primary }]}>
+      <Text style={{ color: c.primary, fontSize: 22, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={styles.rowTop}>
+      {button('−', t('portion.less'), portionsDown(rounded))}
+      <TextInput
+        value={text}
+        keyboardType="numbers-and-punctuation"
+        selectTextOnFocus
+        accessibilityLabel={t('portion.count.field')}
+        onChangeText={(v) => {
+          setText(v);
+          // Not a usable amount (empty, zero, half-typed): the amount stays as it was.
+          const n = parseAmount(v);
+          if (!Number.isNaN(n)) onChange(n);
+        }}
+        onEndEditing={() => setText(fmtCount(count))}
+        style={[styles.count, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
+      />
+      {button('+', t('portion.more'), portionsUp(rounded))}
+    </View>
+  );
+}
+
 /** Numeric field with its own text, so typing "12," does not get reformatted mid-edit. */
 function GramsField({ grams, onChange }: { grams: number; onChange: (g: number) => void }) {
   const c = useTheme();
@@ -340,8 +378,8 @@ const styles = StyleSheet.create({
   label: { flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16 },
   remove: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   grams: { width: 84, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16, textAlign: 'right' },
-  factors: { flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto' },
-  factor: { minHeight: 40, minWidth: 44, borderWidth: 1, borderRadius: radius, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
+  step: { width: TOUCH, height: TOUCH, borderWidth: 1, borderRadius: radius, alignItems: 'center', justifyContent: 'center' },
+  count: { width: 72, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.sm, fontSize: 16, textAlign: 'center' },
   match: { flex: 1, minHeight: 40, justifyContent: 'center' },
   option: { borderWidth: 1, borderRadius: radius, padding: spacing.sm, minHeight: TOUCH, justifyContent: 'center' },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },

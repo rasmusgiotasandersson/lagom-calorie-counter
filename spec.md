@@ -12,7 +12,7 @@ Hobby project first, personal tool first, business possible later. Keep doors op
 
 1. Open the app, snap one or more photos, write what you eat, or both. With a photo the text is optional context: the dish's name, what is in it, how much. It is written before the model call, so that one call sees both.
 2. One multimodal model call (one that reads images and text) returns structured JSON: items, estimated grams per item, confidence.
-3. The user sees an editable suggestion: rename, amend, clear and type, adjust portion with quick controls (x0.5 / x1 / x1.5) or manual grams.
+3. The user sees an editable suggestion: rename, amend, clear and type, adjust the amount by a portion count, with − and + for one portion less or more and a field that takes fractions ("1/2", "1,5"), or by grams; a portion is the amount first suggested (a whole dish, one package).
 4. Each item resolves to nutrients:
    - Primitive food: look up in a standard food database.
    - The user's text outranks the photo about what the food is and how much was eaten, and it also goes to the recipe breakdown below.

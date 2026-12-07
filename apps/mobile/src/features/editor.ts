@@ -7,7 +7,7 @@ import { withIngredients, eatenShare, servedGrams, withEatenShare, type ItemRef,
 
 export interface EditItem {
   readonly item: MealItem;
-  /** Grams the quick multipliers scale: the suggested (corrected) amount, or the saved amount for a saved meal. For an item with leftovers, the served amount. */
+  /** Grams one portion is, which the portion count multiplies: the suggested (corrected) amount, or the saved amount for a saved meal. For an item with leftovers, the served amount. */
   readonly baseGrams: number;
   /** Eaten share of the served amount (1 without leftovers), kept apart so that typing through 0 does not lose it. */
   readonly share: number;
@@ -27,6 +27,7 @@ export interface EditorState {
 export type EditorAction =
   | { type: 'setLabel'; id: string; label: string }
   | { type: 'setGrams'; id: string; grams: number }
+  /** Set the amount to a number of portions: base grams times the count, to a tenth of a gram. */
   | { type: 'multiply'; id: string; factor: number }
   | { type: 'setBase'; id: string; grams: number }
   | { type: 'remove'; id: string }
@@ -70,8 +71,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'setGrams':
       return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, action.grams, e.share) }));
     case 'multiply':
-      return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, Math.round(e.baseGrams * action.factor), e.share) }));
-    case 'setBase': // the amount the quick multipliers scale, e.g. a whole package
+      return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, Math.round(e.baseGrams * action.factor * 10) / 10, e.share) }));
+    case 'setBase': // the amount one portion is, e.g. a whole package
       return update(state, action.id, (e) => ({ ...e, touched: true, baseGrams: sanitizeGrams(action.grams), item: withAmount(e.item, action.grams, e.share) }));
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };
