@@ -189,7 +189,7 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, readPackage, o
             value={query}
             onChangeText={setQuery}
             placeholder={t('picker.search')}
-            placeholderTextColor={c.muted}
+            placeholderTextColor={c.placeholder}
             style={[styles.input, { color: c.text, backgroundColor: c.card, borderColor: c.border }]}
             returnKeyType="search"
           />

@@ -136,7 +136,7 @@ export default function Settings() {
           autoCapitalize="none"
           autoCorrect={false}
           placeholder={t('settings.apiKey.placeholder')}
-          placeholderTextColor={c.muted}
+          placeholderTextColor={c.placeholder}
           style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
         />
         <Button title={t('settings.apiKey.save')} busy={busy} disabled={draft.trim() === ''} onPress={() => void updateKey(draft.trim())} />

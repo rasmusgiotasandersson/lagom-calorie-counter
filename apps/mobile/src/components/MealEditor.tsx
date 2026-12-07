@@ -171,7 +171,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
           onChangeText={(label) => dispatch({ type: 'setLabel', id: item.id, label })}
           onEndEditing={() => hasNewLabel(edit) && onRename?.()}
           placeholder={t('item.name')}
-          placeholderTextColor={c.muted}
+          placeholderTextColor={c.placeholder}
           style={[styles.label, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
         />
         <Pressable accessibilityRole="button" accessibilityLabel={t('item.remove')} onPress={() => dispatch({ type: 'remove', id: item.id })} style={styles.remove}>

@@ -5,6 +5,8 @@ export interface Palette {
   readonly card: string;
   readonly text: string;
   readonly muted: string;
+  /** Example text inside an empty field: fainter than any real text, so it never reads as filled in. */
+  readonly placeholder: string;
   readonly border: string;
   readonly primary: string;
   readonly onPrimary: string;
@@ -18,6 +20,7 @@ export const light: Palette = {
   card: '#ffffff',
   text: '#16201a',
   muted: '#5f6b64',
+  placeholder: '#9aa39e',
   border: '#d9ded9',
   primary: '#1f7a4d',
   onPrimary: '#ffffff',
@@ -31,6 +34,7 @@ export const dark: Palette = {
   card: '#1a201c',
   text: '#e9eee9',
   muted: '#9aa59e',
+  placeholder: '#58625c',
   border: '#2f3832',
   primary: '#4cc38a',
   onPrimary: '#06210f',

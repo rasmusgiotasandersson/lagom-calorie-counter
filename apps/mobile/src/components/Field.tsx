@@ -14,7 +14,7 @@ export function Field({ label, error, style, ...rest }: Props) {
       <Text style={{ color: c.muted }}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={c.muted}
+        placeholderTextColor={c.placeholder}
         {...rest}
         style={[styles.input, { color: c.text, borderColor: error ? c.danger : c.border, backgroundColor: c.inputBg }, rest.multiline && styles.multiline, style]}
       />

@@ -92,8 +92,8 @@ export const source = {
     note: 'Label above a text box where the user describes the meal in words when there is no photo. Max 40 characters.',
   },
   'compose.placeholder': {
-    text: 'Sausage stroganoff with cream, 2 dl rice',
-    note: 'Example text shown greyed out inside the text box, showing that naming the dish, an ingredient and an amount all help. Replace with an equally natural home-cooked dish in the target language.',
+    text: 'An apple and a glass of milk',
+    note: 'Example text shown faintly inside the empty text box, showing that plain words with rough amounts are enough. Use foods everyone everywhere eats, so it reads as an example rather than as a suggestion of what to eat.',
   },
   'compose.estimate': {
     text: 'Estimate',
