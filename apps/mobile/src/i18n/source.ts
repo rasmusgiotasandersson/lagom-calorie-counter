@@ -577,7 +577,7 @@ export const source = {
   },
   'day.yesterday.title': {
     text: 'Was yesterday complete?',
-    note: 'Heading of a small prompt on the home screen the morning after a day that was not ticked as complete. Short question.',
+    note: 'Heading of a small prompt on the home screen the morning after a day that was not ticked as complete. Short question asking whether everything eaten and drunk yesterday is logged; say it in those plain words rather than with the glossary term for a complete day, which reads oddly as a question about a day.',
   },
   'day.yesterday.body': {
     text: '{{date}} is not marked as complete yet.',

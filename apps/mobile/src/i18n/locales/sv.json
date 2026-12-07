@@ -141,7 +141,7 @@
   "baseline.estimate": "Uppskattat energibehov, bara som referens: cirka {{kcal}} kcal per dag.",
   "day.complete.label": "Allt jag åt och drack är loggat",
   "day.complete.hint": "Bocka i när dagen är slut. Att låta bli kostar ingenting.",
-  "day.yesterday.title": "Var gårdagen klar?",
+  "day.yesterday.title": "Är allt från igår loggat?",
   "day.yesterday.body": "{{date}} är inte markerad som klar än.",
   "day.yesterday.tick": "Markera som klar",
   "day.progress": "{{done}} av {{total}} dagar klara den här veckan",
