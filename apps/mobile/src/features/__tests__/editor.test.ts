@@ -109,6 +109,20 @@ describe('units', () => {
     s = editorReducer(s, { type: 'setBase', id: 'a', grams: 350, kind: 'portion' });
     expect(built(s).items[0]!.unit).toEqual({ kind: 'portion', grams: 350 });
   });
+  it('setPiece keeps the count and changes the weight of one piece; setGrams keeps the weight and changes the count', () => {
+    let s = editorReducer(initialState([toEditItem(pieces(18))]), { type: 'setPiece', id: 'a', grams: 4.5 });
+    expect(s.items[0]).toMatchObject({ baseGrams: 4.5, unitKind: 'piece', pieceSet: true, touched: true });
+    expect(s.items[0]!.item.grams).toBe(9); // two pieces still
+    expect(built(s).items[0]!.unit).toEqual({ kind: 'piece', grams: 4.5 });
+    s = editorReducer(s, { type: 'setGrams', id: 'a', grams: 18 });
+    expect(s.items[0]).toMatchObject({ baseGrams: 4.5 }); // four pieces now
+    expect(editorReducer(s, { type: 'setPiece', id: 'a', grams: 0 })).toEqual(s);
+  });
+  it('setPiece on an item with leftovers keeps the eaten share of the served pieces', () => {
+    const left = { ...item('a', 9), servedGrams: 18, unit: { kind: 'piece' as const, grams: 9 } };
+    const s = editorReducer(initialState([toEditItem(left)]), { type: 'setPiece', id: 'a', grams: 4.5 });
+    expect(s.items[0]!.item).toMatchObject({ servedGrams: 9, grams: 4.5 });
+  });
   it('keeps the unit when a food is linked', () => {
     const s = editorReducer(initialState([toEditItem(pieces(18))]), { type: 'link', id: 'a', ref: { kind: 'food', foodId: 'f' } });
     expect(built(s).items[0]!.unit).toEqual({ kind: 'piece', grams: 9 });

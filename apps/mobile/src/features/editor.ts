@@ -20,6 +20,8 @@ export interface EditItem {
   readonly touched: boolean;
   /** The user chose its food; the choice is remembered for the name when the meal is saved. */
   readonly chosen?: boolean;
+  /** The user set the weight of one piece; saving teaches it to the product the item is. */
+  readonly pieceSet?: boolean;
 }
 
 export interface EditorState {
@@ -33,6 +35,8 @@ export type EditorAction =
   | { type: 'multiply'; id: string; factor: number }
   /** Set what one step is, e.g. a whole package (a piece, the default) or a dish's ingredient total (a portion). */
   | { type: 'setBase'; id: string; grams: number; kind?: 'piece' | 'portion' }
+  /** Set the weight of one piece: the count stays (served grams over the old weight) and the amount follows. */
+  | { type: 'setPiece'; id: string; grams: number }
   | { type: 'remove'; id: string }
   | { type: 'add'; item: MealItem }
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
@@ -77,6 +81,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, Math.round(e.baseGrams * action.factor * 10) / 10, e.share) }));
     case 'setBase': // the amount one portion is, e.g. a whole package
       return update(state, action.id, (e) => ({ ...e, touched: true, baseGrams: sanitizeGrams(action.grams), unitKind: action.kind ?? 'piece', item: withAmount(e.item, action.grams, e.share) }));
+    case 'setPiece':
+      return update(state, action.id, (e) => {
+        const grams = sanitizeGrams(action.grams);
+        if (!(grams > 0)) return e;
+        const count = e.baseGrams > 0 ? servedGrams(e.item) / e.baseGrams : 1;
+        return { ...e, touched: true, pieceSet: true, baseGrams: grams, unitKind: 'piece', item: withAmount(e.item, Math.round(count * grams * 10) / 10, e.share) };
+      });
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };
     case 'add':
@@ -84,7 +95,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'link':
       return update(state, action.id, (e) => {
         const label = action.label ?? e.item.label;
-        return { ...e, touched: true, chosen: true, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
+        const { pieceSet: _, ...rest } = e;
+        return { ...rest, touched: true, chosen: true, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
       });
     case 'relinked':
       return update(state, action.id, (e) => {

@@ -39,9 +39,17 @@ export const source = {
     text: 'pcs',
     note: 'Label after the stepper (minus button, number field, plus button) on a food item counted in pieces, such as biscuits, slices, eggs or packages: the number says how many pieces are eaten, e.g. "3 pcs". Short abbreviation of "pieces", max 6 characters.',
   },
-  'portion.summary.piece': {
-    text: 'of {{each}} {{unit}} each = {{amount}} {{unit}} · {{kcal}} kcal',
-    note: 'Summary on the same row as the piece stepper, after "pcs": how much one piece weighs and what the whole count amounts to in weight and energy, e.g. "of 9 g each = 18 g · 75 kcal". {{each}}, {{amount}} and {{kcal}} are numbers already formatted for the active locale; {{unit}} is g or ml (it appears twice). Keep the "=" and the middle dot, and keep it short, max 40 characters. In Swedish this reads "à 9 g = 18 g · 75 kcal".',
+  'portion.summary.piece.prefix': {
+    text: 'of',
+    note: 'Small word before the editable weight of one piece, on the same row as the piece stepper, after "pcs". Together with the number field and "portion.summary.piece.suffix" it reads e.g. "of [9] g each = 18 g · 75 kcal". In Swedish this is "à" (as in "3 st à 9 g"). One short word, max 6 characters.',
+  },
+  'portion.summary.piece.suffix': {
+    text: '{{unit}} each = {{amount}} {{unit}} · {{kcal}} kcal',
+    note: 'Text after the editable weight of one piece, on the same row as the piece stepper: the number field has just shown how many grams one piece weighs, and this finishes the sentence with the unit and what the whole count amounts to in weight and energy, e.g. "g each = 18 g · 75 kcal" after "of 9". {{amount}} and {{kcal}} are numbers already formatted for the active locale; {{unit}} is g or ml (it appears twice). Keep the "=" and the middle dot, and keep it short, max 40 characters. In Swedish this reads "g = 18 g · 75 kcal" after "à 9".',
+  },
+  'portion.piece.weight.field': {
+    text: 'Weight of one piece',
+    note: 'Screen-reader label of the small number field that holds the weight of one piece (biscuit, slice) on a food item counted in pieces; the user can correct it, e.g. to 4,5 g. Not shown on screen. Max 28 characters.',
   },
   'portion.summary.portion': {
     text: '= {{amount}} {{unit}} · {{kcal}} kcal',

@@ -228,12 +228,13 @@ export const LABEL_SYSTEM_PROMPT = [
   '- kcal, proteinG, fatG, saturatedFatG, carbohydrateG, sugarsG, fibreG, saltG: the printed numbers, null for any that is not readable. kcal is the number marked kcal, not kJ. "<0.5" counts as 0.5, and "0" or "traces" as 0.',
   '- sodiumMg: sodium in mg as printed, null if not printed (labels that give salt usually do not).',
   '- alcoholPercent: alcohol by volume in percent, null if not printed.',
+  '- pieceGrams: weight in grams of ONE piece (biscuit, slice, bar) when the package prints it, e.g. "1 kaka ca 4,5 g" gives 4.5; null if not printed. Never the weight of the whole package or of a portion of several pieces.',
   '- nutritionFacts: true if the table is a North American "Nutrition Facts" panel (its carbohydrate is Total Carbohydrate, fibre included), else false.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
 
 const LABEL_TEXTS = ['product', 'brand', 'size', 'barcode', 'ingredients', 'portion'] as const;
-const LABEL_NUMBERS = ['kcal', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG', 'sodiumMg', 'alcoholPercent'] as const;
+const LABEL_NUMBERS = ['kcal', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG', 'sodiumMg', 'alcoholPercent', 'pieceGrams'] as const;
 
 export const LABEL_SCHEMA = {
   name: 'package_label',

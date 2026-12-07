@@ -22,6 +22,12 @@ describe('products', () => {
     expect(productsToSave(state, choices, new Map(), 9, new Map())[0]!.aliases).toHaveLength(1);
     expect(productsToSave(initialState([toEditItem({ ...item, ref: { kind: 'food', foodId: 'lmv:1' } })]), choices, new Map(), 9, new Map())).toEqual([]);
   });
+  it('teaches the product the weight of one piece the user set', () => {
+    let state = editorReducer(initialState([toEditItem(item)]), { type: 'setPiece', id: 'a', grams: 4.5 });
+    expect(productsToSave(state, new Map(), new Map([[p.id, p]]), 9, new Map())[0]).toMatchObject({ id: p.id, pieceGrams: 4.5 });
+    state = initialState([toEditItem(item)]);
+    expect(productsToSave(state, new Map(), new Map([[p.id, p]]), 9, new Map())[0]).not.toHaveProperty('pieceGrams');
+  });
   it('setBase makes the package the amount the multipliers scale', () => {
     let s = editorReducer(initialState([toEditItem({ ...item, grams: 80 })]), { type: 'setBase', id: 'a', grams: 250 });
     s = editorReducer(s, { type: 'multiply', id: 'a', factor: 0.5 });
@@ -37,6 +43,9 @@ describe('products', () => {
     expect(await data.products()).toEqual([p]);
     await data.saveMeal(meal, [], [{ ...p, aliases: ['Z'], createdAt: 5, updatedAt: 5 }]);
     expect(await data.products()).toEqual([{ ...p, aliases: ['Z'], updatedAt: 5 }]);
+    await data.saveMeal(meal, [], [{ ...p, pieceGrams: 4.5, updatedAt: 6 }]);
+    expect((await data.products())[0]).toMatchObject({ pieceGrams: 4.5 });
+    await data.saveMeal(meal, [], [{ ...p, aliases: ['Z'], updatedAt: 5 }]);
     expect((await data.foods.getMany(['product:1', 'lmv:9'])).get('product:1')?.per100g).toEqual({ ENERC_KCAL: 90 });
     expect((await data.foods.search('körsbär', 'sv', 5)).map((m) => m.food.id)).toEqual(['product:1']);
   });

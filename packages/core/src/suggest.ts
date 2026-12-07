@@ -17,7 +17,9 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 /**
  * What one step of an item's final amount is. Pieces the model counted win; then a package's count; then the unit of
  * the earlier item this one repeats, when that was counted in pieces (the copy's grams decide how many); otherwise the
- * item is one portion of its amount, the plate as estimated. None for an item without weight.
+ * item is one portion of its amount, the plate as estimated. None for an item without weight. This is the model's own
+ * guess at the weight of a piece (its grams over its count); resolveSuggestion replaces it with a known weight (the
+ * repeated item's, else the product's `pieceGrams`) when there is one.
  */
 export function unitFor(grams: number, recognized: Pick<RecognizedItem, 'pieces' | 'pack'>, repeated?: MealItem['unit']): MealItem['unit'] | undefined {
   if (!(grams > 0)) return undefined;

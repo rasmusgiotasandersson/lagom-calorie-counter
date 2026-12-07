@@ -66,6 +66,8 @@ describe('packages from the model', () => {
   });
   it('reads a label, dropping a misread barcode and unreadable numbers', () => {
     expect(parseLabel({ product: 'Öl', brand: '', size: '33 cl', barcode: '7311443210508', per: '100ml', portion: '', kcal: 43, proteinG: null, fatG: 0, alcoholPercent: 5 })).toEqual({ product: 'Öl', size: '33 cl', per: '100ml', alcoholPercent: 5, nutrients: { ENERC_KCAL: 43, FAT: 0, ALC: expect.closeTo(3.945) } });
+    expect(parseLabel({ product: 'Pepparkakor', per: '100g', kcal: 450, pieceGrams: 4.5 })).toMatchObject({ pieceGrams: 4.5 });
+    expect(parseLabel({ product: 'Pepparkakor', per: '100g', kcal: 450, pieceGrams: null })).not.toHaveProperty('pieceGrams');
   });
   it('reads a Nutrition Facts panel as available carbohydrate and salt', () => {
     const r = parseLabel({ per: 'portion', portion: '30 g', nutritionFacts: true, kcal: 120, carbohydrateG: 22, fibreG: 4, saltG: null, sodiumMg: 200 });

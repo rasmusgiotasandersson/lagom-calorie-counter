@@ -20,6 +20,8 @@ export interface Product extends RecordMeta {
   readonly basis: ProductBasis;
   /** Net content of one package, in `basis` units. */
   readonly packageAmount?: number;
+  /** Weight in grams of one piece (biscuit, slice), as printed on the package or as the user set it. */
+  readonly pieceGrams?: number;
   /** Per 100 g or 100 ml. Only what the label states; the rest is unknown, not zero. */
   readonly per100g: NutrientVector;
   readonly source: 'off' | 'label';
@@ -185,6 +187,8 @@ export interface LabelReading {
   readonly nutrients: NutrientVector;
   /** Alcohol by volume, as printed: it holds per 100 ml whatever the table's numbers refer to. */
   readonly alcoholPercent?: number;
+  /** Weight of one piece (biscuit, slice) in grams, when the package prints it. */
+  readonly pieceGrams?: number;
 }
 
 /** Salt on labels is sodium × 2.5 by definition (EU regulation 1169/2011). */
@@ -234,6 +238,7 @@ export function productFromLabel(r: LabelReading, known: Product | undefined, fa
     ...(barcode ? { barcode } : {}),
     basis: label.basis,
     ...(packageAmount !== undefined ? { packageAmount } : {}),
+    ...((r.pieceGrams ?? known?.pieceGrams) !== undefined ? { pieceGrams: (r.pieceGrams ?? known?.pieceGrams)! } : {}),
     per100g: label.per100g,
     source: 'label',
     ...((r.ingredients ?? known?.ingredients) ? { ingredients: (r.ingredients ?? known?.ingredients)! } : {}),

@@ -170,7 +170,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
     servedKcal === undefined
       ? undefined
       : piece
-        ? t('portion.summary.piece', { each: fmtGrams(edit.baseGrams), amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) })
+        ? t('portion.summary.piece.suffix', { amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) })
         : t('portion.summary.portion', { amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) });
 
   return (
@@ -207,6 +207,8 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
         <View style={[styles.rowTop, { flexWrap: 'wrap' }]}>
           <PortionStepper count={shown / edit.baseGrams} piece={piece} onChange={(factor) => dispatch({ type: 'multiply', id: item.id, factor })} />
           <Text style={{ color: c.muted }}>{t(piece ? 'portion.count.pieces' : 'portion.count')}</Text>
+          {summary && piece ? <Text style={{ color: c.muted }}>{t('portion.summary.piece.prefix')}</Text> : null}
+          {summary && piece ? <GramsField small grams={edit.baseGrams} label={t('portion.piece.weight.field')} onChange={(g) => dispatch({ type: 'setPiece', id: item.id, grams: g })} /> : null}
           {summary ? <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text> : null}
         </View>
       ) : null}
@@ -370,7 +372,7 @@ function PortionStepper({ count, piece, onChange }: { count: number; piece: bool
 }
 
 /** Numeric field with its own text, so typing "12," does not get reformatted mid-edit. */
-function GramsField({ grams, onChange }: { grams: number; onChange: (g: number) => void }) {
+function GramsField({ grams, onChange, small, label }: { grams: number; onChange: (g: number) => void; small?: boolean; label?: string }) {
   const c = useTheme();
   const [text, setText] = useState(fmtGrams(grams));
   const [seen, setSeen] = useState(grams);
@@ -385,12 +387,13 @@ function GramsField({ grams, onChange }: { grams: number; onChange: (g: number) 
       value={text}
       keyboardType="decimal-pad"
       selectTextOnFocus
+      {...(label ? { accessibilityLabel: label } : {})}
       onChangeText={(v) => {
         setText(v);
         const n = parseDecimal(v);
         onChange(Number.isNaN(n) ? 0 : n);
       }}
-      style={[styles.grams, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
+      style={[small ? styles.gramsSmall : styles.grams, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
     />
   );
 }
@@ -402,6 +405,7 @@ const styles = StyleSheet.create({
   label: { flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16 },
   remove: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   grams: { width: 84, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16, textAlign: 'right' },
+  gramsSmall: { width: 64, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.sm, fontSize: 16, textAlign: 'right' },
   step: { width: TOUCH, height: TOUCH, borderWidth: 1, borderRadius: radius, alignItems: 'center', justifyContent: 'center' },
   count: { width: 72, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.sm, fontSize: 16, textAlign: 'center' },
   match: { flex: 1, minHeight: 40, justifyContent: 'center' },

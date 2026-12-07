@@ -11,6 +11,7 @@ interface ProductRow {
   barcode: string | null;
   basis: ProductBasis;
   package_amount: number | null;
+  piece_grams: number | null;
   per100g: string;
   source: Product['source'];
   aliases: string;
@@ -28,6 +29,7 @@ export async function loadProducts(db: Db): Promise<Product[]> {
     ...(r.barcode !== null ? { barcode: r.barcode } : {}),
     basis: r.basis,
     ...(r.package_amount !== null ? { packageAmount: r.package_amount } : {}),
+    ...(r.piece_grams !== null ? { pieceGrams: r.piece_grams } : {}),
     per100g: JSON.parse(r.per100g) as NutrientVector,
     source: r.source,
     ...(r.ingredients !== null ? { ingredients: r.ingredients } : {}),
@@ -39,11 +41,11 @@ export async function loadProducts(db: Db): Promise<Product[]> {
 
 export async function upsertProduct(db: Db, p: Product): Promise<void> {
   await db.run(
-    `INSERT INTO products (id, name, brand, barcode, basis, package_amount, per100g, source, aliases, ingredients, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO products (id, name, brand, barcode, basis, package_amount, piece_grams, per100g, source, aliases, ingredients, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET name = excluded.name, brand = excluded.brand, barcode = excluded.barcode, basis = excluded.basis,
-       package_amount = excluded.package_amount, per100g = excluded.per100g, source = excluded.source, aliases = excluded.aliases, ingredients = excluded.ingredients,
+       package_amount = excluded.package_amount, piece_grams = excluded.piece_grams, per100g = excluded.per100g, source = excluded.source, aliases = excluded.aliases, ingredients = excluded.ingredients,
        updated_at = excluded.updated_at, deleted_at = NULL`,
-    [p.id, p.name, p.brand ?? null, p.barcode ?? null, p.basis, p.packageAmount ?? null, JSON.stringify(p.per100g), p.source, JSON.stringify(p.aliases), p.ingredients ?? null, p.createdAt, p.updatedAt],
+    [p.id, p.name, p.brand ?? null, p.barcode ?? null, p.basis, p.packageAmount ?? null, p.pieceGrams ?? null, JSON.stringify(p.per100g), p.source, JSON.stringify(p.aliases), p.ingredients ?? null, p.createdAt, p.updatedAt],
   );
 }
 

@@ -237,6 +237,10 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE meal_items ADD COLUMN unit_kind TEXT;   -- piece | portion
   ALTER TABLE meal_items ADD COLUMN unit_grams REAL;
   `,
+  `
+  -- Weight of one piece (biscuit, slice) of a product, as printed or as the user set it. Null when unknown.
+  ALTER TABLE products ADD COLUMN piece_grams REAL;
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

@@ -536,11 +536,24 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   // A food is known only once linked; a dish was scaled before its breakdown, so its recipe has the same weight.
   const learned = items.map((s, i) => (s.item.ref?.kind === 'recipe' ? s : { ...s, item: learn(s.item, i) }));
 
-  // The unit last, from the final grams: whatever adjusted an amount, one step stays one piece or one plate of it.
+  // The unit last, from the final grams: whatever adjusted an amount, one step stays one piece or one plate of it. A
+  // weight of one piece that is known (the earlier item repeated, else the product's own) wins over the model's guess
+  // when it counted pieces: the amount is then the count times that weight, unless the words stated the amount.
+  const productById = new Map<string, Product>();
+  for (const s of learned) for (const p of s.products ?? []) productById.set(p.id, p);
+  for (const p of products.values()) productById.set(p.id, p);
+  for (const { product } of generic.values()) productById.set(product.id, product);
   const withUnits = learned.map((s, i) => {
     const r = recognition.items[i]!;
     const { unit: _, ...item } = s.item;
-    const unit = unitFor(item.grams, r, r.repeats !== undefined ? before[r.repeats - 1]?.item.unit : undefined);
+    const repeatedUnit = r.repeats !== undefined ? before[r.repeats - 1]?.item.unit : undefined;
+    const ref = item.ref;
+    const known = repeatedUnit?.kind === 'piece' ? repeatedUnit.grams : ref?.kind === 'food' ? productById.get(ref.foodId)?.pieceGrams : undefined;
+    if (known !== undefined && known > 0 && r.pieces !== undefined && r.pieces > 0 && item.grams > 0) {
+      const grams = r.amountFrom === 'stated' ? item.grams : Math.round(r.pieces * known * 10) / 10;
+      return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: known } } };
+    }
+    const unit = unitFor(item.grams, r, repeatedUnit);
     return { ...s, item: unit ? { ...item, unit } : item };
   });
 

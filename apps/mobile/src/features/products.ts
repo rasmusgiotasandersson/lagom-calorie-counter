@@ -44,7 +44,7 @@ export function matchingProducts(own: readonly Product[], query: string, limit =
  */
 export function productsToSave(state: EditorState, choices: ProductChoices, known: ReadonlyMap<string, Product>, now: number, recipes: ReadonlyMap<string, Recipe>): Product[] {
   const out = new Map<string, Product>();
-  for (const { item } of state.items) {
+  for (const { item, pieceSet, baseGrams } of state.items) {
     if (item.ref?.kind !== 'food') continue;
     const id = item.ref.foodId;
     const product = out.get(id) ?? choices.get(item.id)?.options.find((p) => p.id === id) ?? known.get(id);
@@ -52,7 +52,7 @@ export function productsToSave(state: EditorState, choices: ProductChoices, know
     const reading = choices.get(item.id)?.reading;
     const alias = reading ? packageLabel(reading) : undefined;
     const aliases = alias && !product.aliases.includes(alias) ? [...product.aliases, alias] : product.aliases;
-    out.set(id, { ...product, aliases, updatedAt: now });
+    out.set(id, { ...product, aliases, ...(pieceSet && baseGrams > 0 ? { pieceGrams: baseGrams } : {}), updatedAt: now });
   }
   for (const recipe of referencedRecipes(state, recipes))
     for (const { foodId } of recipe.ingredients) {

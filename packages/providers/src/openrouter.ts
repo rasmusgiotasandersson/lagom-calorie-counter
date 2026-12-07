@@ -349,7 +349,8 @@ export function parseLabel(json: unknown): LabelReading {
   if (n.NACL === undefined && finite(json.sodiumMg) && json.sodiumMg >= 0) n.NACL = (json.sodiumMg * 2.5) / 1000;
   const nutrients = json.nutritionFacts === true ? availableFromTotal(n as NutrientVector) : (n as NutrientVector);
   const abv = finite(json.alcoholPercent) && json.alcoholPercent > 0 && json.alcoholPercent <= 100 ? { alcoholPercent: json.alcoholPercent } : {};
-  return { ...texts, ...(barcode ? { barcode } : {}), per, nutrients, ...abv };
+  const piece = finite(json.pieceGrams) && json.pieceGrams > 0 && json.pieceGrams <= 1000 ? { pieceGrams: json.pieceGrams } : {};
+  return { ...texts, ...(barcode ? { barcode } : {}), per, nutrients, ...abv, ...piece };
 }
 
 export function parseDecomposition(json: unknown): { name: string; grams: number }[] {

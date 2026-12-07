@@ -34,6 +34,16 @@ describe('reading packages', () => {
   });
 });
 
+describe('a product from a label', () => {
+  it('takes the printed weight of one piece, and keeps a known one when the label has none', () => {
+    const r = { product: 'Pepparkakor', per: '100g' as const, nutrients: { ENERC_KCAL: 450, PROT: 5, FAT: 15, CHO: 70 } };
+    const made = productFromLabel({ ...r, pieceGrams: 4.5 }, undefined, 'x', () => 'n', 1)!;
+    expect(made.pieceGrams).toBe(4.5);
+    expect(productFromLabel(r, made, 'x', () => 'n', 2)!.pieceGrams).toBe(4.5);
+    expect(productFromLabel(r, undefined, 'x', () => 'n', 2)).not.toHaveProperty('pieceGrams');
+  });
+});
+
 describe('choosing a product', () => {
   const reading: PackageReading = { brand: 'Snickers', product: 'Snickers', size: '50 g', count: 1 };
   it('links when the good candidates agree, preferring the printed size', () => {
