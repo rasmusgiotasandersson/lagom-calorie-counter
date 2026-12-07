@@ -35,6 +35,30 @@ export const source = {
     text: 'portions',
     note: 'Label after the portion stepper (minus button, number field, plus button) on a food item: the number says how many portions of the suggested amount (a whole dish, or one package) are eaten, e.g. "1.5 portions". Lowercase plural noun, max 12 characters.',
   },
+  'portion.count.pieces': {
+    text: 'pcs',
+    note: 'Label after the stepper (minus button, number field, plus button) on a food item counted in pieces, such as biscuits, slices, eggs or packages: the number says how many pieces are eaten, e.g. "3 pcs". Short abbreviation of "pieces", max 6 characters.',
+  },
+  'portion.summary.piece': {
+    text: 'of {{each}} {{unit}} each = {{amount}} {{unit}} · {{kcal}} kcal',
+    note: 'Summary on the same row as the piece stepper, after "pcs": how much one piece weighs and what the whole count amounts to in weight and energy, e.g. "of 9 g each = 18 g · 75 kcal". {{each}}, {{amount}} and {{kcal}} are numbers already formatted for the active locale; {{unit}} is g or ml (it appears twice). Keep the "=" and the middle dot, and keep it short, max 40 characters. In Swedish this reads "à 9 g = 18 g · 75 kcal".',
+  },
+  'portion.summary.portion': {
+    text: '= {{amount}} {{unit}} · {{kcal}} kcal',
+    note: 'Summary on the same row as the portion stepper, after "portions": what the whole count amounts to in weight and energy, e.g. "= 350 g · 480 kcal". {{amount}} and {{kcal}} are numbers already formatted for the active locale; {{unit}} is g or ml. Keep the "=" and the middle dot, max 30 characters.',
+  },
+  'portion.less.piece': {
+    text: 'One piece less',
+    note: 'Screen-reader label of the minus button in the stepper on a food item counted in pieces; it lowers the number of pieces. Not shown on screen. Max 24 characters.',
+  },
+  'portion.more.piece': {
+    text: 'One piece more',
+    note: 'Screen-reader label of the plus button in the stepper on a food item counted in pieces; it raises the number of pieces. Not shown on screen. Max 24 characters.',
+  },
+  'portion.count.field.piece': {
+    text: 'Number of pieces',
+    note: 'Screen-reader label of the number field in the stepper on a food item counted in pieces. The field takes decimals and fractions such as 1,5 or 1/2. Not shown on screen. Max 28 characters.',
+  },
   'portion.less': {
     text: 'One portion less',
     note: 'Screen-reader label of the minus button in the portion stepper on a food item; it lowers the number of portions. Not shown on screen. Max 24 characters.',

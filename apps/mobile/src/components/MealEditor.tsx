@@ -53,7 +53,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
     onRecipe(next);
     // The title stays: only what the dish consists of changes.
     dispatch({ type: 'link', id: e.item.id, ref: { kind: 'recipe', recipeId: next.id } });
-    if (!keepAmount) dispatch({ type: 'setBase', id: e.item.id, grams: Math.round(ingredientTotal(ingredients) * 10) / 10 });
+    if (!keepAmount) dispatch({ type: 'setBase', id: e.item.id, grams: Math.round(ingredientTotal(ingredients) * 10) / 10, kind: 'portion' });
   };
 
   const pickIngredient = (food: Food, target: IngredientTarget, e: EditItem) => {
@@ -162,6 +162,16 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
   // With leftovers the field holds what was served; the eaten amount follows with the same share.
   const leftover = item.servedGrams !== undefined;
   const shown = item.servedGrams ?? item.grams;
+  // What the count amounts to, beside the stepper: the served amount, and its energy (the eaten amount's, scaled up with leftovers).
+  const piece = edit.unitKind === 'piece';
+  const unit = product?.basis === 'ml' ? 'ml' : 'g';
+  const servedKcal = kcal !== undefined && leftover && item.grams > 0 ? (kcal * shown) / item.grams : kcal;
+  const summary =
+    servedKcal === undefined
+      ? undefined
+      : piece
+        ? t('portion.summary.piece', { each: fmtGrams(edit.baseGrams), amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) })
+        : t('portion.summary.portion', { amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) });
 
   return (
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
@@ -194,9 +204,10 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
         <Text style={{ color: c.muted }}>{t(leftover ? 'item.grams.served' : product?.basis === 'ml' ? 'portion.millilitres' : 'portion.grams')}</Text>
       </View>
       {edit.baseGrams > 0 ? (
-        <View style={styles.rowTop}>
-          <PortionStepper count={shown / edit.baseGrams} onChange={(factor) => dispatch({ type: 'multiply', id: item.id, factor })} />
-          <Text style={{ color: c.muted }}>{t('portion.count')}</Text>
+        <View style={[styles.rowTop, { flexWrap: 'wrap' }]}>
+          <PortionStepper count={shown / edit.baseGrams} piece={piece} onChange={(factor) => dispatch({ type: 'multiply', id: item.id, factor })} />
+          <Text style={{ color: c.muted }}>{t(piece ? 'portion.count.pieces' : 'portion.count')}</Text>
+          {summary ? <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text> : null}
         </View>
       ) : null}
 
@@ -314,7 +325,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
 const fmtCount = (n: number) => formatNumber(n, { maximumFractionDigits: 2, useGrouping: false });
 
 /** Portions as a count: minus and plus step by whole portions, the field takes decimals and fractions ("1/2", "1,5"). */
-function PortionStepper({ count, onChange }: { count: number; onChange: (count: number) => void }) {
+function PortionStepper({ count, piece, onChange }: { count: number; piece: boolean; onChange: (count: number) => void }) {
   const { t } = useTranslation();
   const c = useTheme();
   // What is shown is rounded to two decimals, and so is what the steps start from.
@@ -338,12 +349,12 @@ function PortionStepper({ count, onChange }: { count: number; onChange: (count: 
   );
   return (
     <View style={styles.rowTop}>
-      {button('−', t('portion.less'), portionsDown(rounded))}
+      {button('−', t(piece ? 'portion.less.piece' : 'portion.less'), portionsDown(rounded))}
       <TextInput
         value={text}
         keyboardType="numbers-and-punctuation"
         selectTextOnFocus
-        accessibilityLabel={t('portion.count.field')}
+        accessibilityLabel={t(piece ? 'portion.count.field.piece' : 'portion.count.field')}
         onChangeText={(v) => {
           setText(v);
           // Not a usable amount (empty, zero, half-typed): the amount stays as it was.
@@ -353,7 +364,7 @@ function PortionStepper({ count, onChange }: { count: number; onChange: (count: 
         onEndEditing={() => setText(fmtCount(count))}
         style={[styles.count, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
       />
-      {button('+', t('portion.more'), portionsUp(rounded))}
+      {button('+', t(piece ? 'portion.more.piece' : 'portion.more'), portionsUp(rounded))}
     </View>
   );
 }

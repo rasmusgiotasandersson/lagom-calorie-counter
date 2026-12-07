@@ -35,6 +35,13 @@ describe('what the person usually has', () => {
   const linked = (id: string, label: string, grams: number, foodId = `f:${label}`) => ({ id, label, grams, via: 'live' as const, loggedAt: 1, ref: { kind: 'food' as const, foodId } });
   const m = (id: string, ago: number, items: ReturnType<typeof linked>[], over: Partial<Meal> = {}): Meal => ({ id, eatenAt: now - ago * DAY, day: '2026-11-20', createdAt: 1, updatedAt: 1, items, ...over });
 
+  it('keeps the latest piece unit, so that the typical count can be told', () => {
+    const piece = (id: string, grams: number) => ({ ...linked(id, 'Annas Pepparkakor', grams), unit: { kind: 'piece' as const, grams: 9 } });
+    const meals = [m('a', 1, [piece('a1', 18)]), m('b', 2, [piece('b1', 27)]), m('c', 3, [piece('c1', 18)])];
+    const [u] = usualOf(meals, new Map(), now);
+    expect(u!.item).toMatchObject({ grams: 18, unit: { kind: 'piece', grams: 9 } });
+  });
+
   it('groups by label, with the typical amount, the count and the words, most often first', () => {
     const meals = [
       m('a', 1, [linked('a1', 'Annas Pepparkakor', 9), linked('a2', 'Bülow Lakrids', 10)], { text: 'julkalendergodis' }),

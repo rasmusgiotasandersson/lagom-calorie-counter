@@ -52,8 +52,8 @@ const meal = (over: Partial<Meal> = {}): Meal => ({
       ref: { kind: 'food', foodId: 'lmv:5' },
       suggested: { label: 'Potatoes', grams: 180, confidence: 0.8, from: 'words' },
     },
-    { id: 'i2', label: 'Köttbullar', grams: 100, via: 'recall', loggedAt: 10_200, ref: { kind: 'recipe', recipeId: 'r1' } },
-    { id: 'i3', label: 'Okänt', grams: 30, via: 'manual', loggedAt: 10_300 },
+    { id: 'i2', label: 'Köttbullar', grams: 100, unit: { kind: 'portion', grams: 100 }, via: 'recall', loggedAt: 10_200, ref: { kind: 'recipe', recipeId: 'r1' } },
+    { id: 'i3', label: 'Okänt', grams: 30, unit: { kind: 'piece', grams: 7.5 }, via: 'manual', loggedAt: 10_300 },
   ],
   ...over,
 });
@@ -297,6 +297,26 @@ describe('the words of a meal', () => {
     await prepareUserDb(old);
     expect(await new SqlAppData(old, { search: async () => [], get: async () => undefined, getMany: async () => new Map<string, Food>() }, newId).getMeal('o')).not.toHaveProperty('text');
     void db;
+  });
+});
+
+describe('the unit of an item', () => {
+  it('round-trips with the meal and is added by a migration to a database without it', async () => {
+    const { data } = await fresh();
+    await data.saveMeal(meal(), [recipe]);
+    const items = (await data.getMeal('m1'))!.items;
+    expect(items.map((i) => i.unit)).toEqual([undefined, { kind: 'portion', grams: 100 }, { kind: 'piece', grams: 7.5 }]);
+    expect(items[0]).not.toHaveProperty('unit');
+
+    const old = openNodeDb();
+    const before = USER_MIGRATIONS.findIndex((m) => m.includes('unit_kind'));
+    await migrate(old, USER_MIGRATIONS.slice(0, before));
+    await old.run('INSERT INTO meals (id, eaten_at, day, created_at, updated_at) VALUES (?, 1, ?, 1, 1)', ['o', '2026-11-20']);
+    await old.run("INSERT INTO meal_items (id, meal_id, position, label, grams, via, logged_at) VALUES ('oi', 'o', 0, 'Gammal', 50, 'live', 1)");
+    await prepareUserDb(old);
+    const migrated = await new SqlAppData(old, { search: async () => [], get: async () => undefined, getMany: async () => new Map<string, Food>() }, newId).getMeal('o');
+    expect(migrated!.items[0]).toMatchObject({ label: 'Gammal', grams: 50 });
+    expect(migrated!.items[0]).not.toHaveProperty('unit');
   });
 });
 

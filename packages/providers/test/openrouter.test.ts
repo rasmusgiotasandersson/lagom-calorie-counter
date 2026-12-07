@@ -137,6 +137,39 @@ describe('prompts', () => {
     await model.recognize({ image, locale: 'sv', hints: [] });
     expect(JSON.stringify(seen.body.response_format)).not.toContain('repeats');
   });
+  it('asks for the number of pieces with a note or packages, never in the benchmark schema, and parses it', async () => {
+    const seen: { body?: any } = {};
+    const reply = { choices: [{ message: { content: '{"items":[]}' } }] };
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, reply, seen) });
+    await model.recognize({ image, locale: 'sv', hints: [], packages: true });
+    const schema = seen.body.response_format.json_schema.schema.properties.items.items;
+    expect(schema.properties.pieces).toEqual({ type: 'number' });
+    expect(schema.required).toContain('pieces');
+    expect(seen.body.messages[0].content).toContain('- pieces:');
+    await model.recognize({ image, locale: 'sv', hints: [] });
+    expect(JSON.stringify(seen.body.response_format)).not.toContain('pieces');
+    expect(seen.body.messages[0].content).not.toContain('pieces');
+    const base = { name: 'a', grams: 18, kind: 'primitive' };
+    expect(parseRecognition({ items: [{ ...base, pieces: 2 }, { ...base, pieces: 0 }, { ...base, pieces: -1 }, { ...base, pieces: 'x' }, base] }).map((i) => i.pieces)).toEqual([2, undefined, undefined, undefined, undefined]);
+  });
+  it('says a counted usual item\'s piece weight and count, and recent items their pieces', () => {
+    const unit = { kind: 'piece' as const, grams: 9 };
+    const item = (label: string, grams: number, u?: { kind: 'piece' | 'portion'; grams: number }) => ({ id: label, label, grams, ...(u ? { unit: u } : {}), via: 'live' as const, loggedAt: 1 });
+    const usual = [
+      { item: item('Annas Pepparkakor', 18, unit), count: 14, words: [] },
+      { item: item('Mix', 9, unit), count: 3, words: [] },
+      { item: item('Lasagne', 300, { kind: 'portion', grams: 300 }), count: 2, words: [] },
+    ];
+    const earlier = { now: 'now', meals: [{ when: 'yesterday 12:00', items: [{ item: item('Annas Pepparkakor', 18, unit) }, { item: item('Lasagne', 300) }] }], usual };
+    const text = recognitionUserText([], 'pepparkaka', earlier);
+    expect(text).toContain('A1 Annas Pepparkakor 18 g (2 pieces)');
+    expect(text).toContain('A2 Lasagne 300 g');
+    expect(text).not.toContain('A2 Lasagne 300 g (');
+    expect(text).toContain('U1 Annas Pepparkakor, 9 g a piece, usually 2 pieces, 14 times');
+    expect(text).toContain('U2 Mix, 9 g a piece, usually 1 piece, 3 times');
+    expect(text).toContain('U3 Lasagne, usually 300 g, 2 times');
+    expect(text).toContain('grams is the number of pieces times its piece weight');
+  });
   it('name the answer language', () => {
     expect(recognitionSystemPrompt('sv')).toContain('in Swedish');
     expect(recognitionSystemPrompt('en')).toContain('in English');

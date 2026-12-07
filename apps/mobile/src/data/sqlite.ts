@@ -23,6 +23,8 @@ interface ItemRow {
   label: string;
   grams: number;
   served_grams: number | null;
+  unit_kind: 'piece' | 'portion' | null;
+  unit_grams: number | null;
   via: LoggedVia;
   logged_at: number;
   food_id: string | null;
@@ -90,6 +92,7 @@ function toItem(r: ItemRow): MealItem {
     via: r.via,
     loggedAt: r.logged_at,
     ...(r.served_grams !== null ? { servedGrams: r.served_grams } : {}),
+    ...(r.unit_kind && r.unit_grams !== null ? { unit: { kind: r.unit_kind, grams: r.unit_grams } } : {}),
     ...(ref ? { ref } : {}),
     ...(suggested ? { suggested } : {}),
   };
@@ -164,8 +167,8 @@ export class SqlAppData implements AppData {
       let position = 0;
       for (const it of meal.items) {
         await tx.run(
-          `INSERT INTO meal_items (id, meal_id, position, label, grams, served_grams, via, logged_at, food_id, recipe_id, suggested_label, suggested_grams, suggested_confidence, suggested_from)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO meal_items (id, meal_id, position, label, grams, served_grams, unit_kind, unit_grams, via, logged_at, food_id, recipe_id, suggested_label, suggested_grams, suggested_confidence, suggested_from)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             it.id,
             meal.id,
@@ -173,6 +176,8 @@ export class SqlAppData implements AppData {
             it.label,
             it.grams,
             it.servedGrams ?? null,
+            it.unit?.kind ?? null,
+            it.unit?.grams ?? null,
             it.via,
             it.loggedAt,
             it.ref?.kind === 'food' ? it.ref.foodId : null,

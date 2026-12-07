@@ -26,6 +26,8 @@ export interface RecognizedItem {
   readonly amountFrom?: AmountFrom;
   /** Set when it is a packaged product, which is looked up rather than estimated. */
   readonly pack?: PackageReading;
+  /** How many separate pieces the amount is, for food that is counted (biscuits, slices, eggs, packages); absent when it is not counted that way. */
+  readonly pieces?: number;
   /** The user's words refer back to this earlier item ("en till skorpa"): its number in the request's `earlier`, from 1. */
   readonly repeats?: number;
 }

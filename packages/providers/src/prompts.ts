@@ -30,6 +30,9 @@ const PACKAGE_RULES = [
   'Several photos show the same meal or the same package from different sides: never count anything twice. If the photos show only a label, list the product it belongs to.',
 ];
 
+export const PIECES_RULE =
+  '- pieces: how many separate pieces the amount is when the food is naturally counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.';
+
 /** With a note the prompt gains rules for using it; without one it is exactly the prompt the benchmark measured. */
 export function recognitionSystemPrompt(locale: Locale, withNote = false, withPackages = false): string {
   const language = languageName(locale);
@@ -51,6 +54,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
           '- amountFrom: "stated" if the note gives the weight or volume of that food (grams, decilitres and the like), converted exactly; "words" if it gives the amount another way (pieces, slices, a cup, a pack) and you judged the weight of exactly that amount from the usual size; otherwise "photo".',
         ]
       : []),
+    ...(withNote || withPackages ? [PIECES_RULE] : []),
     ...(withPackages ? PACKAGE_RULES : []),
     'Answer with JSON only, matching the schema.',
   ].join('\n');
@@ -60,6 +64,27 @@ const quoted = (s: string) => `"${s.replace(/"/g, "'")}"`;
 
 /** Whether `earlier` has anything to show: recent meals count only when the person's words may refer back to them. */
 export const hasEarlier = (earlier: Earlier | undefined, withWords: boolean): earlier is Earlier => !!earlier && ((withWords && earlier.meals.length > 0) || (earlier.usual?.length ?? 0) > 0);
+
+const pieceWord = (n: number) => (n === 1 ? 'piece' : 'pieces');
+
+/** How many pieces an item is, to half a piece, when it is counted in pieces; "" otherwise, or when the count is not meaningful. */
+function piecesOf(item: { readonly grams: number; readonly unit?: { readonly kind: 'piece' | 'portion'; readonly grams: number } }): number | undefined {
+  if (item.unit?.kind !== 'piece' || !(item.unit.grams > 0)) return undefined;
+  const n = Math.round((item.grams / item.unit.grams) * 2) / 2;
+  return n > 0 ? n : undefined;
+}
+
+const pieceCount = (item: Parameters<typeof piecesOf>[0]): string => {
+  const n = piecesOf(item);
+  return n === undefined ? '' : ` (${n} ${pieceWord(n)})`;
+};
+
+/** A usual item's amount: its piece weight and typical count for a counted food, else its typical grams. */
+function usualAmount(item: Parameters<typeof piecesOf>[0]): string {
+  if (item.unit?.kind !== 'piece' || !(item.unit.grams > 0)) return `usually ${Math.round(item.grams)} g`;
+  const n = piecesOf(item);
+  return `${Math.round(item.unit.grams * 10) / 10} g a piece${n === undefined ? '' : `, usually ${n} ${pieceWord(n)}`}`;
+}
 
 /**
  * What the person's words and photos are read against, every item numbered: their recent meals, so that words
@@ -72,7 +97,7 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
   const out: string[] = [];
   let n = 0;
   const meals = earlier.meals.map((m, i) => {
-    const line = `Meal ${String.fromCharCode(65 + i)}, ${m.when}${m.text ? ` (they wrote: ${quoted(m.text)})` : ''}: ${m.items.map((e) => `${labels[n++]} ${e.item.label} ${Math.round(e.item.grams)} g`).join('; ')}`;
+    const line = `Meal ${String.fromCharCode(65 + i)}, ${m.when}${m.text ? ` (they wrote: ${quoted(m.text)})` : ''}: ${m.items.map((e) => `${labels[n++]} ${e.item.label} ${Math.round(e.item.grams)} g${pieceCount(e.item)}`).join('; ')}`;
     return line;
   });
   if (withWords && meals.length) {
@@ -86,11 +111,11 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
   if (usual.length) {
     out.push(
       'What the person usually has, most often first, with how many times and in their own words:',
-      ...usual.map((u, i) => `U${i + 1} ${u.item.label}, usually ${Math.round(u.item.grams)} g, ${u.count} times${u.words.length ? `, when they wrote ${u.words.map(quoted).join(', ')}` : ''}`),
+      ...usual.map((u, i) => `U${i + 1} ${u.item.label}, ${usualAmount(u.item)}, ${u.count} times${u.words.length ? `, when they wrote ${u.words.map(quoted).join(', ')}` : ''}`),
     );
     if (withWords) {
       out.push(
-        'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean what those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give, or its usual weight when they give none. Words that say otherwise win: when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
+        'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean what those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give, or its usual weight when they give none. For an item counted in pieces, grams is the number of pieces times its piece weight, unless the photo shows otherwise. Words that say otherwise win: when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
       );
     }
     out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, but judge the weight from the photo.');
@@ -149,6 +174,7 @@ export function recallSystemPrompt(locale: Locale): string {
     '- kind: "primitive" for a single food that a food composition database lists directly; "composite" for a mixed dish that should be broken into ingredients.',
     '',
     'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
+    PIECES_RULE,
     ...PACKAGE_RULES,
     'Answer with JSON only, matching the schema.',
   ].join('\n');
@@ -178,6 +204,7 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     ...(add.amountFrom ? { amountFrom: { type: 'string', enum: ['photo', 'words', 'stated'] } } : {}),
     ...(add.packages ? PACKAGE_FIELDS : {}),
     ...(add.repeats ? { repeats: { type: 'string' } } : {}),
+    pieces: { type: 'number' },
   };
   return {
     name,

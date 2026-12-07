@@ -232,6 +232,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   -- The user's own words for the meal, as last used for recognition: what they mean by them, learned from what they logged.
   ALTER TABLE meals ADD COLUMN text TEXT;
   `,
+  `
+  -- What one step of an item's amount is: one piece or one portion, with its grams. Null on items logged before units.
+  ALTER TABLE meal_items ADD COLUMN unit_kind TEXT;   -- piece | portion
+  ALTER TABLE meal_items ADD COLUMN unit_grams REAL;
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

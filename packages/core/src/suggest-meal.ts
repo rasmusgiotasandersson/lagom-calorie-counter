@@ -24,7 +24,7 @@ import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
 import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
 import { labelPer100, packageAmount, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
-import { suggestedItems, type ModelProfile } from './suggest';
+import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
 
 export interface SuggestDeps {
@@ -536,7 +536,15 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   // A food is known only once linked; a dish was scaled before its breakdown, so its recipe has the same weight.
   const learned = items.map((s, i) => (s.item.ref?.kind === 'recipe' ? s : { ...s, item: learn(s.item, i) }));
 
-  return { items: learned, recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
+  // The unit last, from the final grams: whatever adjusted an amount, one step stays one piece or one plate of it.
+  const withUnits = learned.map((s, i) => {
+    const r = recognition.items[i]!;
+    const { unit: _, ...item } = s.item;
+    const unit = unitFor(item.grams, r, r.repeats !== undefined ? before[r.repeats - 1]?.item.unit : undefined);
+    return { ...s, item: unit ? { ...item, unit } : item };
+  });
+
+  return { items: withUnits, recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
 }
 
 /**

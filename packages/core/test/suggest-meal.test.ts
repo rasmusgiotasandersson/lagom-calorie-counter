@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameMatchScore, suggestFromRecall, suggestMeal, suggestNamed, type Food, type FoodDatabase, type FoodLinker, type Product, type SuggestDeps } from '../src';
+import { nameMatchScore, suggestFromRecall, suggestMeal, suggestNamed, unitFor, type Food, type FoodDatabase, type FoodLinker, type Product, type SuggestDeps } from '../src';
 
 const food = (id: string, sv: string): Food => ({ id, source: 'lmv', names: { sv }, per100g: { ENERC_KCAL: 100 } });
 const catalog = [food('lmv:1', 'Potatis kokt'), food('lmv:2', 'Köttbullar nöt stekta'), food('lmv:3', 'Gräddsås'), food('lmv:4', 'Lingonsylt'), food('lmv:5', 'Pasta kokt'), food('lmv:6', 'Köttfärssås')];
@@ -323,5 +323,39 @@ describe('words that refer back to an earlier meal', () => {
       expect((await run('photo', 20, { gramsFactor: 0.5 })).items[0]!.item.grams).toBe(10);
       expect((await run('words', 20, { gramsFactor: 0.5 })).items[0]!.item.grams).toBe(20);
     });
+  });
+});
+
+describe('units: what one step of an amount is', () => {
+  it('unitFor: pieces, then a package count, then a repeated piece unit, else one portion; none without weight', () => {
+    expect(unitFor(18, { pieces: 2 })).toEqual({ kind: 'piece', grams: 9 });
+    expect(unitFor(100, { pieces: 3 })).toEqual({ kind: 'piece', grams: 33.3 });
+    expect(unitFor(66, { pack: { product: 'x', showsLabel: false, count: 2 } as never })).toEqual({ kind: 'piece', grams: 33 });
+    expect(unitFor(27, {}, { kind: 'piece', grams: 9 })).toEqual({ kind: 'piece', grams: 9 });
+    expect(unitFor(300, {}, { kind: 'portion', grams: 250 })).toEqual({ kind: 'portion', grams: 300 });
+    expect(unitFor(300, { pieces: 0 })).toEqual({ kind: 'portion', grams: 300 });
+    expect(unitFor(0, { pieces: 2 })).toBeUndefined();
+  });
+
+  const at = { via: 'live' as const, loggedAt: 1 };
+  const earlier = { now: 'n', meals: [{ when: 'w', items: [{ item: { id: 'a', label: 'Kaffe', grams: 200, unit: { kind: 'piece' as const, grams: 100 }, ref: { kind: 'food' as const, foodId: 'lmv:5' }, ...at } }] }] };
+  const run = (items: object[], withEarlier = false) =>
+    suggestFromRecall(
+      deps({ recall: { async recall() { return { modelId: 'v', usage, items: items.map((i) => ({ confidence: 1, kind: 'primitive', amountFrom: 'words', ...i })) }; } } } as Partial<SuggestDeps>) as SuggestDeps & { recall: never },
+      { text: 'x', images: [], locale: 'sv', hints: [], ...(withEarlier ? { earlier } : {}) },
+    );
+
+  it('sets a piece unit from the count the model gave, a portion for a dish, and keeps a repeated piece unit', async () => {
+    const s = await run([{ name: 'kokt potatis', grams: 18, pieces: 2 }, { name: 'spaghetti bolognese', grams: 300, kind: 'composite' }, { name: 'kaffe', grams: 300, repeats: 1 }], true);
+    const [potatoes, dish, coffee] = s.items.map((i) => i.item);
+    expect(potatoes!.unit).toEqual({ kind: 'piece', grams: 9 });
+    expect(dish!.unit).toEqual({ kind: 'portion', grams: 300 });
+    expect(coffee!.unit).toEqual({ kind: 'piece', grams: 100 });
+    expect(coffee!.grams).toBe(300);
+  });
+
+  it('measures the unit on the final grams, after the correction', async () => {
+    const s = await suggestMeal(deps({ vision: { modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ name: 'kokt potatis', grams: 100, confidence: 1, kind: 'primitive', pieces: 2 }] }; } } }), request);
+    expect(s.items[0]!.item).toMatchObject({ grams: 112, unit: { kind: 'piece', grams: 56 } });
   });
 });

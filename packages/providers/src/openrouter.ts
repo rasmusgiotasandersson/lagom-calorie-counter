@@ -295,6 +295,7 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
       confidence: finite(it.confidence) ? Math.min(1, Math.max(0, it.confidence)) : 0.5,
       kind: it.kind === 'composite' ? 'composite' : 'primitive',
       ...(it.amountFrom === 'photo' || it.amountFrom === 'words' || it.amountFrom === 'stated' ? { amountFrom: it.amountFrom } : {}),
+      ...(finite(it.pieces) && it.pieces > 0 ? { pieces: it.pieces } : {}),
       ...repeatOf(it.repeats, labels),
       ...parsePackage(it),
     });

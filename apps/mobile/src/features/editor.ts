@@ -9,6 +9,8 @@ export interface EditItem {
   readonly item: MealItem;
   /** Grams one portion is, which the portion count multiplies: the suggested (corrected) amount, or the saved amount for a saved meal. For an item with leftovers, the served amount. */
   readonly baseGrams: number;
+  /** What a step of the count is: one piece, or one portion (the plate as estimated). */
+  readonly unitKind: 'piece' | 'portion';
   /** Eaten share of the served amount (1 without leftovers), kept apart so that typing through 0 does not lose it. */
   readonly share: number;
   /** Label the current `item.ref` was matched for; when the label differs, re-matching is offered. */
@@ -29,7 +31,8 @@ export type EditorAction =
   | { type: 'setGrams'; id: string; grams: number }
   /** Set the amount to a number of portions: base grams times the count, to a tenth of a gram. */
   | { type: 'multiply'; id: string; factor: number }
-  | { type: 'setBase'; id: string; grams: number }
+  /** Set what one step is, e.g. a whole package (a piece, the default) or a dish's ingredient total (a portion). */
+  | { type: 'setBase'; id: string; grams: number; kind?: 'piece' | 'portion' }
   | { type: 'remove'; id: string }
   | { type: 'add'; item: MealItem }
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
@@ -38,7 +41,7 @@ export type EditorAction =
   | { type: 'reset'; state: EditorState };
 
 export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'primitive', touched = false): EditItem {
-  return { item, baseGrams: servedGrams(item), share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind, touched };
+  return { item, baseGrams: item.unit?.grams ?? servedGrams(item), unitKind: item.unit?.kind ?? 'portion', share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind, touched };
 }
 
 export const initialState = (items: readonly EditItem[] = []): EditorState => ({ items });
@@ -73,7 +76,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'multiply':
       return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, Math.round(e.baseGrams * action.factor * 10) / 10, e.share) }));
     case 'setBase': // the amount one portion is, e.g. a whole package
-      return update(state, action.id, (e) => ({ ...e, touched: true, baseGrams: sanitizeGrams(action.grams), item: withAmount(e.item, action.grams, e.share) }));
+      return update(state, action.id, (e) => ({ ...e, touched: true, baseGrams: sanitizeGrams(action.grams), unitKind: action.kind ?? 'piece', item: withAmount(e.item, action.grams, e.share) }));
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };
     case 'add':
@@ -130,7 +133,10 @@ export function buildMeal(base: Meal, state: EditorState, now: number, fallbackL
   return {
     ...base,
     updatedAt: now,
-    items: state.items.map((e) => ({ ...e.item, label: e.item.label.trim() || fallbackLabel })),
+    items: state.items.map((e) => {
+      const { unit: _, ...item } = e.item;
+      return { ...item, label: item.label.trim() || fallbackLabel, ...(e.baseGrams > 0 ? { unit: { kind: e.unitKind, grams: e.baseGrams } } : {}) };
+    }),
   };
 }
 

@@ -82,6 +82,39 @@ describe('meal building', () => {
   });
 });
 
+describe('units', () => {
+  const pieces = (grams: number): MealItem => ({ ...item('a', grams), unit: { kind: 'piece', grams: 9 } });
+  const built = (s: ReturnType<typeof initialState>) => buildMeal({ id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 5, day: '2026-11-24', items: [] }, s, 9, 'Item');
+
+  it('steps in pieces: two biscuits of 9 g, then 3, 4, 5', () => {
+    let s = initialState([toEditItem(pieces(18))]);
+    expect(s.items[0]).toMatchObject({ baseGrams: 9, unitKind: 'piece' });
+    s = editorReducer(s, { type: 'multiply', id: 'a', factor: 5 });
+    expect(s.items[0]!.item.grams).toBe(45);
+  });
+  it('is a portion of the logged amount without a unit', () => {
+    expect(toEditItem(item('a', 300))).toMatchObject({ baseGrams: 300, unitKind: 'portion' });
+  });
+  it('writes the unit when saving, and reads it back', () => {
+    let s = initialState([toEditItem(pieces(18)), toEditItem(item('b', 300))]);
+    s = editorReducer(s, { type: 'multiply', id: 'a', factor: 3 });
+    const m = built(s);
+    expect(m.items.map((i) => i.unit)).toEqual([{ kind: 'piece', grams: 9 }, { kind: 'portion', grams: 300 }]);
+    expect(m.items[0]!.grams).toBe(27);
+    expect(toEditItem(m.items[0]!)).toMatchObject({ baseGrams: 9, unitKind: 'piece' });
+  });
+  it('a base set from a package is one piece of that amount, a dish total one portion', () => {
+    let s = editorReducer(initialState([toEditItem(item('a', 300))]), { type: 'setBase', id: 'a', grams: 500 });
+    expect(built(s).items[0]!.unit).toEqual({ kind: 'piece', grams: 500 });
+    s = editorReducer(s, { type: 'setBase', id: 'a', grams: 350, kind: 'portion' });
+    expect(built(s).items[0]!.unit).toEqual({ kind: 'portion', grams: 350 });
+  });
+  it('keeps the unit when a food is linked', () => {
+    const s = editorReducer(initialState([toEditItem(pieces(18))]), { type: 'link', id: 'a', ref: { kind: 'food', foodId: 'f' } });
+    expect(built(s).items[0]!.unit).toEqual({ kind: 'piece', grams: 9 });
+  });
+});
+
 describe('items with leftovers', () => {
   // 100 g served, 75 g eaten.
   const left = () => initialState([toEditItem({ ...item('a', 75), servedGrams: 100 })]);

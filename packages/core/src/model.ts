@@ -77,6 +77,8 @@ export interface MealItem {
   readonly grams: number;
   /** Set once leftovers are logged: what was on the plate. Undoing leftovers sets grams back to this. */
   readonly servedGrams?: number;
+  /** What one step of the amount is: one piece (a biscuit, an egg, a package) or one portion (the plate as estimated). Absent on items logged before units: a portion of the logged amount. */
+  readonly unit?: { readonly kind: 'piece' | 'portion'; readonly grams: number };
   readonly via: LoggedVia;
   readonly loggedAt: number;
   /** Unresolved until the user or the matcher picks a food or recipe. */
