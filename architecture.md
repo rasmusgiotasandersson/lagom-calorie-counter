@@ -71,7 +71,7 @@ simple-calorie-counter/
 │       └── src/             Pure logic (sampling, name matching, metrics, budget) apart from downloads and the CLI
 ├── spec.md, PROJECT.md      What and why (product)
 ├── architecture.md          How (this file)
-└── .template/, scratch/     Repo process tooling and working notes, not app code
+└── .soredia/, scratch/     Repo process tooling and working notes, not app code
 ```
 
 The three top-level code folders separate code by **where it runs**:

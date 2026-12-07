@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rename or move a file or folder and keep every markdown link pointing at it intact.
 
-Usage: uv run .template/workspace/links.py OLD NEW [--root DIR]
+Usage: uv run .soredia/scripts/links.py OLD NEW [--root DIR]
 Paths are relative to the root (default: current directory). Standard library only.
 """
 import argparse
@@ -104,7 +104,7 @@ ROLES = {
     "AGENTS.md": "agents read it at the start of every session; it points them to the process rules",
     "CLAUDE.md": "Claude Code loads it at launch; it imports the process rules and PROJECT.md",
     "PROJECT.md": "every session loads it (CLAUDE.md imports it); it records what the project is",
-    ".template-source": "records which template version this project uses; update.py and contribute.py need it",
+    ".soredia/upstream": "records which upstream version of the kit this project uses; update.py and contribute.py need it",
     "pyproject.toml": "uv uses it to run the project's Python scripts",
     "uv.lock": "uv uses it to run the project's Python scripts",
     ".python-version": "uv uses it to choose the Python version for the project's scripts",
@@ -114,7 +114,7 @@ ROLES = {
     "new_project.py": "turns a fresh clone of the template into a project",
 }
 PREFIX_ROLES = [
-    (".template/", "part of the template this project runs on (rules, scripts, the pre-commit hook, the workspace); a template update restores it"),
+    (".soredia/", "part of the kit this project runs on (rules, scripts, the pre-commit hook); a kit update restores it"),
     (".claude/", "Claude Code's configuration, including the /consistency slash commands"),
     (".cursor/", "Cursor's pointer to the process rules"),
     (".github/copilot-instructions.md", "GitHub Copilot's pointer to the process rules"),
@@ -132,11 +132,11 @@ def roles(rel: str) -> list[str]:
 def mentions(root: Path, rel: str) -> list[str]:
     """Instruction files that name rel (as a root-relative or relative path), so an agent may expect it."""
     root = root.resolve(); target = (root / rel).resolve()
-    if rel.startswith(".template/") or rel == ".template":
+    if rel.startswith(".soredia/") or rel == ".soredia":
         return []                                        # its role already says so
     # The live instruction files: what agents read, not scripts, tests or the skeleton's copies for new projects.
-    sources = [root / n for n in ("AGENTS.md", "CLAUDE.md", "PROJECT.md", ".template/AGENTS.md") if (root / n).is_file()]
-    for d in (".claude", ".cursor", ".github", ".template/commands", ".template/modules"):
+    sources = [root / n for n in ("AGENTS.md", "CLAUDE.md", "PROJECT.md", ".soredia/AGENTS.md") if (root / n).is_file()]
+    for d in (".claude", ".cursor", ".github", ".soredia/commands", ".soredia/modules"):
         for dp, dns, fns in os.walk(root / d):
             dns[:] = [x for x in dns if x not in SKIP]
             sources += [Path(dp, f) for f in fns if f.lower().endswith((".md", ".mdc", ".json", ".yml", ".yaml"))]

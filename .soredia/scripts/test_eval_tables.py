@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-.template/scripts/test_eval_tables.py
+.soredia/scripts/test_eval_tables.py
 
-Run with: uv run .template/scripts/test_eval_tables.py
+Run with: uv run .soredia/scripts/test_eval_tables.py
 """
 
 import unittest
