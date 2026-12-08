@@ -34,7 +34,7 @@ type Phase = { name: 'compose' } | { name: 'loading' } | { name: 'error'; kind: 
 
 /**
  * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save, laid out as a saved
- * meal is. A changed text offers Update, which asks the model anew from the same photos; a renamed item is resolved
+ * meal is. A photo taken from Today is recognized on arrival; words alone are composed first. A changed text offers Update, which asks the model anew from the same photos; a renamed item is resolved
  * alone. A scanned product skips the model; an unknown barcode asks for photos of the package. A meal for a day that
  * has passed is marked as filled in afterwards when saved (spec: Day completion), whether it came from words or photos.
  */
@@ -43,7 +43,8 @@ export default function Review() {
   const c = useTheme();
   const data = useData();
   const insets = useSafeAreaInsets();
-  const [phase, setPhase] = useState<Phase>(() => ({ name: getPendingPackage()?.product ? 'loading' : 'compose' }));
+  // A photo taken from Today goes straight to the model; words can still be added afterwards, which offers Update.
+  const [phase, setPhase] = useState<Phase>(() => ({ name: getPendingPackage()?.product || getPendingPhoto() ? 'loading' : 'compose' }));
   const [note, setNote] = useState('');
   // Handed over from the in-memory store. Leaving without saving drops them; a saved meal keeps them for a short while.
   const [photos, setPhotos] = useState<readonly PendingPhoto[]>(() => {
@@ -118,12 +119,15 @@ export default function Review() {
     clearPendingPhoto();
     clearPendingPackage();
     const product = scanned?.product;
-    if (!product) return;
+    if (!product) {
+      if (photos[0]) void Promise.resolve().then(analyze);
+      return;
+    }
     // A product already known needs no model: one package of it, ready to adjust.
     const item = { id: newId(), label: productName(product), grams: product.packageAmount ?? 100, via: 'manual' as const, loggedAt: Date.now(), ref: { kind: 'food' as const, foodId: product.id } };
     const scannedMeal = { items: [{ item, kind: 'primitive' as const, candidates: [], pack: { product: product.name, ...(product.brand ? { brand: product.brand } : {}), count: 1 }, products: [product] }], recipes: [] };
     Promise.resolve(scannedMeal).then(present).catch(() => setPhase({ name: 'error', kind: 'network' }));
-  }, [scanned, present]);
+  }, [scanned, present, photos, analyze]);
 
   const renaming = useRenaming(dispatch, (s) => base.current && loadLookup(data, [{ ...base.current, items: s.items.map((i) => i.item) }], s.recipes).then((l) => setLookup((before) => mergeLookup(before, l))));
   // A new meal is unsaved from the first photo or word.
