@@ -32,7 +32,7 @@ export function systemPrompt(language: string): string {
   return `You review the ${language} interface text of a calorie and nutrition tracking phone app. The ${language} was written by translators from the English source.
 
 For each string, check:
-1. Spelling and typos.
+1. Spelling and typos. A form a dictionary may allow but that a native reader would take for a mistake (a rare inflection such as Swedish "minimet" for "minimum") counts as an error.
 2. Grammar: gender and agreement (for Swedish en/ett), definite and plural forms, verb forms, word order, and compound words written together as the language requires (writing a compound as separate words, "särskrivning" in Swedish, is an error).
 3. That it reads as natural, idiomatic app text a native speaker would write: sentence case, the app addresses the user as "du" (Swedish), and the usual UI conventions of the language (for Swedish, for example "Spara", "Avbryt").
 4. That the meaning matches the English, given the note. The note says where the string appears and what it refers to.
