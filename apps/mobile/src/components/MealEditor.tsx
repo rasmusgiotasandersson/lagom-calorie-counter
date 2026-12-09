@@ -78,7 +78,8 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
       if (current) pickIngredient(food, picking.ingredient, current);
       return setPicking(null);
     }
-    dispatch({ type: 'link', id: picking.id, ref: { kind: 'food', foodId: food.id }, label: current && current.item.label.trim() ? undefined : name });
+    // The item takes the chosen food's name, as it does a product's: the old name described what was replaced.
+    dispatch({ type: 'link', id: picking.id, ref: { kind: 'food', foodId: food.id }, label: name });
     setPicking(null);
   };
 
