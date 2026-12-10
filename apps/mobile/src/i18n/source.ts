@@ -1023,6 +1023,22 @@ export const source = {
     text: 'Weight',
     note: 'Button in settings that opens the weight screen. One word.',
   },
+  'settings.export.title': {
+    text: 'Your data',
+    note: 'Heading of the settings card for exporting the user\'s own logged data to a file. Two or three words.',
+  },
+  'settings.export.button': {
+    text: 'Export as spreadsheet',
+    note: 'Button in settings that saves one row per day (calories, nutrients, weight) to a CSV file and opens the phone\'s share menu to send it somewhere. Also used as the title of that share menu on Android. Max 28 characters.',
+  },
+  'settings.export.explain': {
+    text: 'One row per day with calories, nutrients, whether the day is complete, the day\'s weigh-in and the weight trend. Photos are not included.',
+    note: 'Explanation under the export button in settings: what the exported file contains. "Complete" means the user marked that everything eaten that day is logged. "Weight trend" is the smoothed weight the app calculates from weigh-ins. Up to three lines.',
+  },
+  'settings.export.failed': {
+    text: 'Could not export your data.',
+    note: 'Brief notice at the bottom of the screen when creating or sharing the export file fails. Plain, no blame. Max about 40 characters.',
+  },
   'scan.title': {
     text: 'Scan barcode',
     note: 'Title of the screen that scans the barcode on a food package. Max 20 characters.',

@@ -360,5 +360,9 @@
   "lastWeek.complete": "{{done}} av {{total}} dagar klara",
   "lastWeek.open": "Veckan i sammandrag",
   "week.advice.fixes": "Per näringsämne",
-  "week.nutrients.mostlyFrom": "Mest från: {{foods}}"
+  "week.nutrients.mostlyFrom": "Mest från: {{foods}}",
+  "settings.export.title": "Dina data",
+  "settings.export.button": "Exportera som kalkylark",
+  "settings.export.explain": "En rad per dag med kalorier, näringsämnen, om dagen är klar, dagens vägning och viktkurvan. Foton ingår inte.",
+  "settings.export.failed": "Det gick inte att exportera dina data."
 }

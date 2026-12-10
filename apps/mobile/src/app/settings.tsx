@@ -13,6 +13,8 @@ import { formatDay, setLanguage, supportedLocales, type SourceKey } from '../i18
 import { clockLabel, stepSwitch } from '../features/days';
 import { loadCarbStyle, type CarbStyle } from '../features/carbs';
 import { getLocales } from 'expo-localization';
+import { shareExport } from '../features/share-export';
+import { useToast } from '../components/Toast';
 
 /** 2026-11-22 is a Sunday, so day 22 + d is the weekday numbered d (0 = Sunday). */
 const SUNDAY_BASE = '2026-11-22';
@@ -29,6 +31,8 @@ export default function Settings() {
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<DayPrefs>(DEFAULT_DAY_PREFS);
   const [carbs, setCarbs] = useState<CarbStyle | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     secrets.getApiKey().then((k) => setHasKey(!!k)).catch(() => setHasKey(false));
@@ -65,6 +69,17 @@ export default function Settings() {
       setDraft('');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      await shareExport(data, t('settings.export.button'));
+    } catch {
+      toast({ message: t('settings.export.failed') });
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -124,6 +139,12 @@ export default function Settings() {
       <View style={card}>
         <Button title={t('settings.profile')} variant="secondary" onPress={() => router.push('/profile')} />
         <Button title={t('settings.weight')} variant="secondary" onPress={() => router.push('/weight')} />
+      </View>
+
+      <View style={card}>
+        <Text style={[styles.heading, { color: c.text }]}>{t('settings.export.title')}</Text>
+        <Button title={t('settings.export.button')} variant="secondary" busy={exporting} onPress={() => void exportData()} />
+        <Text style={{ color: c.muted }}>{t('settings.export.explain')}</Text>
       </View>
 
       <View style={card}>

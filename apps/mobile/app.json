@@ -43,7 +43,8 @@
           "photosPermission": "Your photo library is used to pick a photo of a meal so its nutrients can be estimated. Photos are not saved.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "scheme": "simplecaloriecounter",
     "runtimeVersion": {

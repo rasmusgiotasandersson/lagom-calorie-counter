@@ -282,6 +282,10 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 - Photos go only to the chosen model. On the phone they are kept in the app's private cache for 48 hours after the meal is saved, outside backups, and deleted with the meal or at the first start of the app after that.
 - BYOK lets sensitive users keep photos off our infrastructure.
 - Health data (weight, intake) is local-first and deletable.
+
+## Export
+
+Settings has an export of the user's own data, for looking at it elsewhere (a spreadsheet, a script): a CSV file shared through the phone's share menu, with one row per day from the first logged meal or weigh-in to today, gaps included. Each row has the day's calories and nutrients as logged, whether the day is marked complete (on other days the calories are only a lower bound), the day's weigh-in (the first one before eating, else the first) and the weight trend the calibration computes. The file is data rather than interface text: fixed English column names, a decimal point and ISO dates in every language. Photos are not included. A full backup of `user.db` is a separate, later step.
 - GDPR applies from day one for any hosted data.
 
 ## Out of scope for v1

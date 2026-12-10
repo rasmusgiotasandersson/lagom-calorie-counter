@@ -20,7 +20,7 @@ simple-calorie-counter/
 │       │   ├── week/[start].tsx Week in review: calories, nutrients against the Nordic recommendations, the model's advice
 │       │   └── settings.tsx Language, day switch, week start, OpenRouter key, model in use, data credits
 │       ├── src/components/  Reusable views: MealEditor, SaveBar, Toast, FoodPicker, Button, theme (light/dark)
-│       ├── src/features/    Screen logic without React Native: editing reducer, totals, error mapping, photo handoff
+│       ├── src/features/    Screen logic without React Native: editing reducer, totals, error mapping, photo handoff, export
 │       ├── src/data/        Storage, behind contract.ts
 │       │   ├── contract.ts  What screens may ask of storage (AppData, Secrets)
 │       │   ├── sqlite.ts    AppData over user.db; foods.ts: food search over foods.db
@@ -223,6 +223,8 @@ All of it is pure functions in core, so it is tested without a phone. Nothing de
 Splitting them means a food-data update can never touch the user's history, and the user's data stays small and easy to back up, export or sync later. The schemas are plain SQL in `packages/core/src/storage/schema.ts`, so the app (through `expo-sqlite`), the import tool and the tests (through Node's built-in SQLite) all run exactly the same definitions.
 
 **How `foods.db` gets onto the phone.** On launch, the app compares the data version of its installed copy with the bundled one and, when they differ, has expo-sqlite copy the bundled file into place in its own native code. The bundled version comes from `foods-version.json`, which the import tool writes next to `foods.db` and the app compiles into its code, because a database inside the app bundle cannot reliably be opened where it lies; a test fails if the two versions disagree. The app never writes to the database folder itself, since Expo Go does not allow that. An installed copy that cannot be read, for example after a launch interrupted mid-copy, counts as missing and is copied again.
+
+**Export.** `features/export.ts` turns the same `HomeData` the home and weight screens use (`loadHome`) into one row per day, so the exported calories, completion and trend are exactly what the calibration saw, with no second way of totalling a day. It is pure and tested in Node; `features/share-export.ts` writes the CSV to the cache folder (expo-file-system) and opens the share sheet with `expo-sharing`, which Expo Go includes. Sharing a file rather than text keeps the share menu offering Drive, email and the like, and keeps a year of rows out of a message body. The day's columns rather than every weigh-in and meal keep it readable in a spreadsheet; a full backup would copy `user.db` instead.
 
 Conventions that make later sync possible without a migration (spec: local-first): every user record has a stable string id, `created_at` and `updated_at`, and deletions set `deleted_at` instead of removing the row. Schema changes are append-only migrations, with the version in SQLite's `user_version`.
 
