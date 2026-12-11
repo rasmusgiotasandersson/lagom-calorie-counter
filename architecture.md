@@ -306,8 +306,9 @@ pnpm --filter @scc/mobile start
 
 ## Building and updating the app
 
-- **Expo Go** is for trying changes: it loads the code from the dev server on the Mac and keeps its own data. It is how the project is tried for now, so that changes can be iterated on quickly; the standalone app waits until stored data matters.
+- **Expo Go** is for trying changes: it loads the code from the dev server on the Mac and keeps its own data, so changes can be iterated on quickly. It cannot run without the Mac, so it is not how the app is used day to day.
 - **The standalone app** is an APK (Android's installable app file) built by Expo's cloud service, EAS, from `apps/mobile/eas.json`. The `preview` profile makes an APK for direct installation. Everything git does not ignore in the whole repository is uploaded for a build, because the app uses the workspace packages; `.env` and the benchmark's `.cache/` are ignored.
+- **Beta testers** install the `preview` APK from the link EAS gives for the build. Their data stays on their phones (backups as above). Each uses their own OpenRouter key, made under the owner's account with a credit limit, so spend is seen per person and a key can be revoked alone.
 - **Over-the-air updates** (`expo-updates`) replace the app's JavaScript and assets without a new install. They cannot replace native code, so each build carries a runtime version, a fingerprint of everything native. An update only reaches builds with the same fingerprint: the worst case is an update that does not arrive, never one that crashes for lack of native code.
 
 ## Not built yet
