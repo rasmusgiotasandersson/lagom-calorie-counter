@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_MODEL } from '@scc/providers';
 import { router } from 'expo-router';
 import { DEFAULT_DAY_PREFS, type DayPrefs, type Weekday } from '@scc/core';
-import { useData, useSecrets } from '../data';
+import { BackupError, useData, useReopen, useSecrets } from '../data';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { radius, spacing, TOUCH, useTheme } from '../components/theme';
@@ -14,6 +14,7 @@ import { clockLabel, stepSwitch } from '../features/days';
 import { loadCarbStyle, type CarbStyle } from '../features/carbs';
 import { getLocales } from 'expo-localization';
 import { shareExport } from '../features/share-export';
+import { pickBackup, shareBackup } from '../features/share-backup';
 import { useToast } from '../components/Toast';
 
 /** 2026-11-22 is a Sunday, so day 22 + d is the weekday numbered d (0 = Sunday). */
@@ -32,7 +33,10 @@ export default function Settings() {
   const [prefs, setPrefs] = useState<DayPrefs>(DEFAULT_DAY_PREFS);
   const [carbs, setCarbs] = useState<CarbStyle | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const toast = useToast();
+  const reopen = useReopen();
 
   useEffect(() => {
     secrets.getApiKey().then((k) => setHasKey(!!k)).catch(() => setHasKey(false));
@@ -81,6 +85,45 @@ export default function Settings() {
     } finally {
       setExporting(false);
     }
+  };
+
+  const saveBackup = async () => {
+    setBackingUp(true);
+    try {
+      await shareBackup(data, t('settings.backup.button'));
+    } catch {
+      toast({ message: t('settings.backup.failed') });
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const replaceWith = async (image: Uint8Array) => {
+    setRestoring(true);
+    try {
+      await data.restoreBackup(image);
+      reopen(); // every screen starts over from the restored data
+    } catch (e) {
+      setRestoring(false);
+      const problem = e instanceof BackupError ? e.problem : undefined;
+      toast({ message: t(problem === 'newer' ? 'settings.restore.newer' : problem === 'notBackup' ? 'settings.restore.notBackup' : 'settings.restore.failed') });
+    }
+  };
+
+  const restore = async () => {
+    let image: Uint8Array | undefined;
+    try {
+      image = await pickBackup();
+    } catch {
+      toast({ message: t('settings.restore.failed') });
+      return;
+    }
+    if (!image) return;
+    const picked = image;
+    Alert.alert(t('settings.restore.confirmTitle'), t('settings.restore.confirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.restore.confirm'), style: 'destructive', onPress: () => void replaceWith(picked) },
+    ]);
   };
 
   const card = [styles.card, { backgroundColor: c.card, borderColor: c.border }];
@@ -145,6 +188,9 @@ export default function Settings() {
         <Text style={[styles.heading, { color: c.text }]}>{t('settings.export.title')}</Text>
         <Button title={t('settings.export.button')} variant="secondary" busy={exporting} onPress={() => void exportData()} />
         <Text style={{ color: c.muted }}>{t('settings.export.explain')}</Text>
+        <Button title={t('settings.backup.button')} variant="secondary" busy={backingUp} disabled={restoring} onPress={() => void saveBackup()} />
+        <Button title={t('settings.restore.button')} variant="secondary" busy={restoring} disabled={backingUp} onPress={() => void restore()} />
+        <Text style={{ color: c.muted }}>{t('settings.backup.explain')}</Text>
       </View>
 
       <View style={card}>

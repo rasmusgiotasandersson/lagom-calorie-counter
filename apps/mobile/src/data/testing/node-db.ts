@@ -1,7 +1,18 @@
 /** node:sqlite adapter for tests. Lives under testing/ so Metro never reaches node:sqlite. */
 
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Db, SqlValue } from '../db';
+
+/** Open a database image (a backup) as a node:sqlite database, through a temporary file. */
+export function openNodeImage(bytes: Uint8Array): Db {
+  const dir = mkdtempSync(join(tmpdir(), 'scc-'));
+  const path = join(dir, 'image.db');
+  writeFileSync(path, bytes);
+  return openNodeDb(path);
+}
 
 export function openNodeDb(path = ':memory:', options: { readOnly?: boolean } = {}): Db {
   const raw = new DatabaseSync(path, { readOnly: options.readOnly ?? false });
@@ -27,6 +38,16 @@ export function openNodeDb(path = ':memory:', options: { readOnly?: boolean } = 
         throw e;
       } finally {
         depth--;
+      }
+    },
+    serialize: async () => {
+      // node:sqlite has no serialize; VACUUM INTO writes the same consistent image to a file.
+      const dir = mkdtempSync(join(tmpdir(), 'scc-'));
+      try {
+        raw.prepare('VACUUM INTO ?').run(join(dir, 'copy.db'));
+        return new Uint8Array(readFileSync(join(dir, 'copy.db')));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
       }
     },
     close: async () => raw.close(),

@@ -1039,6 +1039,46 @@ export const source = {
     text: 'Could not export your data.',
     note: 'Brief notice at the bottom of the screen when creating or sharing the export file fails. Plain, no blame. Max about 40 characters.',
   },
+  'settings.backup.button': {
+    text: 'Save a backup',
+    note: 'Button in settings, in the "Your data" card, that saves a copy of everything the user has logged to one file and opens the phone\'s share menu so they can keep it somewhere safe (Google Drive, email). Also the title of that share menu on Android. Max 28 characters.',
+  },
+  'settings.backup.explain': {
+    text: 'A backup is a copy of everything you have logged. Keep it somewhere safe, such as Drive or email. Restoring one replaces everything on this phone with it. The API key and photos are not included.',
+    note: 'Explanation under the backup and restore buttons in settings. "Restoring" means loading a backup file back into the app. "API key" is the user\'s own key for the AI service, entered further down in settings. Up to four lines.',
+  },
+  'settings.backup.failed': {
+    text: 'Could not save a backup.',
+    note: 'Brief notice at the bottom of the screen when creating or sharing the backup file fails. Plain, no blame. Max about 40 characters.',
+  },
+  'settings.restore.button': {
+    text: 'Restore a backup',
+    note: 'Button in settings that lets the user pick a backup file saved earlier and load it into the app, replacing what is on the phone. Max 28 characters.',
+  },
+  'settings.restore.confirmTitle': {
+    text: 'Replace your data?',
+    note: 'Title of the confirmation dialog shown after the user picked a backup file to restore. A question, max about 30 characters.',
+  },
+  'settings.restore.confirmBody': {
+    text: 'Everything logged on this phone will be replaced by the backup. This cannot be undone.',
+    note: 'Body of the confirmation dialog before restoring a backup file. Plain warning, no alarm. Up to two lines.',
+  },
+  'settings.restore.confirm': {
+    text: 'Replace',
+    note: 'The confirming button in the restore dialog; the other button is Cancel. A verb, one word.',
+  },
+  'settings.restore.notBackup': {
+    text: 'That file is not a backup from this app.',
+    note: 'Brief notice at the bottom of the screen when the file the user picked to restore is not a backup made by this app. Plain, no blame. Max about 50 characters.',
+  },
+  'settings.restore.newer': {
+    text: 'That backup is from a newer version of the app. Update the app first.',
+    note: 'Brief notice when the picked backup was made by a newer version of the app than the one installed, so it cannot be read. Max about 80 characters.',
+  },
+  'settings.restore.failed': {
+    text: 'Could not restore the backup. Your data is unchanged.',
+    note: 'Brief notice when restoring a backup fails for another reason; nothing was changed. Plain, no blame. Max about 60 characters.',
+  },
   'scan.title': {
     text: 'Scan barcode',
     note: 'Title of the screen that scans the barcode on a food package. Max 20 characters.',

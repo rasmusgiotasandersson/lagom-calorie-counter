@@ -1,8 +1,8 @@
 /** The data layer's entry point for screens: a provider that opens the databases, and hooks for the contract. */
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { AppData, Secrets } from './contract';
-import { openFoodsDb, openUserDb } from './expo-sqlite';
+import { openFoodsDb, openImage, openUserDb } from './expo-sqlite';
 import { SqlFoodDatabase } from './foods';
 import { newId } from './id';
 import { secureStoreSecrets } from './secrets';
@@ -11,9 +11,11 @@ import { SqlAppData } from './sqlite';
 
 export type { AppData, Secrets, Settings, StoredWeekReview, UsageEntry } from './contract';
 export { newId } from './id';
+export { BackupError } from './backup';
 
 const DataContext = createContext<AppData | undefined>(undefined);
 const SecretsContext = createContext<Secrets>(secureStoreSecrets);
+const ReopenContext = createContext<() => void>(() => {});
 
 type State = { status: 'opening' } | { status: 'ready'; data: AppData } | { status: 'failed'; error: Error };
 
@@ -27,6 +29,11 @@ export interface DataProviderProps {
 
 export function DataProvider({ children, fallback = null, renderError }: DataProviderProps) {
   const [state, setState] = useState<State>({ status: 'opening' });
+  const [opening, setOpening] = useState(0);
+  const reopen = useCallback(() => {
+    setState({ status: 'opening' });
+    setOpening((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +42,7 @@ export function DataProvider({ children, fallback = null, renderError }: DataPro
       const [userDb, foodsDb] = await Promise.all([openUserDb(), openFoodsDb()]);
       opened.push(userDb, foodsDb);
       const foods = await SqlFoodDatabase.open(foodsDb);
-      if (!cancelled) setState({ status: 'ready', data: new SqlAppData(userDb, new FoodsWithProducts(foods, userDb), newId) });
+      if (!cancelled) setState({ status: 'ready', data: new SqlAppData(userDb, new FoodsWithProducts(foods, userDb), newId, Date.now, openImage) });
     })().catch((e: unknown) => {
       if (!cancelled) setState({ status: 'failed', error: e instanceof Error ? e : new Error(String(e)) });
     });
@@ -43,13 +50,15 @@ export function DataProvider({ children, fallback = null, renderError }: DataPro
       cancelled = true;
       for (const db of opened) db.close().catch(() => {});
     };
-  }, []);
+  }, [opening]);
 
   if (state.status === 'opening') return <>{fallback}</>;
   if (state.status === 'failed') return <>{renderError ? renderError(state.error) : null}</>;
   return (
     <DataContext.Provider value={state.data}>
-      <SecretsContext.Provider value={secureStoreSecrets}>{children}</SecretsContext.Provider>
+      <SecretsContext.Provider value={secureStoreSecrets}>
+        <ReopenContext.Provider value={reopen}>{children}</ReopenContext.Provider>
+      </SecretsContext.Provider>
     </DataContext.Provider>
   );
 }
@@ -62,4 +71,12 @@ export function useData(): AppData {
 
 export function useSecrets(): Secrets {
   return useContext(SecretsContext);
+}
+
+/**
+ * Close and open the databases again, as at launch. Every screen unmounts meanwhile and the app starts over from the
+ * home screen, so nothing shows data read before a restore.
+ */
+export function useReopen(): () => void {
+  return useContext(ReopenContext);
 }

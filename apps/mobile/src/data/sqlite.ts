@@ -2,6 +2,7 @@
 
 import type { DayCompletion, Food, FoodDatabase, ItemRef, LinkChoice, Locale, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
 import type { AppData, Settings, StoredWeekReview, UsageEntry } from './contract';
+import { BackupError, prepareBackup, replaceUserData, rollbackImage } from './backup';
 import type { Db, SqlValue } from './db';
 import { loadProducts, upsertProduct } from './products';
 import { loadChoices, rememberChoices, saveUserFoods } from './user-foods';
@@ -131,7 +132,29 @@ export class SqlAppData implements AppData {
     readonly foods: FoodDatabase,
     private readonly newId: () => string,
     private readonly now: () => number = Date.now,
+    /** Opens a database image (a backup to restore) as a Db of its own: expo-sqlite in the app, node:sqlite in tests. */
+    private readonly openImage?: (bytes: Uint8Array) => Promise<Db>,
   ) {}
+
+  async backup(): Promise<Uint8Array> {
+    return rollbackImage(await this.db.serialize());
+  }
+
+  async restoreBackup(image: Uint8Array): Promise<void> {
+    if (!this.openImage) throw new Error('This data store cannot open backups.');
+    let backup: Db;
+    try {
+      backup = await this.openImage(rollbackImage(image));
+    } catch {
+      throw new BackupError('notBackup');
+    }
+    try {
+      await prepareBackup(backup);
+      await replaceUserData(this.db, backup);
+    } finally {
+      await backup.close().catch(() => undefined);
+    }
+  }
 
   async products(): Promise<Product[]> {
     return loadProducts(this.db);

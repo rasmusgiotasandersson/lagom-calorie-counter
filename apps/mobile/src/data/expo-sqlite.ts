@@ -4,7 +4,7 @@
  */
 
 import * as SQLite from 'expo-sqlite';
-import { adaptExpoDb, BUSY_TIMEOUT_MS, type Db, type ExpoRoot } from './db';
+import { adaptExpoDb, adaptExpoMemoryDb, BUSY_TIMEOUT_MS, type Db, type ExpoRoot } from './db';
 import { readDataVersion, shouldReplaceFoods } from './foods-version';
 import { prepareUserDb } from './user-db';
 import BUNDLED_FOODS from '../../assets/data/foods-version.json';
@@ -17,6 +17,12 @@ async function open(name: string, directory?: string): Promise<Db> {
   const raw = await SQLite.openDatabaseAsync(name, { useNewConnection: true }, directory);
   await raw.execAsync(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   return adaptExpoDb(raw as unknown as ExpoRoot);
+}
+
+/** Open a database image (a backup to restore) in memory, apart from user.db. */
+export async function openImage(bytes: Uint8Array): Promise<Db> {
+  const raw = await SQLite.deserializeDatabaseAsync(bytes);
+  return adaptExpoMemoryDb(raw as unknown as ExpoRoot);
 }
 
 export async function openUserDb(): Promise<Db> {

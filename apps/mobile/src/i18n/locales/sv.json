@@ -364,5 +364,15 @@
   "settings.export.title": "Dina data",
   "settings.export.button": "Exportera som kalkylark",
   "settings.export.explain": "En rad per dag med kalorier, näringsämnen, om dagen är klar, dagens vägning och viktkurvan. Foton ingår inte.",
-  "settings.export.failed": "Det gick inte att exportera dina data."
+  "settings.export.failed": "Det gick inte att exportera dina data.",
+  "settings.backup.button": "Spara en säkerhetskopia",
+  "settings.backup.explain": "En säkerhetskopia är en kopia av allt du har loggat. Spara den på ett säkert ställe, till exempel Drive eller e-post. Återställer du en ersätts allt på den här telefonen med den. API-nyckeln och foton ingår inte.",
+  "settings.backup.failed": "Det gick inte att spara en säkerhetskopia.",
+  "settings.restore.button": "Återställ en säkerhetskopia",
+  "settings.restore.confirmTitle": "Ersätta dina data?",
+  "settings.restore.confirmBody": "Allt som är loggat på den här telefonen ersätts av säkerhetskopian. Det går inte att ångra.",
+  "settings.restore.confirm": "Ersätt",
+  "settings.restore.notBackup": "Filen är inte en säkerhetskopia från den här appen.",
+  "settings.restore.newer": "Säkerhetskopian kommer från en nyare version av appen. Uppdatera appen först.",
+  "settings.restore.failed": "Det gick inte att återställa säkerhetskopian. Dina data är oförändrade."
 }

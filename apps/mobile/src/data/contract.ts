@@ -87,6 +87,14 @@ export interface AppData {
 
   logUsage(entries: readonly UsageEntry[]): Promise<void>;
 
+  /** All the user's data (user.db) as one SQLite file: a full backup. The API key and meal photos are not in it. */
+  backup(): Promise<Uint8Array>;
+  /**
+   * Replace all the user's data with a backup's, in one transaction. Throws BackupError when the file is not a backup
+   * of this app or is from a newer version; the data is then untouched.
+   */
+  restoreBackup(image: Uint8Array): Promise<void>;
+
   getSetting<K extends keyof Settings>(key: K): Promise<Settings[K] | undefined>;
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void>;
 }
