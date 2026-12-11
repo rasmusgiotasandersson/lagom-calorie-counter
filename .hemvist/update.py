@@ -4,9 +4,14 @@
     uv run .hemvist/update.py v1.2       (a specific tag, branch or commit of the upstream)
 
 The changes between your version and the new one are applied to .hemvist/ as a three-way patch, so edits
-you made there are kept. Conflicts are left for you to resolve. Starter files the new version adds to
-.hemvist/skeleton/ (such as PLAN.md) are copied into the project when it has none, in a commit of their own;
-files the project already has, or once deleted, are left alone.
+you made there are kept. Conflicts are left for you to resolve. Then, in a commit of its own, starter files the
+new version adds to .hemvist/skeleton/ (such as PLAN.md) are copied into the project when it has none (files it
+already has, or once deleted, are left alone), and the copy of .hemvist/AGENTS.md preloaded in the root AGENTS.md
+is brought up to date unless AGENTS.md has changes of your own not yet committed.
+
+    uv run .hemvist/update.py --finish OLD NEW
+does only that second step, for the versions between OLD and NEW: what to run after an update made by an older
+update.py, which didn't.
 """
 import os
 import shutil
@@ -18,6 +23,14 @@ from lib import KIT, SOURCE_FILE, die, ensure_remote, git, kit_diff, require_pro
 
 def main():
     root = require_project()
+    if sys.argv[1:2] == ["--finish"]:
+        if len(sys.argv) != 4:
+            die("Usage: update.py --finish OLD NEW")
+        old, new = (resolve(r, root) for r in sys.argv[2:4])
+        if not old or not new:
+            die("No such version in the upstream.")
+        finish(old, new, root)
+        return
     if git("status", "--porcelain", "--", KIT, cwd=root).strip():
         die("Commit your changes to .hemvist/ first.")
     if git("diff", "--cached", "--name-only", cwd=root).strip():
@@ -46,12 +59,13 @@ def main():
                 "then commit. To give up instead: git reset --hard HEAD")
     git("commit", "-q", "--no-verify", "-m", f"Update {KIT} to {short(new)} (from {short(old)})", cwd=root)
     print(f"Updated .hemvist/ to {short(new)}.")
-    add_starter_files(old, new, root)
+    finish(old, new, root)
 
 
-def add_starter_files(old, new, root):
-    """Copies the starter files new in the kit's skeleton between two upstream commits that the project lacks, as one
-    commit. Only new ones: a starter file the project once had and deleted stays deleted."""
+def finish(old, new, root):
+    """What a kit update changes outside .hemvist/, as one commit: the starter files new in the kit's skeleton between
+    two upstream commits that the project lacks (only new ones: a starter file the project once had and deleted stays
+    deleted), and the root AGENTS.md's preloaded copy of the kit's rules."""
     skeleton = f"{KIT}/skeleton/"
     added = git("diff", "--name-only", "--diff-filter=A", old, new, "--", skeleton, cwd=root).split()
     copied = []
@@ -62,10 +76,19 @@ def add_starter_files(old, new, root):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied.append(rel)
-    if copied:
-        git("add", "--", *copied, cwd=root)
-        git("commit", "-q", "--no-verify", "-m", f"Add the kit's new starter files: {', '.join(copied)}", cwd=root)
-        print(f"Added the kit's new starter files: {', '.join(copied)}.")
+    agents, sync = root / "AGENTS.md", root / KIT / "scripts" / "sync_agent_context.py"
+    synced = False
+    if agents.is_file() and sync.is_file() and not git("status", "--porcelain", "--", "AGENTS.md", cwd=root).strip():
+        before = agents.read_bytes()
+        subprocess.run([sys.executable, str(sync)], cwd=root, capture_output=True)
+        synced = agents.read_bytes() != before
+    if not copied and not synced:
+        return
+    git("add", "--", *copied, *(["AGENTS.md"] if synced else []), cwd=root)
+    parts = ([f"add the kit's new starter files ({', '.join(copied)})"] if copied else []) + (["bring AGENTS.md's preload up to date"] if synced else [])
+    message = " and ".join(parts)
+    git("commit", "-q", "--no-verify", "-m", message[0].upper() + message[1:], cwd=root)
+    print(message[0].upper() + message[1:] + ".")
 
 
 if __name__ == "__main__":
