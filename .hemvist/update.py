@@ -4,9 +4,12 @@
     uv run .hemvist/update.py v1.2       (a specific tag, branch or commit of the upstream)
 
 The changes between your version and the new one are applied to .hemvist/ as a three-way patch, so edits
-you made there are kept. Conflicts are left for you to resolve.
+you made there are kept. Conflicts are left for you to resolve. Starter files the new version adds to
+.hemvist/skeleton/ (such as PLAN.md) are copied into the project when it has none, in a commit of their own;
+files the project already has, or once deleted, are left alone.
 """
 import os
+import shutil
 import subprocess
 import sys
 
@@ -43,6 +46,26 @@ def main():
                 "then commit. To give up instead: git reset --hard HEAD")
     git("commit", "-q", "--no-verify", "-m", f"Update {KIT} to {short(new)} (from {short(old)})", cwd=root)
     print(f"Updated .hemvist/ to {short(new)}.")
+    add_starter_files(old, new, root)
+
+
+def add_starter_files(old, new, root):
+    """Copies the starter files new in the kit's skeleton between two upstream commits that the project lacks, as one
+    commit. Only new ones: a starter file the project once had and deleted stays deleted."""
+    skeleton = f"{KIT}/skeleton/"
+    added = git("diff", "--name-only", "--diff-filter=A", old, new, "--", skeleton, cwd=root).split()
+    copied = []
+    for f in added:
+        rel = f[len(skeleton):]
+        src, dst = root / f, root / rel
+        if src.is_file() and not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            copied.append(rel)
+    if copied:
+        git("add", "--", *copied, cwd=root)
+        git("commit", "-q", "--no-verify", "-m", f"Add the kit's new starter files: {', '.join(copied)}", cwd=root)
+        print(f"Added the kit's new starter files: {', '.join(copied)}.")
 
 
 if __name__ == "__main__":

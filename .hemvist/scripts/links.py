@@ -104,6 +104,8 @@ ROLES = {
     "AGENTS.md": "agents read it at the start of every session; it points them to the process rules",
     "CLAUDE.md": "Claude Code loads it at launch; it imports the process rules and PROJECT.md",
     "PROJECT.md": "every session loads it (CLAUDE.md imports it); it records what the project is",
+    "PLAN.md": "agents read and update it; it holds the work ahead and who holds each piece",
+    "DECISIONS.md": "logs who made each call that shapes the project, when and why",
     ".hemvist/upstream": "records which upstream version of the kit this project uses; update.py and contribute.py need it",
     "pyproject.toml": "uv uses it to run the project's Python scripts",
     "uv.lock": "uv uses it to run the project's Python scripts",

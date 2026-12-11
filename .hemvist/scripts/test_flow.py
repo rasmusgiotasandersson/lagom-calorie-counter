@@ -74,7 +74,8 @@ class TestTemplateFlow(unittest.TestCase):
         up = self.clone("up")
         target = up / ".hemvist" / "commands" / "consistency.md"
         target.write_text(target.read_text() + "upstream line\n")
-        git("commit", "-q", "-am", "upstream edit", cwd=up)
+        (up / ".hemvist" / "skeleton" / "NEW.md").write_text("a new starter file\n")
+        git("add", "-A", cwd=up); git("commit", "-q", "-m", "upstream edit", cwd=up)
         (up / "README.md").write_text("tweak\n"); git("commit", "-q", "-am", "root tweak", cwd=up)
         git("tag", "v9", cwd=up); git("push", "-q", "origin", "master", "v9", cwd=up)
 
@@ -86,6 +87,8 @@ class TestTemplateFlow(unittest.TestCase):
         self.assertIn("Updated", r.stdout)
         self.assertIn("upstream line", (proj / ".hemvist" / "commands" / "consistency.md").read_text())
         self.assertIn("my local rule", agents.read_text())
+        self.assertEqual((proj / "NEW.md").read_text(), "a new starter file\n")           # a new starter file, in a commit of its own
+        self.assertEqual(git("log", "-1", "--name-only", "--format=", cwd=proj).split(), ["NEW.md"])
         self.assertEqual(git("tag", cwd=proj).strip(), "")                      # upstream tags never land in refs/tags
         self.assertIn("refs/upstream-tags/v9", git("for-each-ref", "refs/upstream-tags", cwd=proj))
         self.assertIn("Already at", run("uv", "run", ".hemvist/update.py", "v9", cwd=proj).stdout)
