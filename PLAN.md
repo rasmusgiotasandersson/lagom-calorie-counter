@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Give each calibration constant a source or make it adaptive, starting with a sensitivity sweep (agent). → [plan](plans/calibration-constants.md)
+
 ## Next
 
 - Interview the people starting the project and write up what this project is (agent). → [PROJECT.md](PROJECT.md)
