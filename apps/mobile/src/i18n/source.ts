@@ -487,6 +487,18 @@ export const source = {
     text: 'The key stays on this device. Photo analysis goes directly to OpenRouter, and photos stay on this device for about two days, so you can correct a meal.',
     note: 'Short privacy explanation under the API key field: the key is kept only on the phone, requests go straight from the phone to OpenRouter (a product name, do not translate), and photos are kept on the phone for about two days. Reassuring, factual. Up to three lines.',
   },
+  'settings.version.update': {
+    text: 'Version {{version}}, update {{id}} from {{date}}',
+    note: 'Small line at the bottom of settings saying which code the app runs: a downloaded update. {{version}} is like 1.0.0, {{id}} is a short code like 01a2699c, {{date}} is a date and time. Factual, one line.',
+  },
+  'settings.version.installed': {
+    text: 'Version {{version}}, as installed',
+    note: 'Small line at the bottom of settings saying the app runs the code it was installed with, no update downloaded yet. {{version}} is like 1.0.0. Factual, one line.',
+  },
+  'settings.version.dev': {
+    text: 'Version {{version}}, development',
+    note: 'Small line at the bottom of settings when the app runs from the developer\'s computer for testing. {{version}} is like 1.0.0. Factual, one line.',
+  },
   'settings.model': {
     text: 'Model',
     note: 'Label of the read-only line that shows which AI model analyzes photos. One word.',

@@ -9,13 +9,25 @@ import { BackupError, useData, useReopen, useSecrets } from '../data';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { radius, spacing, TOUCH, useTheme } from '../components/theme';
-import { formatDay, setLanguage, supportedLocales, type SourceKey } from '../i18n';
+import { formatDate, formatDay, setLanguage, supportedLocales, type SourceKey } from '../i18n';
 import { clockLabel, stepSwitch } from '../features/days';
 import { loadCarbStyle, type CarbStyle } from '../features/carbs';
 import { getLocales } from 'expo-localization';
 import { shareExport } from '../features/share-export';
 import { pickBackup, shareBackup } from '../features/share-backup';
 import { useToast } from '../components/Toast';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
+import { versionLine } from '../features/app-version';
+
+/** Fixed for the life of the process: a downloaded update only takes over at the next start. */
+const running = versionLine({
+  version: Constants.expoConfig?.version ?? '?',
+  updatesEnabled: Updates.isEnabled,
+  embedded: Updates.isEmbeddedLaunch,
+  updateId: Updates.updateId,
+  createdAt: Updates.createdAt,
+});
 
 /** 2026-11-22 is a Sunday, so day 22 + d is the weekday numbered d (0 = Sunday). */
 const SUNDAY_BASE = '2026-11-22';
@@ -217,6 +229,11 @@ export default function Settings() {
       </View>
 
       <Text style={{ color: c.muted }}>{t('attribution.livsmedelsverket')}</Text>
+      <Text style={{ color: c.muted }}>
+        {running.kind === 'update'
+          ? t('settings.version.update', { version: running.version, id: running.id, date: running.createdAt ? formatDate(running.createdAt, { dateStyle: 'medium', timeStyle: 'short' }) : '' })
+          : t(running.kind === 'dev' ? 'settings.version.dev' : 'settings.version.installed', { version: running.version })}
+      </Text>
     </ScrollView>
   );
 }
