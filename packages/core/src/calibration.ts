@@ -45,30 +45,58 @@ export interface Calibration {
   /** Trend weight for each day from the first weigh-in. */
   readonly trend: readonly { readonly day: LocalDay; readonly kg: number; readonly sd: number }[];
   readonly completeDays: number;
+  /**
+   * How well the noise settings fit this person's weigh-ins: the mean of each weigh-in's surprise squared, in units of
+   * the spread the filter predicted for it. About 1 when the settings are right; well above 1 means the filter is
+   * overconfident, well below that it is too cautious. Undefined before there are two weigh-ins.
+   */
+  readonly consistency?: { readonly weighIns: number; readonly meanSquaredSurprise: number };
 }
 
-/** Formula error (about 10%) plus the uncertainty of the photo estimates' long-run bias (about 5%). */
-const PRIOR_SHARE = 0.12;
-const SCATTER_KG = 0.7;
-const SCATTER_NOT_MORNING_KG = 1.2;
-/** Random error of one complete day's total, kcal. */
-const COMPLETE_DAY_SD = 400;
-const INCOMPLETE_DAY_SD = 700;
-/** Prior for B. */
-const INCOMPLETE_OFFSET_SD = 600;
-/** Drift of maintenance per day. */
-const DRIFT_SD = 8;
-/** A change of weekly average intake larger than this shifts water and glycogen. */
-const WATER_TRIGGER_KCAL = 400;
-const WATER_DAYS = 10;
-/** Freedom given to the trend weight per day while water shifts. */
-const WATER_SD_KG = 0.4;
+/**
+ * The noise settings. These are judgements, not measurements: none has a recorded empirical source yet (see
+ * plans/calibration-constants.md), and the simulated people in the tests use the same numbers. They are a parameter so
+ * the sensitivity sweep and the tests can vary them.
+ */
+export interface CalibrationParams {
+  /** Error of the formula's maintenance as a share of it: the formula's own (about 10%) plus the photo estimates' long-run bias (about 5%). */
+  readonly priorShare: number;
+  /** Scatter of a weigh-in around the trend weight, kg; the second applies when not weighed in the morning. */
+  readonly scatterKg: number;
+  readonly scatterNotMorningKg: number;
+  /** Random error of one day's total intake, kcal; complete days and others. */
+  readonly completeDaySd: number;
+  readonly incompleteDaySd: number;
+  /** Prior spread of B, the extra eaten on days that are not complete, kcal. */
+  readonly incompleteOffsetSd: number;
+  /** Drift of maintenance per day, kcal. */
+  readonly driftSd: number;
+  /** A change of weekly average intake larger than this shifts water and glycogen, kcal. */
+  readonly waterTriggerKcal: number;
+  /** For how many days after the change the trend weight is given extra freedom. */
+  readonly waterDays: number;
+  /** The freedom given to the trend weight per day while water shifts, kg. */
+  readonly waterSdKg: number;
+}
+
+export const DEFAULT_CALIBRATION_PARAMS: CalibrationParams = {
+  priorShare: 0.12,
+  scatterKg: 0.7,
+  scatterNotMorningKg: 1.2,
+  completeDaySd: 400,
+  incompleteDaySd: 700,
+  incompleteOffsetSd: 600,
+  driftSd: 8,
+  waterTriggerKcal: 400,
+  waterDays: 10,
+  waterSdKg: 0.4,
+};
 
 type Vec = [number, number, number];
 type Mat = [Vec, Vec, Vec];
 
 /** The days on which a large change of intake is shifting water, judged by complete days only. */
-function waterDays(days: readonly LocalDay[], intake: ReadonlyMap<LocalDay, DayIntake>): Set<LocalDay> {
+function waterDays(days: readonly LocalDay[], intake: ReadonlyMap<LocalDay, DayIntake>, params: CalibrationParams): Set<LocalDay> {
   const out = new Set<LocalDay>();
   const mean = (xs: readonly LocalDay[]): number | undefined => {
     const k = xs.flatMap((d) => (intake.get(d)?.complete ? [intake.get(d)!.kcal] : []));
@@ -77,15 +105,15 @@ function waterDays(days: readonly LocalDay[], intake: ReadonlyMap<LocalDay, DayI
   for (let i = 7; i + 7 <= days.length; i++) {
     const before = mean(days.slice(i - 7, i));
     const after = mean(days.slice(i, i + 7));
-    if (before === undefined || after === undefined || Math.abs(after - before) <= WATER_TRIGGER_KCAL) continue;
-    for (const d of days.slice(i, i + WATER_DAYS)) out.add(d);
+    if (before === undefined || after === undefined || Math.abs(after - before) <= params.waterTriggerKcal) continue;
+    for (const d of days.slice(i, i + params.waterDays)) out.add(d);
   }
   return out;
 }
 
-export function calibrate(input: CalibrationInput): Calibration {
+export function calibrate(input: CalibrationInput, params: CalibrationParams = DEFAULT_CALIBRATION_PARAMS): Calibration {
   const { intake, priorMaintenance } = input;
-  const priorSd = priorMaintenance * PRIOR_SHARE;
+  const priorSd = priorMaintenance * params.priorShare;
   const days: LocalDay[] = [];
   for (let d = input.from; d <= input.today; d = addDays(d, 1)) days.push(d);
   const weighIns = new Map<LocalDay, WeighIn[]>();
@@ -93,19 +121,21 @@ export function calibrate(input: CalibrationInput): Calibration {
 
   const complete = days.filter((d) => d < input.today && intake.get(d)?.complete);
   const typical = complete.length ? complete.reduce((a, d) => a + intake.get(d)!.kcal, 0) / complete.length : priorMaintenance;
-  const water = waterDays(days.slice(0, -1), intake);
+  const water = waterDays(days.slice(0, -1), intake, params);
 
   let x: Vec | undefined;
   let P: Mat = [
     [0, 0, 0],
     [0, priorSd ** 2, 0],
-    [0, 0, INCOMPLETE_OFFSET_SD ** 2],
+    [0, 0, params.incompleteOffsetSd ** 2],
   ];
   const trend: { day: LocalDay; kg: number; sd: number }[] = [];
+  let surpriseSum = 0;
+  let surprises = 0;
 
   for (const day of days) {
     for (const w of weighIns.get(day) ?? []) {
-      let r = (w.morning ? SCATTER_KG : SCATTER_NOT_MORNING_KG) ** 2;
+      let r = (w.morning ? params.scatterKg : params.scatterNotMorningKg) ** 2;
       if (!x) {
         x = [w.kg, priorMaintenance, 0];
         P[0][0] = r;
@@ -113,6 +143,8 @@ export function calibrate(input: CalibrationInput): Calibration {
       }
       const innovation = w.kg - x[0];
       const z = Math.abs(innovation) / Math.sqrt(P[0][0] + r);
+      surpriseSum += z * z;
+      surprises++;
       if (z > 3) r *= (z / 3) ** 4; // an implausible value (a typo, another person) barely counts
       const s = P[0][0] + r;
       const k: Vec = [P[0][0] / s, P[1][0] / s, P[2][0] / s];
@@ -132,8 +164,8 @@ export function calibrate(input: CalibrationInput): Calibration {
     const F: Mat = [f, [0, 1, 0], [0, 0, 1]];
     const FP = F.map((fr) => [0, 1, 2].map((j) => fr[0] * P[0][j]! + fr[1] * P[1][j]! + fr[2] * P[2][j]!)) as Mat;
     P = FP.map((r) => F.map((fr) => r[0] * fr[0] + r[1] * fr[1] + r[2] * fr[2])) as Mat;
-    P[0][0] += ((known ? COMPLETE_DAY_SD : INCOMPLETE_DAY_SD) / KCAL_PER_KG) ** 2 + (water.has(day) ? WATER_SD_KG ** 2 : 0);
-    P[1][1] += DRIFT_SD ** 2;
+    P[0][0] += ((known ? params.completeDaySd : params.incompleteDaySd) / KCAL_PER_KG) ** 2 + (water.has(day) ? params.waterSdKg ** 2 : 0);
+    P[1][1] += params.driftSd ** 2;
     x = [x0, x[1], x[2]];
   }
 
@@ -144,5 +176,6 @@ export function calibrate(input: CalibrationInput): Calibration {
     dataShare: x ? Math.max(0, 1 - P[1][1] / priorSd ** 2) : 0,
     trend,
     completeDays: complete.length,
+    ...(surprises ? { consistency: { weighIns: surprises, meanSquaredSurprise: surpriseSum / surprises } } : {}),
   };
 }
