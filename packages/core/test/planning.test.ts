@@ -18,6 +18,7 @@ import {
   type LocalDay,
   type WeighIn,
 } from '../src';
+import { mean, simulate, type Sim } from './sim/simulate';
 
 const at = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
@@ -126,45 +127,7 @@ describe('weekly budget', () => {
 });
 
 describe('calibration', () => {
-  function rng(seed: number) {
-    let a = seed;
-    const u = () => {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    return (sd: number) => sd * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
-  }
-  interface Sim {
-    days: number;
-    truth: number;
-    prior: number;
-    eat?: (i: number) => number;
-    complete?: (i: number) => boolean;
-    weigh?: (i: number) => boolean;
-    water?: (i: number) => number;
-  }
-  /** A person with a known maintenance, eating, logging and weighing with realistic noise. */
-  function simulate(s: Sim, seed: number) {
-    const gauss = rng(seed);
-    const from: LocalDay = '2026-11-27';
-    const intake = new Map<LocalDay, DayIntake>();
-    const weighIns: WeighIn[] = [];
-    let w = 85;
-    for (let i = 0; i <= s.days; i++) {
-      const day = addDays(from, i);
-      if (s.weigh?.(i) ?? true) weighIns.push({ day, kg: w + (s.water?.(i) ?? 0) + gauss(0.7), morning: true });
-      const eaten = (s.eat?.(i) ?? s.truth) + gauss(350);
-      const complete = s.complete?.(i) ?? true;
-      intake.set(day, { kcal: complete ? eaten + gauss(200) : eaten * 0.4, complete });
-      w += (eaten - s.truth) / 7700;
-    }
-    return calibrate({ from, today: addDays(from, s.days), intake, weighIns, priorMaintenance: s.prior });
-  }
   const runs = (s: Sim, n = 200) => Array.from({ length: n }, (_, i) => simulate(s, i + 1));
-  const mean = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length;
   const rmse = (rs: { maintenance: number }[], truth: number) => Math.sqrt(mean(rs.map((r) => (r.maintenance - truth) ** 2)));
 
   it('returns the formula with no weigh-ins', () => {
