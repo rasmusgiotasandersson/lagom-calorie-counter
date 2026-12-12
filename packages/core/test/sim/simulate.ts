@@ -40,6 +40,8 @@ export interface Sim {
   incompleteShare?: number;
   /** True maintenance wandering, kcal per day. Default 0. */
   driftSd?: number;
+  /** A weekly rhythm in the scale (higher at weekends), amplitude in kg. Default 0. */
+  weekRhythmKg?: number;
 }
 
 export interface Run {
@@ -58,7 +60,7 @@ export function simulateRun(s: Sim, seed: number, params?: CalibrationParams): R
   let w = 85;
   for (let i = 0; i <= s.days; i++) {
     const day = addDays(from, i);
-    if (s.weigh?.(i) ?? true) weighIns.push({ day, kg: w + (s.water?.(i) ?? 0) + gauss(s.weighSd ?? 0.7), morning: true });
+    if (s.weigh?.(i) ?? true) weighIns.push({ day, kg: w + (s.water?.(i) ?? 0) + (s.weekRhythmKg ?? 0) * Math.cos((2 * Math.PI * (i - 5)) / 7) + gauss(s.weighSd ?? 0.7), morning: true });
     const eaten = (s.eat?.(i) ?? s.truth) + gauss(s.eatSd ?? 350);
     const complete = s.complete?.(i) ?? true;
     intake.set(day, { kcal: complete ? factor * (eaten + gauss(s.logSd ?? 200)) : eaten * (s.incompleteShare ?? 0.4), complete });

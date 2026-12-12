@@ -17,6 +17,7 @@
 import { addDays, type LocalDay } from './days';
 import type { DayIntake } from './budget';
 import { KCAL_PER_KG } from './profile';
+import { estimateWeighInScatter } from './weigh-in-noise';
 
 export interface WeighIn {
   readonly day: LocalDay;
@@ -68,8 +69,9 @@ export interface CalibrationParams {
   readonly scatterKg: number;
   readonly scatterNotMorningKg: number;
   /**
-   * The weigh-in scatter is then scaled to fit the person's own weigh-ins (see `consistency`), as if the setting above
-   * had been seen this many times: with few weigh-ins it barely moves, with many it follows the data. Infinity turns it off.
+   * The weigh-in scatter is then scaled to what the person's own weigh-ins show around a weekly straight line (see
+   * weigh-in-noise.ts), as if the setting above had been seen on this many degrees of freedom: with few weigh-ins it
+   * barely moves, with many it follows the data. Infinity turns it off.
    */
   readonly scatterPriorWeighIns: number;
   /** Random error of one day's total intake, kcal; complete days and others. */
@@ -192,17 +194,21 @@ function runFilter(input: CalibrationInput, params: CalibrationParams): Omit<Cal
 /** Bounds on how far the scatter may be scaled: a safety limit, so a strange stretch of data cannot switch the filter off or make it ignore the scale. */
 const SCATTER_SCALE_RANGE = [0.5, 3] as const;
 
+/** A weigh-in this far from its week's line is left out of the scatter: well above any real scatter. */
+const GROSS_ERROR_SCATTERS = 4;
+
 /**
- * Runs the filter, then once more with the weigh-in scatter scaled to what this person's weigh-ins showed. The
- * scatter is the one setting that is both visible in the person's own data and a poor fit for some of them (a scale
- * that varies, weighing at different times); the sweep in test/sim shows the others change little or cannot be seen.
+ * Runs the filter with the weigh-in scatter scaled to this person. The scatter is the one setting that is both visible
+ * in the person's own data and a poor fit for some of them (a scale that varies, weighing at different times); the
+ * sweep in test/sim shows the others change little or cannot be seen. It is read from the weigh-ins alone, around a
+ * straight line per week, so a misjudged intake cannot pass for a noisy scale; `consistency` then says how well the
+ * result fits.
  */
 export function calibrate(input: CalibrationInput, params: CalibrationParams = DEFAULT_CALIBRATION_PARAMS): Calibration {
-  const first = runFilter(input, params);
-  const c = first.consistency;
-  if (!c || !Number.isFinite(params.scatterPriorWeighIns)) return { ...first, scatterScale: 1 };
-  const variance = (c.weighIns * c.meanSquaredSurprise + params.scatterPriorWeighIns) / (c.weighIns + params.scatterPriorWeighIns);
-  const scale = Math.min(SCATTER_SCALE_RANGE[1], Math.max(SCATTER_SCALE_RANGE[0], Math.sqrt(variance)));
-  const second = runFilter(input, { ...params, scatterKg: params.scatterKg * scale, scatterNotMorningKg: params.scatterNotMorningKg * scale });
-  return { ...second, scatterScale: scale };
+  const seen = Number.isFinite(params.scatterPriorWeighIns) ? estimateWeighInScatter(input.weighIns, GROSS_ERROR_SCATTERS * params.scatterKg) : undefined;
+  if (!seen) return { ...runFilter(input, params), scatterScale: 1 };
+  const variance = (seen.dof * seen.variance + params.scatterPriorWeighIns * params.scatterKg ** 2) / (seen.dof + params.scatterPriorWeighIns);
+  const scale = Math.min(SCATTER_SCALE_RANGE[1], Math.max(SCATTER_SCALE_RANGE[0], Math.sqrt(variance) / params.scatterKg));
+  const scaled = { ...params, scatterKg: params.scatterKg * scale, scatterNotMorningKg: params.scatterNotMorningKg * scale };
+  return { ...runFilter(input, scaled), scatterScale: scale };
 }

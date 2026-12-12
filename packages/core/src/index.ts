@@ -13,6 +13,7 @@ export * from './days';
 export * from './profile';
 export * from './budget';
 export * from './calibration';
+export * from './weigh-in-noise';
 export * from './leftovers';
 export * from './amounts';
 export * from './plan';
