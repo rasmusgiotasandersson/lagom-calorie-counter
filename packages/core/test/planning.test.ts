@@ -92,6 +92,13 @@ describe('weekly budget', () => {
     expect(b.todayTarget).toBeCloseTo((14000 - 7600) / 4);
     expect(b.overBudget).toBe(false);
   });
+  it('gives the later days what today leaves, counting today as at least its target', () => {
+    const today = week[1]!;
+    const withToday = (kcal: number) =>
+      weeklyBudget(input({ today, intake: new Map([[week[0]!, done(2600)], [today, { kcal, complete: false }]]) }, []));
+    expect(withToday(300).perDayAfterToday).toBeCloseTo(withToday(300).todayTarget);
+    expect(withToday(2900).perDayAfterToday).toBeCloseTo((14000 - 2600 - 2900) / 5);
+  });
   it('stops at the floor and says the week ends over budget', () => {
     const b = weeklyBudget(input({}, [done(4000), done(4000), done(3000)]));
     expect(b.todayTarget).toBe(1500);

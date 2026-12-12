@@ -569,7 +569,7 @@ export const source = {
   },
   'plan.week.perDay': {
     text: 'About {{kcal}} kcal a day for the rest of the week',
-    note: 'What each remaining day of the week gets if today ends as logged now. {{kcal}} is a whole number. One line.',
+    note: 'What each remaining day of the week gets if today ends at its target, or at what is logged if that is more. {{kcal}} is a whole number. One line.',
   },
   'plan.week.over': {
     text: 'This week is over budget, and that is fine. Next week starts fresh.',

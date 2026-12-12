@@ -32,7 +32,11 @@ export interface Budget {
   readonly todayEaten: number;
   /** Days after today. */
   readonly daysLeft: number;
-  /** What the days after today get each, if today ends exactly as logged now. Undefined on the last day. */
+  /**
+   * What the days after today get each, if today ends at its target or at what is logged, whichever is more: counting
+   * today as ending at what is logged would promise the later days what today has not yet eaten. Undefined on the
+   * last day.
+   */
   readonly perDayAfterToday?: number;
   /** Even at the floor for the remaining days, the week ends over budget. */
   readonly overBudget: boolean;
@@ -68,7 +72,7 @@ export function weeklyBudget(input: BudgetInput): Budget {
     todayTarget,
     todayEaten,
     daysLeft: after,
-    ...(after > 0 ? { perDayAfterToday: clamp((weekBudget - counted - todayEaten) / after) } : {}),
+    ...(after > 0 ? { perDayAfterToday: clamp((weekBudget - counted - Math.max(todayEaten, todayTarget)) / after) } : {}),
     overBudget: counted + todayEaten + after * floor > weekBudget,
     ...(logged.length ? { averageSoFar: logged.reduce((a, k) => a + k, 0) / logged.length } : {}),
   };
