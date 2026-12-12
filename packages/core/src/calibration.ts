@@ -47,10 +47,13 @@ export interface Calibration {
   readonly completeDays: number;
   /**
    * How well the noise settings fit this person's weigh-ins: the mean of each weigh-in's surprise squared, in units of
-   * the spread the filter predicted for it. About 1 when the settings are right; well above 1 means the filter is
-   * overconfident, well below that it is too cautious. Undefined before there are two weigh-ins.
+   * the spread the filter predicted for it, each capped at 3 spreads (9 squared) so one typo cannot dominate. About 1
+   * when the settings are right; well above 1 means the filter is overconfident, well below that it is too cautious.
+   * Undefined before there are two weigh-ins.
    */
   readonly consistency?: { readonly weighIns: number; readonly meanSquaredSurprise: number };
+  /** How much the weigh-in scatter was scaled to fit this person's own weigh-ins (1 = as set). */
+  readonly scatterScale: number;
 }
 
 /**
@@ -64,6 +67,11 @@ export interface CalibrationParams {
   /** Scatter of a weigh-in around the trend weight, kg; the second applies when not weighed in the morning. */
   readonly scatterKg: number;
   readonly scatterNotMorningKg: number;
+  /**
+   * The weigh-in scatter is then scaled to fit the person's own weigh-ins (see `consistency`), as if the setting above
+   * had been seen this many times: with few weigh-ins it barely moves, with many it follows the data. Infinity turns it off.
+   */
+  readonly scatterPriorWeighIns: number;
   /** Random error of one day's total intake, kcal; complete days and others. */
   readonly completeDaySd: number;
   readonly incompleteDaySd: number;
@@ -83,6 +91,7 @@ export const DEFAULT_CALIBRATION_PARAMS: CalibrationParams = {
   priorShare: 0.12,
   scatterKg: 0.7,
   scatterNotMorningKg: 1.2,
+  scatterPriorWeighIns: 12,
   completeDaySd: 400,
   incompleteDaySd: 700,
   incompleteOffsetSd: 600,
@@ -111,7 +120,7 @@ function waterDays(days: readonly LocalDay[], intake: ReadonlyMap<LocalDay, DayI
   return out;
 }
 
-export function calibrate(input: CalibrationInput, params: CalibrationParams = DEFAULT_CALIBRATION_PARAMS): Calibration {
+function runFilter(input: CalibrationInput, params: CalibrationParams): Omit<Calibration, 'scatterScale'> {
   const { intake, priorMaintenance } = input;
   const priorSd = priorMaintenance * params.priorShare;
   const days: LocalDay[] = [];
@@ -143,7 +152,7 @@ export function calibrate(input: CalibrationInput, params: CalibrationParams = D
       }
       const innovation = w.kg - x[0];
       const z = Math.abs(innovation) / Math.sqrt(P[0][0] + r);
-      surpriseSum += z * z;
+      surpriseSum += Math.min(z * z, 9);
       surprises++;
       if (z > 3) r *= (z / 3) ** 4; // an implausible value (a typo, another person) barely counts
       const s = P[0][0] + r;
@@ -178,4 +187,22 @@ export function calibrate(input: CalibrationInput, params: CalibrationParams = D
     completeDays: complete.length,
     ...(surprises ? { consistency: { weighIns: surprises, meanSquaredSurprise: surpriseSum / surprises } } : {}),
   };
+}
+
+/** Bounds on how far the scatter may be scaled: a safety limit, so a strange stretch of data cannot switch the filter off or make it ignore the scale. */
+const SCATTER_SCALE_RANGE = [0.5, 3] as const;
+
+/**
+ * Runs the filter, then once more with the weigh-in scatter scaled to what this person's weigh-ins showed. The
+ * scatter is the one setting that is both visible in the person's own data and a poor fit for some of them (a scale
+ * that varies, weighing at different times); the sweep in test/sim shows the others change little or cannot be seen.
+ */
+export function calibrate(input: CalibrationInput, params: CalibrationParams = DEFAULT_CALIBRATION_PARAMS): Calibration {
+  const first = runFilter(input, params);
+  const c = first.consistency;
+  if (!c || !Number.isFinite(params.scatterPriorWeighIns)) return { ...first, scatterScale: 1 };
+  const variance = (c.weighIns * c.meanSquaredSurprise + params.scatterPriorWeighIns) / (c.weighIns + params.scatterPriorWeighIns);
+  const scale = Math.min(SCATTER_SCALE_RANGE[1], Math.max(SCATTER_SCALE_RANGE[0], Math.sqrt(variance)));
+  const second = runFilter(input, { ...params, scatterKg: params.scatterKg * scale, scatterNotMorningKg: params.scatterNotMorningKg * scale });
+  return { ...second, scatterScale: scale };
 }

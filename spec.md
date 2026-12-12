@@ -115,7 +115,7 @@ People log food in their native language, so localization is built in from the f
 - The goal is a target rate of weight change applied as an offset to effective maintenance.
 - Goal selector: a slider that snaps to a grid in kg/week, including 0 (maintain). Initial grid: -1.0 to +0.5 in 0.25 steps (to be confirmed).
 - Guardrails: a cap on rate of loss, a minimum calorie floor, conservative defaults. This is not a medical app, and aggressive targets are not the easy path.
-- Method: a Kalman filter (a running estimate that weighs each new observation by how certain it is) over trend weight, maintenance, and the unknown extra eaten on days that are not complete. The formula's estimate is the starting point, so the blend toward the data needs no separate rule. Simulated people with known maintenance check that it finds the truth and is right about its own uncertainty.
+- Method: a Kalman filter (a running estimate that weighs each new observation by how certain it is) over trend weight, maintenance, and the unknown extra eaten on days that are not complete. The formula's estimate is the starting point, so the blend toward the data needs no separate rule. The weigh-in scatter adapts to the person's own weigh-ins; the other noise settings are fixed and documented in architecture.md, with what the sensitivity sweep shows about each. Simulated people with known maintenance check that it finds the truth and is right about its own uncertainty, including when the person's noise is larger than the filter assumes.
 - Calibration starts from bias-corrected intake (see Models), so it only has to absorb what the benchmark could not measure: the user's own food, portions and habits.
 
 ### Profile and starting estimate

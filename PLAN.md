@@ -4,10 +4,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Give each calibration constant a source or make it adaptive, starting with a sensitivity sweep (agent). → [plan](plans/calibration-constants.md)
 
 ## Next
 
+- Read the calibration `consistency` figure off Rasmus's own weigh-in and intake history, to see whether the noise settings fit a real person (agent, needs Rasmus's data export). → [architecture.md](architecture.md#where-the-calibration-settings-come-from)
+- Source or replace the water allowance and the formula's error share in calibration, the two settings that matter most and have no source (agent). → [architecture.md](architecture.md#where-the-calibration-settings-come-from)
 - Interview the people starting the project and write up what this project is (agent). → [PROJECT.md](PROJECT.md)
 
 ## Waiting on
