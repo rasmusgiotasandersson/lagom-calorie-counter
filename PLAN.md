@@ -12,6 +12,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
+- Decide the four calls in the proposal to recast calibration as maximum likelihood with no unmotivated numbers, from the feedback brought on 2026-12-14 (Rasmus). → [plan](plans/calibration-by-maximum-likelihood.md)
+
 ## Later
 
 - Model the weekend rise in weight (about 0.35% over the week in published data) as a component of the filter instead of noise (agent). → [architecture.md](architecture.md#where-the-calibration-settings-come-from)
