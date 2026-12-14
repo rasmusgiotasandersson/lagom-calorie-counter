@@ -72,17 +72,7 @@ export default function WeightScreen() {
    * today far from what the data expects is likely a typo, so the user is asked first; calibration itself trusts every
    * weigh-in it is given.
    */
-  const add = async (confirmed = false) => {
-    setTouched(true);
-    if (kg === undefined) return;
-    const forToday = !earlier;
-    if (!confirmed && forToday && home.result.ready && questionableWeighIn(home.result.plan.calibration, kg, morning)) {
-      Alert.alert(t('weight.unusual.title', { kg: fmt1(kg) }), t('weight.unusual.body'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('weight.unusual.save'), onPress: () => void add(true) },
-      ]);
-      return;
-    }
+  const save = async (kg: number) => {
     setSaving(true);
     setSaveError(false);
     try {
@@ -98,6 +88,18 @@ export default function WeightScreen() {
     } finally {
       setSaving(false);
     }
+  };
+  const add = () => {
+    setTouched(true);
+    if (kg === undefined) return;
+    if (!earlier && home.result.ready && questionableWeighIn(home.result.plan.calibration, kg, morning)) {
+      Alert.alert(t('weight.unusual.title', { kg: fmt1(kg) }), t('weight.unusual.body'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('weight.unusual.save'), onPress: () => void save(kg) },
+      ]);
+      return;
+    }
+    void save(kg);
   };
 
   const startEdit = (w: WeightEntry) => {
@@ -156,7 +158,7 @@ export default function WeightScreen() {
           <Switch accessibilityLabel={t('weight.morning')} value={morning} onValueChange={setMorning} trackColor={{ true: c.primary }} />
         </View>
         {saveError ? <Text style={{ color: c.danger }}>{t('weight.saveFailed')}</Text> : null}
-        <Button title={t(editing ? 'weight.save' : 'weight.add')} busy={saving} onPress={() => void add()} />
+        <Button title={t(editing ? 'weight.save' : 'weight.add')} busy={saving} onPress={add} />
         {editing ? <Button title={t('common.cancel')} variant="ghost" disabled={saving} onPress={resetForm} /> : null}
       </Card>
 
