@@ -15,6 +15,8 @@ export interface DayIntake {
   readonly complete: boolean;
   /** Sum of each meal's kcal squared, so calibration can add up the meals' own errors; taken as one meal (kcal²) when absent. */
   readonly kcalSquares?: number;
+  /** Carbohydrate logged, g; calibration reads glycogen water from it on complete days. */
+  readonly carbsG?: number;
 }
 
 export interface BudgetInput {

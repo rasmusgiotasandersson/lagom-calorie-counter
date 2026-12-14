@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Build water and glycogen as a component of calibration, driven by carbohydrate with a learnt size (Claude). → [plan](plans/calibration-water-component.md)
 
 ## Next
 

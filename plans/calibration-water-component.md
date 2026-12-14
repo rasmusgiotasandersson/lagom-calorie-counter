@@ -44,3 +44,27 @@ Rasmus took all three recommendations on 2026-12-14.
 1. **What drives it: carbohydrate or energy.** Carbohydrate is the physiology and separates a low-carbohydrate diet from an ordinary deficit; energy is what the old rule used and needs no new data, but treats both diets alike. Recommendation: carbohydrate.
 2. **s learnt with a prior, or fixed at 1.5 kg.** Learnt costs one more number in the state; fixed is simpler but cannot fit a person whose store or diet differs. Recommendation: learnt.
 3. **Gut content folded in** rather than a second component driven by food amount: one more component would have its own size and speed, and one person's data will not tell the two apart. Recommendation: fold it in.
+
+## Outcome
+
+Built as proposed, on 2026-12-14. S is the fourth unknown in the filter (`core/calibration.ts`), with its prior and time constant in `CalibrationSettings` (`waterKg`, `waterSdKg`, `waterDays`). The signal comes from `waterSignal`, and the app passes each day's carbohydrate in `DayIntake.carbsG`. Simulated people now carry glycogen water by the same physiology, with their own size and time constant, so the old hand-set water curve in the sweep is gone.
+
+What came out of the sweep (`scratch/calibration-sweep.md`), with simulated people whose S is 2 kg against the prior's 1.5:
+
+| Diet start | Without the component | With it |
+|---|---|---|
+| Ordinary deficit (2,500 → 1,900 kcal, carbohydrate stays 45%) | 179 kcal off, 87% covered | 129 kcal, 96% |
+| Low-carbohydrate (carbohydrate falls to 10%) | 438 kcal, 7% | 179 kcal, 95% |
+| No diet change | 150 kcal, 95% | 154 kcal, 95% |
+
+At half or double, the prior, its spread and the time constant keep the low-carbohydrate start at 84–99% coverage.
+
+What turned out differently from the plan:
+
+- **The "usual" carbohydrate is the person's average over the history**, so S is measured from there. For someone whose history is mostly low-carbohydrate, S comes out smaller than their full store, as it physiologically should: less is left to empty. A simulated person with 2 kg measured from their pre-diet level shows about 1 kg, measured from their average. The test therefore checks that a larger store is learnt as larger, not a fixed value.
+- **The bound-water ratio is not a separate setting.** It only enters through the prior of S, which the sweep varies.
+- **A day with much more carbohydrate than usual is read linearly**, as filling the store as much as a day without any empties it. This overstates the rise; a cap would be one more guess, so it is left as a stated simplification.
+
+Not done yet: the check on a longer export of Rasmus's data (in `PLAN.md`, Later).
+
+Commits: f4a7137 (claim), and the commit that adds this outcome.

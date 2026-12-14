@@ -62,7 +62,7 @@ export interface HomeData {
   readonly weekProgress: WeekProgress;
 }
 
-/** What each day with meals or a completion mark contributed: the known lower bound of kcal, whether it is complete, and the sum of its meals' kcal squared. */
+/** What each day with meals or a completion mark contributed: the known lower bound of kcal and carbohydrate, whether it is complete, and the sum of its meals' kcal squared. */
 export function buildIntake(meals: readonly Meal[], lookup: Lookup, completed: ReadonlySet<LocalDay>): Map<LocalDay, DayIntake> {
   const byDay = new Map<LocalDay, Meal[]>();
   for (const m of meals) byDay.set(m.day, [...(byDay.get(m.day) ?? []), m]);
@@ -70,9 +70,10 @@ export function buildIntake(meals: readonly Meal[], lookup: Lookup, completed: R
   for (const [day, list] of byDay) {
     // Each meal's square too, so calibration can add up the meals' own errors.
     const meals = list.map((m) => dayTotals([m], lookup).kcal);
-    out.set(day, { kcal: dayTotals(list, lookup).kcal, complete: completed.has(day), kcalSquares: meals.reduce((a, k) => a + k * k, 0) });
+    const totals = dayTotals(list, lookup);
+    out.set(day, { kcal: totals.kcal, complete: completed.has(day), kcalSquares: meals.reduce((a, k) => a + k * k, 0), carbsG: totals.carbs });
   }
-  for (const day of completed) if (!out.has(day)) out.set(day, { kcal: 0, complete: true });
+  for (const day of completed) if (!out.has(day)) out.set(day, { kcal: 0, complete: true, carbsG: 0 });
   return out;
 }
 

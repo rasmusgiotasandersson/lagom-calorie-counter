@@ -198,6 +198,34 @@ describe('calibration', () => {
     expect(step).toBeGreaterThan(170 * 0.4);
   });
 
+  describe('glycogen water', () => {
+    const diet: Sim = { days: 35, truth: 2500, prior: 2500, eat: (i) => (i < 14 ? 2500 : 1900), waterKg: 2 };
+    const lowCarb: Sim = { ...diet, carbShare: (i) => (i < 14 ? 0.45 : 0.1) };
+    const off = { ...DEFAULT_CALIBRATION_SETTINGS, waterKg: 0, waterSdKg: 0 };
+
+    it('changes nothing when no carbohydrate is logged', () => {
+      for (let seed = 1; seed <= 5; seed++) {
+        const r = simulate({ ...lowCarb, logCarbs: false }, seed);
+        expect(r.maintenance).toBeCloseTo(simulate({ ...lowCarb, logCarbs: false }, seed, off).maintenance, 6);
+        expect(r.fit!.water).toBeUndefined();
+      }
+    });
+
+    it('reads the water lost at a diet start as water, not as fat', () => {
+      for (const s of [diet, lowCarb]) {
+        const r = score(s, 100);
+        expect(r.coverage).toBeGreaterThan(0.9);
+        expect(r.rmse).toBeLessThan(200);
+      }
+      expect(score(lowCarb, 100, off).rmse).toBeGreaterThan(350);
+    });
+
+    it('learns a larger store from a person who has one', () => {
+      const learnt = (waterKg: number) => mean(Array.from({ length: 30 }, (_, i) => simulate({ ...lowCarb, waterKg }, i + 1).fit!.water!.kg));
+      expect(learnt(3) - learnt(1)).toBeGreaterThan(0.4);
+    });
+  });
+
   it('gives days that are not complete the spread of the complete ones', () => {
     const r = simulate({ days: 42, truth: 2500, prior: 2300, complete: (i) => i % 3 !== 0 }, 3);
     expect(r.fit!.incompleteDaySdKcal!).toBeGreaterThan(200);

@@ -29,8 +29,17 @@ export interface Sim {
   weigh?: (i: number) => boolean;
   /** Whether day i's weigh-in is in the morning. Default always. */
   morning?: (i: number) => boolean;
-  /** Water on the scale on day i, kg. */
-  water?: (i: number) => number;
+  /** Share of energy eaten as carbohydrate on day i. Default 0.45. */
+  carbShare?: (i: number) => number;
+  /**
+   * True glycogen water, kg from the usual carbohydrate (day 0's plan) to none. Default 1.5. It moves on the scale by
+   * the same physiology the filter assumes, with its own time constant.
+   */
+  waterKg?: number;
+  /** True time constant of the water, days. Default 3. */
+  waterDays?: number;
+  /** Whether carbohydrate is logged. Default true. */
+  logCarbs?: boolean;
   /** Scatter of a morning weigh-in, kg. Default 0.7. */
   weighSd?: number;
   /** Scatter of a weigh-in at another time, kg. Default 1.2. */
@@ -71,23 +80,29 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
   const share = s.mealErrorShare ?? DEFAULT_CALIBRATION_SETTINGS.mealErrorShare;
   const perKg = s.perKg ?? 0;
   const start = 85;
+  const carbShare = s.carbShare ?? (() => 0.45);
+  const usualCarbs = ((s.eat?.(0) ?? s.truth) * carbShare(0)) / 4;
   let m = s.truth;
   let w = start;
+  let water = 0;
   for (let i = 0; i <= s.days; i++) {
     const day = addDays(from, i);
     if (s.weigh?.(i) ?? true) {
       const morning = s.morning?.(i) ?? true;
       const scatter = morning ? (s.weighSd ?? 0.7) : (s.otherWeighSd ?? 1.2);
-      weighIns.push({ day, kg: w + (s.water?.(i) ?? 0) + (s.weekRhythmKg ?? 0) * Math.cos((2 * Math.PI * (i - 5)) / 7) + gauss(scatter), morning });
+      weighIns.push({ day, kg: w + (s.waterKg ?? 1.5) * water + (s.weekRhythmKg ?? 0) * Math.cos((2 * Math.PI * (i - 5)) / 7) + gauss(scatter), morning });
     }
     const eaten = (s.eat?.(i) ?? s.truth) + gauss(s.eatSd ?? 350);
     const complete = s.complete?.(i) ?? true;
     const shown = complete ? 1 : (s.incompleteShare ?? 0.4);
+    // Each meal logged with one error factor, which carries to its carbohydrate as well (a misjudged portion).
     const logged = Array.from({ length: meals }, () => {
       const meal = (eaten * shown) / meals;
       return factor * (meal + gauss(share * meal));
     });
-    intake.set(day, { kcal: logged.reduce((a, x) => a + x, 0), complete, kcalSquares: logged.reduce((a, x) => a + x * x, 0) });
+    const kcal = logged.reduce((a, x) => a + x, 0);
+    intake.set(day, { kcal, complete, kcalSquares: logged.reduce((a, x) => a + x * x, 0), ...(s.logCarbs === false ? {} : { carbsG: (kcal * carbShare(i)) / 4 }) });
+    water += ((eaten * carbShare(i)) / 4 / usualCarbs - 1 - water) / (s.waterDays ?? 3);
     if (s.driftSd) m += gauss(s.driftSd);
     w += (eaten - (m + (s.shift?.(i) ?? 0) + perKg * (w - start))) / 7700;
   }

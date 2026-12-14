@@ -4,16 +4,19 @@
  *
  *   W(t+1) = W(t) + (I(t) − M(t)) / ρ        weight follows intake minus maintenance
  *   X(t)   = I(t) + η(t)                       logged intake is the true intake plus an error
- *   Y      = W(t) + ε                          a weigh-in is the weight plus scatter
+ *   Y      = W(t) + S·g(t) + ε                 a weigh-in is the weight, plus water, plus scatter
  *
  * with η and ε normally distributed and independent from day to day. Maintenance moves with weight by the formula's
  * own slope, M(t) = M + k·(W(t) − W₀), and M itself drifts slowly for every other reason (activity, season, the
- * body adapting to a diet), as a random walk. A Kalman filter over
- * three unknowns computes this model exactly, one day at a time:
+ * body adapting to a diet), as a random walk. The water term is glycogen and the water bound to it, which follow
+ * carbohydrate: g(t) is how far recent carbohydrate is from the person's usual, as a share, computed from the log
+ * before the filter runs, and S is how many kg the scale moves between the usual and none. Water carries no energy,
+ * so W is tissue only. A Kalman filter over four unknowns computes this model exactly, one day at a time:
  *
- *   W  trend weight at the start of the day (kg)
+ *   W  tissue weight at the start of the day (kg)
  *   M  maintenance at the first weigh-in's weight, drifting (kcal/day as the app counts them)
  *   B  how much more the user eats on days that are not complete than on complete ones (kcal/day)
+ *   S  the person's glycogen water, kg from usual carbohydrate to none
  *
  * The filter also gives the likelihood of the weigh-ins (how probable they are under the model), with the true
  * intakes integrated out. The weigh-in scatter, morning and other, is set where that likelihood is highest: maximum
@@ -63,6 +66,8 @@ export interface CalibrationFit {
   readonly otherSdKg?: number;
   /** Day-to-day spread of what is eaten, from the complete days, used for days that are not complete, kcal; undefined when there is none. */
   readonly incompleteDaySdKcal?: number;
+  /** The glycogen water learnt for this person, kg from usual carbohydrate to none, and its standard error. Undefined without carbohydrate in the log. */
+  readonly water?: { readonly kg: number; readonly sd: number };
   /** Natural log of the likelihood at the fitted levels, for comparing models on the same data. */
   readonly logLikelihood: number;
 }
@@ -74,7 +79,7 @@ export interface Calibration {
   readonly sd: number;
   /** 0 = the formula alone, 1 = the formula no longer matters. */
   readonly dataShare: number;
-  /** Trend weight for each day from the first weigh-in. */
+  /** Trend weight for each day from the first weigh-in: what the scale should show, glycogen water included. */
   readonly trend: readonly { readonly day: LocalDay; readonly kg: number }[];
   readonly completeDays: number;
   /** Undefined before there are two weigh-ins. */
@@ -117,6 +122,21 @@ export interface CalibrationSettings {
    * 150/√90 ≈ 15: about 80 kcal over a month, 140 over a quarter, 290 over a year.
    */
   readonly driftKcalPerDay: number;
+  /**
+   * Glycogen water the filter starts from, kg from usual carbohydrate to none (the prior of S). An adult holds about
+   * 400–500 g of glycogen, each gram stored with about 3 g of water: a store of roughly 2 kg on the scale. No ordinary
+   * diet empties it completely, so about three quarters of it, 1.5 kg. Gut content, which also falls when less is
+   * eaten, is folded in rather than modelled apart: one person's data cannot tell the two apart.
+   */
+  readonly waterKg: number;
+  /** Spread of that prior, kg: half of it, so 0 to 3 kg is the plausible range (stores and diets differ by about that much). */
+  readonly waterSdKg: number;
+  /**
+   * Time constant of the water, days: each day the signal moves this share's inverse of the way toward that day's
+   * carbohydrate against the usual. Liver glycogen goes within about a day of little carbohydrate, muscle glycogen in
+   * a sedentary person over a few days, and refilling takes one to three: three days.
+   */
+  readonly waterDays: number;
 }
 
 export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
@@ -125,6 +145,9 @@ export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
   photoBiasShare: (0.081 + 0.067) / (2 * 1.645),
   kcalPerKg: KCAL_PER_KG,
   driftKcalPerDay: 15,
+  waterKg: 1.5,
+  waterSdKg: 0.75,
+  waterDays: 3,
 };
 
 /** Spread of the formula's maintenance as a share of it: its own error and the photo bias, independent, so they add as variances. */
@@ -144,8 +167,11 @@ const OFFSET_DIFFUSE_KCAL = 10_000;
 /** The search stops when no level moves by more than this share: well below what the data can tell apart. */
 const SEARCH_TOLERANCE = 0.005;
 
-type Vec = [number, number, number];
-type Mat = [Vec, Vec, Vec];
+type Vec = number[];
+type Mat = number[][];
+const IDX = [0, 1, 2, 3];
+const matMul = (a: Mat, b: Mat): Mat => IDX.map((i) => IDX.map((j) => IDX.reduce((acc, k) => acc + a[i]![k]! * b[k]![j]!, 0)));
+const transpose = (a: Mat): Mat => IDX.map((i) => IDX.map((j) => a[j]![i]!));
 
 interface Noise {
   readonly morningKg: number;
@@ -160,7 +186,9 @@ interface Run {
   readonly completeDays: number;
   readonly weighIns: number;
   readonly logLikelihood: number;
+  /** Variance of today's scale trend (tissue plus water). */
   readonly trendVariance: number;
+  readonly water?: { readonly kg: number; readonly sd: number };
 }
 
 /** The complete days before today, their average and their spread (sample standard deviation; 0 with fewer than two). */
@@ -171,6 +199,30 @@ function completeDays(input: CalibrationInput): { complete: LocalDay[]; typical:
   const typical = kcal.length ? kcal.reduce((a, x) => a + x, 0) / kcal.length : input.priorMaintenance;
   const spread = kcal.length > 1 ? Math.sqrt(kcal.reduce((a, x) => a + (x - typical) ** 2, 0) / (kcal.length - 1)) : 0;
   return { complete, typical, spread };
+}
+
+/**
+ * The water signal g for each day: how far recent carbohydrate is from the person's usual (the average of complete
+ * days that carry it), as a share. After each day it moves 1/waterDays of the way toward that day's carbohydrate over
+ * the usual, less one; a day that is not complete, or carries no carbohydrate, counts as usual, so the signal decays.
+ * All zero when no complete day carries carbohydrate, which turns the water term off.
+ */
+function waterSignal(input: CalibrationInput, days: readonly LocalDay[], s: CalibrationSettings): { g: Map<LocalDay, number>; known: boolean } {
+  const carbs = (d: LocalDay) => {
+    const i = input.intake.get(d);
+    return i?.complete && i.carbsG !== undefined && d < input.today ? i.carbsG : undefined;
+  };
+  const known = days.map(carbs).filter((c): c is number => c !== undefined);
+  const usual = known.length ? known.reduce((a, c) => a + c, 0) / known.length : 0;
+  const g = new Map<LocalDay, number>();
+  let level = 0;
+  for (const d of days) {
+    g.set(d, level);
+    const c = carbs(d);
+    const target = c !== undefined && usual > 0 ? c / usual - 1 : 0;
+    level += (target - level) / s.waterDays;
+  }
+  return { g, known: usual > 0 };
 }
 
 function runFilter(input: CalibrationInput, s: CalibrationSettings, noise: Noise): Run {
@@ -184,42 +236,46 @@ function runFilter(input: CalibrationInput, s: CalibrationSettings, noise: Noise
   for (const w of input.weighIns) weighIns.set(w.day, [...(weighIns.get(w.day) ?? []), w]);
 
   const { complete, typical, spread } = completeDays(input);
+  const signal = waterSignal(input, days, s);
 
   let x: Vec | undefined;
-  let P: Mat = [
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-  ];
+  let P: Mat = IDX.map(() => IDX.map(() => 0));
   let w0 = 0;
   const trend: { day: LocalDay; kg: number }[] = [];
   let logLikelihood = 0;
   let used = 0;
+  // Observation row for day d: the scale shows tissue plus S times the signal.
+  const h = (g: number): Vec => [1, 0, 0, g];
+  const hx = (hv: Vec, v: Vec) => IDX.reduce((a, i) => a + hv[i]! * v[i]!, 0);
+  const hPh = (hv: Vec) => IDX.reduce((a, i) => a + hv[i]! * hx(hv, P[i]!), 0);
 
   for (const day of days) {
+    const g = signal.g.get(day) ?? 0;
     for (const w of weighIns.get(day) ?? []) {
       const r = (w.morning ? noise.morningKg : noise.otherKg) ** 2;
       if (!x) {
-        x = [w.kg, priorMaintenance, 0];
-        w0 = w.kg;
+        x = [w.kg - s.waterKg * g, priorMaintenance, 0, s.waterKg];
+        w0 = x[0]!;
         P = [
-          [r, 0, 0],
-          [0, priorSd ** 2, 0],
-          [0, 0, OFFSET_DIFFUSE_KCAL ** 2],
+          [r + (g * s.waterSdKg) ** 2, 0, 0, -g * s.waterSdKg ** 2],
+          [0, priorSd ** 2, 0, 0],
+          [0, 0, OFFSET_DIFFUSE_KCAL ** 2, 0],
+          [-g * s.waterSdKg ** 2, 0, 0, s.waterSdKg ** 2],
         ];
         continue;
       }
-      const innovation = w.kg - x[0];
-      const v = P[0][0] + r;
+      const hv = h(g);
+      const innovation = w.kg - hx(hv, x);
+      const v = hPh(hv) + r;
       logLikelihood -= 0.5 * (Math.log(2 * Math.PI * v) + innovation ** 2 / v);
       used++;
-      const gain: Vec = [P[0][0] / v, P[1][0] / v, P[2][0] / v];
-      x = [x[0] + gain[0] * innovation, x[1] + gain[1] * innovation, x[2] + gain[2] * innovation];
-      const row = P[0];
-      P = P.map((p, i) => p.map((q, j) => q - gain[i]! * row[j]!)) as Mat;
+      const Ph = IDX.map((i) => hx(hv, P[i]!));
+      const gain = Ph.map((p) => p / v);
+      x = x.map((xi, i) => xi + gain[i]! * innovation);
+      P = IDX.map((i) => IDX.map((j) => P[i]![j]! - gain[i]! * Ph[j]!));
     }
     if (!x) continue;
-    trend.push({ day, kg: x[0] });
+    trend.push({ day, kg: hx(h(g), x) });
     if (day === input.today) break;
 
     const logged = intake.get(day);
@@ -228,29 +284,34 @@ function runFilter(input: CalibrationInput, s: CalibrationSettings, noise: Noise
     // The logged meals' own error, on any day; a day that is not complete adds the unknown rest.
     const mealVariance = s.mealErrorShare ** 2 * (logged?.kcalSquares ?? (logged?.kcal ?? 0) ** 2);
     const intakeVariance = mealVariance + (known ? 0 : spread ** 2);
-    // W' = W − (M + k·(W − W₀))/ρ + (eaten [+ B])/ρ
-    const f: Vec = [1 - k / rho, -1 / rho, known ? 0 : 1 / rho];
-    const next = f[0] * x[0] + f[1] * x[1] + f[2] * x[2] + (eaten + k * w0) / rho;
-    const F: Mat = [f, [0, 1, 0], [0, 0, 1]];
-    const FP = F.map((fr) => [0, 1, 2].map((j) => fr[0] * P[0][j]! + fr[1] * P[1][j]! + fr[2] * P[2][j]!)) as Mat;
-    P = FP.map((row) => F.map((fr) => row[0] * fr[0] + row[1] * fr[1] + row[2] * fr[2])) as Mat;
-    P[0][0] += intakeVariance / rho ** 2;
-    P[1][1] += s.driftKcalPerDay ** 2;
-    x = [next, x[1], x[2]];
+    // W' = W − (M + k·(W − W₀))/ρ + (eaten [+ B])/ρ; M, B and S carry over.
+    const F: Mat = [
+      [1 - k / rho, -1 / rho, known ? 0 : 1 / rho, 0],
+      [0, 1, 0, 0],
+      [0, 0, 1, 0],
+      [0, 0, 0, 1],
+    ];
+    const next = hx(F[0]!, x) + (eaten + k * w0) / rho;
+    P = matMul(matMul(F, P), transpose(F));
+    P[0]![0]! += intakeVariance / rho ** 2;
+    P[1]![1]! += s.driftKcalPerDay ** 2;
+    x = [next, x[1]!, x[2]!, x[3]!];
   }
 
   if (!x) return { maintenance: priorMaintenance, sd: priorSd, dataShare: 0, trend, completeDays: complete.length, weighIns: 0, logLikelihood: 0, trendVariance: 0 };
-  // Maintenance today is M at today's trend weight.
-  const variance = P[1][1] + k * k * P[0][0] + 2 * k * P[0][1];
+  // Maintenance today is M at today's tissue weight.
+  const variance = P[1]![1]! + k * k * P[0]![0]! + 2 * k * P[0]![1]!;
+  const today = h(signal.g.get(input.today) ?? 0);
   return {
-    maintenance: x[1] + k * (x[0] - w0),
+    maintenance: x[1]! + k * (x[0]! - w0),
     sd: Math.sqrt(variance),
-    dataShare: Math.max(0, 1 - P[1][1] / priorSd ** 2),
+    dataShare: Math.max(0, 1 - P[1]![1]! / priorSd ** 2),
     trend,
     completeDays: complete.length,
     weighIns: used,
     logLikelihood,
-    trendVariance: P[0][0],
+    trendVariance: hPh(today),
+    ...(signal.known ? { water: { kg: x[3]!, sd: Math.sqrt(P[3]![3]!) } } : {}),
   };
 }
 
@@ -327,6 +388,7 @@ export function calibrate(input: CalibrationInput, settings: CalibrationSettings
       morningSdKg: noise.morningKg,
       ...(other ? { otherSdKg: noise.otherKg } : {}),
       ...(incomplete ? { incompleteDaySdKcal: spread } : {}),
+      ...(r.water ? { water: r.water } : {}),
       logLikelihood: r.logLikelihood,
     },
     ...(today ? { expected: { kg: today.kg, sd: Math.sqrt(r.trendVariance + noise.morningKg ** 2) } } : {}),

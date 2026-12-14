@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-14** · Rasmus, on Claude's proposal · Calibration models glycogen water: carbohydrate drives it (not energy), its size is learnt from the person's weigh-ins from a physiological prior of 1.5 ± 0.75 kg, and gut content is folded into it. Why: without it, simulated people at a low-carbohydrate diet start are 438 kcal off with 7% coverage; with it, 179 kcal and 95%. → [plans/calibration-water-component.md](plans/calibration-water-component.md); architecture.md, Calibration
+
 - **2026-12-14** · Rasmus, on Claude's proposal · The error of a logged meal in calibration is 0.40 of its kcal, not 0.45. Why: every measure of the benchmark's spread but one gives 0.39–0.40, and the one at 0.45 is raised by two plates the model misjudged two- to threefold. → architecture.md, "Where the calibration numbers come from"; `core/calibration.ts`
 
 - **2026-12-14** · Rasmus, on Claude's proposal · Maintenance keeps a drift (a random walk of 15 kcal/day per day) for every reason other than weight, reversing its removal earlier the same day; a fixed number is fine where nothing better exists, as long as its reasoning is written out. Why: a constant maintenance was the feedback's own main reservation, and in simulation it left the stated range covering the truth 70% of the time over four months of real drift (93% with it). → architecture.md, "Where the calibration numbers come from"; `core/calibration.ts`

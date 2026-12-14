@@ -20,13 +20,9 @@ const SCENARIOS: Record<string, Sim> = {
     weigh: (i) => i % 7 !== 2 && i % 7 !== 5,
     complete: (i) => i % 10 < 7,
   },
-  'diet start': {
-    days: 35,
-    truth: 2500,
-    prior: 2500,
-    eat: (i) => (i < 14 ? 2500 : 1900),
-    water: (i) => (i < 14 ? 0 : -Math.min(1.5, (i - 14) * 0.25)),
-  },
+  // Glycogen water of 2 kg, not the 1.5 the filter starts from, so it has to learn it.
+  'diet start': { days: 35, truth: 2500, prior: 2500, eat: (i) => (i < 14 ? 2500 : 1900), waterKg: 2 },
+  'low-carb start': { days: 35, truth: 2500, prior: 2500, eat: (i) => (i < 14 ? 2500 : 1900), carbShare: (i) => (i < 14 ? 0.45 : 0.1), waterKg: 2 },
   'logs 10% low': { days: 56, truth: 2500, prior: 2500, logFactor: 0.9 },
   'drifts, 16 weeks': { days: 112, truth: 2500, prior: 2500, driftSd: 15 },
 };
@@ -42,6 +38,8 @@ console.log(`Cells: RMSE kcal/day / coverage of 2 standard errors. ${N} simulate
 console.log(`| setting | × | ${names.join(' | ')} |`);
 console.log(`|---|---|${names.map(() => '---').join('|')}|`);
 console.log(`| default | 1 | ${names.map((n) => cell(DEFAULT_CALIBRATION_SETTINGS, n)).join(' | ')} |`);
+const off = { ...DEFAULT_CALIBRATION_SETTINGS, waterKg: 0, waterSdKg: 0 };
+console.log(`| no water component | – | ${names.map((n) => cell(off, n)).join(' | ')} |`);
 for (const key of Object.keys(DEFAULT_CALIBRATION_SETTINGS) as (keyof CalibrationSettings)[]) {
   for (const f of [0.5, 2]) {
     const settings = { ...DEFAULT_CALIBRATION_SETTINGS, [key]: DEFAULT_CALIBRATION_SETTINGS[key] * f };
