@@ -192,6 +192,12 @@ describe('calibration', () => {
     expect(r.coverage).toBeGreaterThan(0.9);
   });
 
+  it('stays honest when maintenance drifts for months, and starts to follow a new habit', () => {
+    expect(score({ days: 112, truth: 2500, prior: 2500, driftSd: 15 }, 100).coverage).toBeGreaterThan(0.9);
+    const step = mean(Array.from({ length: 40 }, (_, i) => simulate({ days: 146, truth: 2500, prior: 2500, shift: (d) => (d < 90 ? 0 : 170) }, i + 1).maintenance - 2500));
+    expect(step).toBeGreaterThan(170 * 0.4);
+  });
+
   it('gives days that are not complete the spread of the complete ones', () => {
     const r = simulate({ days: 42, truth: 2500, prior: 2300, complete: (i) => i % 3 !== 0 }, 3);
     expect(r.fit!.incompleteDaySdKcal!).toBeGreaterThan(200);

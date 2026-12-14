@@ -7,11 +7,12 @@
  *   Y      = W(t) + ε                          a weigh-in is the weight plus scatter
  *
  * with η and ε normally distributed and independent from day to day. Maintenance moves with weight by the formula's
- * own slope, M(t) = M + k·(W(t) − W₀), so only M, at the first weigh-in's weight W₀, is unknown. A Kalman filter over
+ * own slope, M(t) = M + k·(W(t) − W₀), and M itself drifts slowly for every other reason (activity, season, the
+ * body adapting to a diet), as a random walk. A Kalman filter over
  * three unknowns computes this model exactly, one day at a time:
  *
  *   W  trend weight at the start of the day (kg)
- *   M  maintenance at the first weigh-in's weight (kcal/day as the app counts them)
+ *   M  maintenance at the first weigh-in's weight, drifting (kcal/day as the app counts them)
  *   B  how much more the user eats on days that are not complete than on complete ones (kcal/day)
  *
  * The filter also gives the likelihood of the weigh-ins (how probable they are under the model), with the true
@@ -102,6 +103,17 @@ export interface CalibrationSettings {
   readonly photoBiasShare: number;
   /** Energy of a kilogram of weight change: the common rule of thumb for fat tissue (3,500 kcal per pound). */
   readonly kcalPerKg: number;
+  /**
+   * How fast maintenance may change for reasons other than weight, kcal/day per day as a random walk (so its spread
+   * after N days is this times √N). Weight's own effect is in the model already; this is the rest. A reasoned
+   * judgement, not a measurement: activity changes (5,000 more steps a day is about 170 kcal by the app's own step
+   * formula; three 45-minute sessions a week about 110), seasons (100–200 kcal, mostly steps) and the body saving
+   * energy during a long deficit (commonly put at 100–200 kcal beyond what weight explains) can each move it by
+   * 100–200 kcal over one to three months; ageing is negligible, and a menstrual cycle or a short illness comes and
+   * goes within days, which is noise rather than drift. 150 kcal as one standard deviation over 90 days gives
+   * 150/√90 ≈ 15: about 80 kcal over a month, 140 over a quarter, 290 over a year.
+   */
+  readonly driftKcalPerDay: number;
 }
 
 export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
@@ -109,6 +121,7 @@ export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
   formulaShare: 0.1,
   photoBiasShare: (0.081 + 0.067) / (2 * 1.645),
   kcalPerKg: KCAL_PER_KG,
+  driftKcalPerDay: 15,
 };
 
 /** Spread of the formula's maintenance as a share of it: its own error and the photo bias, independent, so they add as variances. */
@@ -219,6 +232,7 @@ function runFilter(input: CalibrationInput, s: CalibrationSettings, noise: Noise
     const FP = F.map((fr) => [0, 1, 2].map((j) => fr[0] * P[0][j]! + fr[1] * P[1][j]! + fr[2] * P[2][j]!)) as Mat;
     P = FP.map((row) => F.map((fr) => row[0] * fr[0] + row[1] * fr[1] + row[2] * fr[2])) as Mat;
     P[0][0] += intakeVariance / rho ** 2;
+    P[1][1] += s.driftKcalPerDay ** 2;
     x = [next, x[1], x[2]];
   }
 

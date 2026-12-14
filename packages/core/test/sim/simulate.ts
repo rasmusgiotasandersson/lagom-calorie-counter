@@ -49,6 +49,8 @@ export interface Sim {
   driftSd?: number;
   /** A weekly rhythm in the scale (higher at weekends), amplitude in kg. Default 0. */
   weekRhythmKg?: number;
+  /** A change of true maintenance on day i on top of the rest (a new habit), kcal/day. Default 0. */
+  shift?: (i: number) => number;
   /** How true maintenance changes per kg of weight, kcal/day; also handed to the filter. Default 0. */
   perKg?: number;
 }
@@ -87,11 +89,11 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
     });
     intake.set(day, { kcal: logged.reduce((a, x) => a + x, 0), complete, kcalSquares: logged.reduce((a, x) => a + x * x, 0) });
     if (s.driftSd) m += gauss(s.driftSd);
-    w += (eaten - (m + perKg * (w - start))) / 7700;
+    w += (eaten - (m + (s.shift?.(i) ?? 0) + perKg * (w - start))) / 7700;
   }
   const first = weighIns[0]?.kg ?? start;
   const result = calibrate({ from, today: addDays(from, s.days), intake, weighIns, priorMaintenance: s.prior + perKg * (first - start), maintenancePerKg: perKg }, settings);
-  return { result, truth: factor * (m + perKg * (w - start)) };
+  return { result, truth: factor * (m + (s.shift?.(s.days) ?? 0) + perKg * (w - start)) };
 }
 
 export const simulate = (s: Sim, seed: number, settings?: CalibrationSettings): Calibration => simulateRun(s, seed, settings).result;
