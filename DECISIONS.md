@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-14** · Rasmus · Each finished package of app changes is published over the air to the `preview` channel without asking, once tests and typecheck pass. Why: fast feedback and iteration beat caution, also for the family members on that channel. → AGENTS.md, project-specific rules
+
 - **2026-12-14** · Rasmus, on Claude's proposal · A meal's error in calibration depends on where its amounts came from: photo 0.40, words 0.30, a weight given for a food from the tables 0.10, a packaged product 0.05; a typed weight counts as weighed. Why: a weighed amount or a package is nearly exact, and the label's own deviation is a steady bias that maintenance absorbs, so giving such meals the photo's error made calibration learn more slowly than the data allows. → [plans/calibration-meal-error-by-amount-source.md](plans/calibration-meal-error-by-amount-source.md); architecture.md, Calibration
 
 - **2026-12-14** · Rasmus, on Claude's proposal · The formula's error in calibration is split into the resting rate's (9%) and the activity factor's (13%), each from the literature, instead of a round 10% for the whole; the prior's spread becomes about 16%. Why: 10% fits the resting rate alone, and the activity factor judged from a few answers adds the larger error. → [plans/calibration-formula-error-in-two-parts.md](plans/calibration-formula-error-in-two-parts.md); architecture.md, "Where the calibration numbers come from"
