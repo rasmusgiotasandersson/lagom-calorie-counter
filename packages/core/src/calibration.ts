@@ -38,7 +38,51 @@ they are. A Kalman filter over five unknowns computes this model exactly, one da
 
 import { addDays, type LocalDay } from './days';
 import type { DayIntake } from './budget';
+import type { Meal, MealItem } from './model';
 import { KCAL_PER_KG } from './profile';
+import { resolveItem, type Lookup } from './resolve';
+
+/**
+ * Where a logged amount came from, which sets how far its kcal may be off: judged by the model from a photo, from the
+ * user's words ("two slices"), or given as a weight, either of a food from the tables or of a packaged product.
+ */
+export type AmountSource = 'photo' | 'words' | 'weighed' | 'packaged';
+export type AmountSquares = Partial<Record<AmountSource, number>>;
+
+/**
+ * An item's amount source. A weight the user gave (`stated`), or an item added by hand without the model, counts as
+ * weighed: a typed number is taken as weighed or read off a package, which overstates its precision when it was a
+ * guess. Items from before the source was kept count as photo when suggested live, as weighed otherwise.
+ */
+export function amountSource(item: MealItem, lookup: Lookup): AmountSource {
+  const from = item.suggested?.from ?? (item.via === 'live' && item.suggested ? 'photo' : 'stated');
+  if (from !== 'stated') return from;
+  const food = item.ref?.kind === 'food' ? lookup.foods.get(item.ref.foodId) : undefined;
+  return food?.source === 'product' ? 'packaged' : 'weighed';
+}
+
+/**
+ * The meal's kcal per amount source, each squared: one meal's errors from one source go together (a misjudged plate is
+ * misjudged as a whole), different meals' and sources' are independent.
+ */
+export function amountSquares(meal: Meal, lookup: Lookup): AmountSquares {
+  const kcal: AmountSquares = {};
+  for (const item of meal.items) {
+    const k = resolveItem(item, lookup).nutrients.ENERC_KCAL ?? 0;
+    const source = amountSource(item, lookup);
+    kcal[source] = (kcal[source] ?? 0) + k;
+  }
+  const out: AmountSquares = {};
+  for (const [source, k] of Object.entries(kcal) as [AmountSource, number][]) out[source] = k * k;
+  return out;
+}
+
+/** Sums the squares of several meals, per source. */
+export function addSquares(a: AmountSquares, b: AmountSquares): AmountSquares {
+  const out: AmountSquares = { ...a };
+  for (const [source, v] of Object.entries(b) as [AmountSource, number][]) out[source] = (out[source] ?? 0) + v;
+  return out;
+}
 
 export interface WeighIn {
   readonly day: LocalDay;
@@ -114,6 +158,24 @@ export interface CalibrationSettings {
    */
   readonly mealErrorShare: number;
   /**
+   * The same for an amount judged by the model from the user's words. Portions described in words or household
+   * measures are commonly put at 25–30% off per item (portion-estimation studies, not traced to one measurement here),
+   * and the food's own composition adds to that: 0.30.
+   */
+  readonly wordsErrorShare: number;
+  /**
+   * The same for a weight the user gave of a food from the tables. The amount is right; what is left is how this serving
+   * differs from the table's value (the fat in a piece of meat, the water in a cooked dish), of which the part that
+   * repeats for the same food is a steady bias that maintenance absorbs. A reasoned judgement: 0.10.
+   */
+  readonly weighedErrorShare: number;
+  /**
+   * The same for a weight or package of a product with its own label. The label's deviation from the truth repeats for
+   * the product, so it is a steady bias, not noise; what is left is how one package differs from another: the fill,
+   * whose spread EU rules on average quantity keep to about 2%, and batch-to-batch variation in contents: 0.05.
+   */
+  readonly packagedErrorShare: number;
+  /**
    * Error of the formula's resting rate (Mifflin-St Jeor) against measured resting rate, one standard deviation as a
    * share. Validation studies put 70–87% of healthy adults within ±10% (Frankenfield 2003, Am J Clin Nutr: 78%;
    * a 2013 study of 337 adults: 87% normal weight, 75% obese; 125 women: 71%, with a spread of 153 kcal), which, read as a
@@ -165,6 +227,9 @@ export interface CalibrationSettings {
 
 export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
   mealErrorShare: 0.4,
+  wordsErrorShare: 0.3,
+  weighedErrorShare: 0.1,
+  packagedErrorShare: 0.05,
   restingShare: 0.09,
   activityShare: 0.13,
   photoBiasShare: (0.081 + 0.067) / (2 * 1.645),
@@ -291,7 +356,12 @@ function prepare(input: CalibrationInput, s: CalibrationSettings): Prepared {
     known.push(k);
     eaten.push(k ? logged.kcal : Math.max(typical, logged?.kcal ?? 0));
     // The logged meals' own error, on any day; a day that is not complete adds the unknown rest.
-    const mealVariance = s.mealErrorShare ** 2 * (logged?.kcalSquares ?? (logged?.kcal ?? 0) ** 2);
+    const sq = logged?.squares ?? { photo: (logged?.kcal ?? 0) ** 2 };
+    const mealVariance =
+      s.mealErrorShare ** 2 * (sq.photo ?? 0) +
+      s.wordsErrorShare ** 2 * (sq.words ?? 0) +
+      s.weighedErrorShare ** 2 * (sq.weighed ?? 0) +
+      s.packagedErrorShare ** 2 * (sq.packaged ?? 0);
     intakeVariance.push(mealVariance + (k ? 0 : spread ** 2));
   }
   return { days, weighIns: days.map((d) => byDay.get(d) ?? []), g: signal.g, eaten, intakeVariance, known, waterKnown: signal.known, completeDays: complete.length, spread };

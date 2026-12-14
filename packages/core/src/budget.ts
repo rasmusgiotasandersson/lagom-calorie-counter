@@ -7,14 +7,19 @@
  * above their own targets is shared by today and the days after it.
  */
 
+import type { AmountSquares } from './calibration';
 import type { LocalDay } from './days';
 
 export interface DayIntake {
   /** Logged so far; a lower bound unless the day is complete. */
   readonly kcal: number;
   readonly complete: boolean;
-  /** Sum of each meal's kcal squared, so calibration can add up the meals' own errors; taken as one meal (kcal²) when absent. */
-  readonly kcalSquares?: number;
+  /**
+   * Per source of the amounts, the sum over meals of the kcal from that source in the meal, squared, so calibration can
+   * add up the meals' own errors, each at its source's share (`amountSquares`). Taken as one photo-judged meal (kcal²)
+   * when absent.
+   */
+  readonly squares?: AmountSquares;
   /** Carbohydrate logged, g; calibration reads glycogen water from it on complete days. */
   readonly carbsG?: number;
 }

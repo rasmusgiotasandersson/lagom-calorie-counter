@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Give each meal an error by where its amounts came from: photo, words or stated (Claude). → [plan](plans/calibration-meal-error-by-amount-source.md)
 
 ## Next
 

@@ -4,7 +4,7 @@
  * says), so a test or the sensitivity sweep can change either side and see what happens when they disagree. The
  * weigh-in scatter and the incomplete days are not settings: the filter estimates them, so the world can set them freely.
  */
-import { addDays, calibrate, DEFAULT_CALIBRATION_SETTINGS, type Calibration, type CalibrationSettings, type DayIntake, type LocalDay, type WeighIn } from '../../src';
+import { addDays, calibrate, type AmountSource, DEFAULT_CALIBRATION_SETTINGS, type Calibration, type CalibrationSettings, type DayIntake, type LocalDay, type WeighIn } from '../../src';
 
 export function rng(seed: number) {
   let a = seed;
@@ -52,7 +52,9 @@ export interface Sim {
   eatSd?: number;
   /** Meals a day, eaten in equal parts. Default 3. */
   meals?: number;
-  /** Error of a logged meal as a share of it. Default: what the filter assumes. */
+  /** Where every meal's amount comes from. Default photo. */
+  amountSource?: AmountSource;
+  /** Error of a logged meal as a share of it. Default: what the filter assumes for the amount source. */
   mealErrorShare?: number;
   /** Logged total as a share of what was eaten on complete days (a steady under- or over-estimate). Default 1. */
   logFactor?: number;
@@ -81,7 +83,9 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
   const weighIns: WeighIn[] = [];
   const factor = s.logFactor ?? 1;
   const meals = s.meals ?? 3;
-  const share = s.mealErrorShare ?? DEFAULT_CALIBRATION_SETTINGS.mealErrorShare;
+  const source = s.amountSource ?? 'photo';
+  const d = DEFAULT_CALIBRATION_SETTINGS;
+  const share = s.mealErrorShare ?? { photo: d.mealErrorShare, words: d.wordsErrorShare, weighed: d.weighedErrorShare, packaged: d.packagedErrorShare }[source];
   const perKg = s.perKg ?? 0;
   const start = 85;
   const carbShare = s.carbShare ?? (() => 0.45);
@@ -107,7 +111,7 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
       return factor * (meal + gauss(share * meal));
     });
     const kcal = logged.reduce((a, x) => a + x, 0);
-    intake.set(day, { kcal, complete, kcalSquares: logged.reduce((a, x) => a + x * x, 0), ...(s.logCarbs === false ? {} : { carbsG: (kcal * carbShare(i)) / 4 }) });
+    intake.set(day, { kcal, complete, squares: { [source]: logged.reduce((a, x) => a + x * x, 0) }, ...(s.logCarbs === false ? {} : { carbsG: (kcal * carbShare(i)) / 4 }) });
     if (s.lingerKg) linger = phi * linger + gauss(s.lingerKg * Math.sqrt(1 - phi * phi));
     water += ((eaten * carbShare(i)) / 4 / usualCarbs - 1 - water) / (s.waterDays ?? 3);
     if (s.driftSd) m += gauss(s.driftSd);

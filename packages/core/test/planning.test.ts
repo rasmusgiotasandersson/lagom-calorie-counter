@@ -3,6 +3,9 @@ import {
   addDays,
   allowedRates,
   alternativeDay,
+  addSquares,
+  amountSource,
+  amountSquares,
   blockVariance,
   calibrate,
   DEFAULT_CALIBRATION_SETTINGS,
@@ -18,7 +21,10 @@ import {
   type ActivityFields,
   type BudgetInput,
   type DayIntake,
+  type Food,
   type LocalDay,
+  type Lookup,
+  type MealItem,
   type WeighIn,
 } from '../src';
 import { mean, rng, score, simulate, type Sim } from './sim/simulate';
@@ -226,6 +232,35 @@ describe('calibration', () => {
     it('learns a larger store from a person who has one', () => {
       const learnt = (waterKg: number) => mean(Array.from({ length: 30 }, (_, i) => simulate({ ...lowCarb, waterKg }, i + 1).fit!.water!.kg));
       expect(learnt(3) - learnt(1)).toBeGreaterThan(0.4);
+    });
+  });
+
+  describe('meal error by where the amount came from', () => {
+    const food = (id: string, source: Food['source']): Food => ({ id, source, names: { en: id }, per100g: { ENERC_KCAL: 100 } });
+    const lookup: Lookup = { foods: new Map([['f', food('f', 'lmv')], ['p', food('p', 'product')]]), recipes: new Map() };
+    const item = (foodId: string, grams: number, extra: Partial<MealItem> = {}): MealItem => ({ id: foodId + grams, label: 'x', grams, via: 'manual', loggedAt: 1, ref: { kind: 'food', foodId }, ...extra });
+    const suggested = (from?: 'photo' | 'words' | 'stated') => ({ suggested: { label: 'x', grams: 100, confidence: 0.8, ...(from ? { from } : {}) } });
+
+    it('reads the source off each item', () => {
+      expect(amountSource(item('f', 100, { via: 'live', ...suggested('photo') }), lookup)).toBe('photo');
+      expect(amountSource(item('f', 100, { via: 'live', ...suggested() }), lookup)).toBe('photo');
+      expect(amountSource(item('f', 100, { via: 'recall', ...suggested('words') }), lookup)).toBe('words');
+      expect(amountSource(item('f', 100, { via: 'live', ...suggested('stated') }), lookup)).toBe('weighed');
+      expect(amountSource(item('f', 100), lookup)).toBe('weighed');
+      expect(amountSource(item('p', 100), lookup)).toBe('packaged');
+    });
+
+    it('squares each source\'s kcal within a meal, and adds meals', () => {
+      const meal = { id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 1, day: '2026-12-01', items: [item('f', 200, { via: 'live', ...suggested('photo') }), item('f', 100, { via: 'live', ...suggested('photo') }), item('p', 50)] };
+      expect(amountSquares(meal, lookup)).toEqual({ photo: 300 ** 2, packaged: 50 ** 2 });
+      expect(addSquares({ photo: 1, words: 2 }, { photo: 3 })).toEqual({ photo: 4, words: 2 });
+    });
+
+    it('learns faster from weighed meals, and stays honest', () => {
+      const photo = score({ days: 28, truth: 2500, prior: 2200 }, 100);
+      const weighed = score({ days: 28, truth: 2500, prior: 2200, amountSource: 'weighed' }, 100);
+      expect(weighed.sd).toBeLessThan(photo.sd);
+      expect(weighed.coverage).toBeGreaterThan(0.9);
     });
   });
 

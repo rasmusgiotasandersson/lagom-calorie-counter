@@ -13,10 +13,10 @@ const weigh = (day: string, kg: number): WeightEntry => ({ id: day, createdAt: 1
 const prefs = { switchMinutes: 240, weekStart: 5 as const };
 
 describe('buildIntake', () => {
-  it('sums day totals, carbohydrate and each meal\'s square, and takes completion from the marks', () => {
+  it('sums day totals, carbohydrate and each meal\'s square per amount source, and takes completion from the marks', () => {
     const m = buildIntake([meal('2026-11-23', 200), meal('2026-11-23', 100), meal('2026-11-22', 50)], lookup, new Set(['2026-11-23', '2026-11-20']));
-    expect(m.get('2026-11-23')).toEqual({ kcal: 300, complete: true, kcalSquares: 200 ** 2 + 100 ** 2, carbsG: 0 });
-    expect(m.get('2026-11-22')).toEqual({ kcal: 50, complete: false, kcalSquares: 50 ** 2, carbsG: 0 });
+    expect(m.get('2026-11-23')).toEqual({ kcal: 300, complete: true, squares: { weighed: 200 ** 2 + 100 ** 2 }, carbsG: 0 });
+    expect(m.get('2026-11-22')).toEqual({ kcal: 50, complete: false, squares: { weighed: 50 ** 2 }, carbsG: 0 });
     expect(m.get('2026-11-20')).toEqual({ kcal: 0, complete: true, carbsG: 0 });
   });
   it('counts only the known part of a day with unresolved items', () => {
