@@ -4,15 +4,13 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Recast calibration as maximum likelihood: noise levels learnt from the person's data, intake precision from the benchmark, every remaining number with its origin stated (agent). → [plan](plans/calibration-by-maximum-likelihood.md)
 
 ## Next
 
-- Read the calibration `consistency` figure off Rasmus's own weigh-in and intake history, to see whether the noise settings fit a real person (agent, needs Rasmus's data export). → [architecture.md](architecture.md#where-the-calibration-settings-come-from) · [plan](plans/read-the-calibration-consistency-figure-off-rasmus.md)
-- Source or replace the water allowance and the formula's error share in calibration, the two settings that matter most and have no source (agent). → [architecture.md](architecture.md#where-the-calibration-settings-come-from)
 
 ## Waiting on
 
-- Decide the four calls in the proposal to recast calibration as maximum likelihood with no unmotivated numbers, from the feedback brought on 2026-12-14 (Rasmus). → [plan](plans/calibration-by-maximum-likelihood.md)
 
 ## Later
 
