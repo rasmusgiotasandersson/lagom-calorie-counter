@@ -57,9 +57,12 @@ export function makePlan(input: PlanInput): PlanResult {
   // Weigh-ins from long before the logging say nothing about maintenance now; a couple of weeks give the trend a start.
   const recent = weighed.filter((w) => w.day >= addDays(firstDay, -BASELINE_DAYS));
   // The formula is taken at the first weight, so that the prior does not itself follow the weight being explained.
-  const estimate = maintenanceEstimate(profile, (recent[0] ?? weighed.at(-1)!).kg, year);
+  const startKg = (recent[0] ?? weighed.at(-1)!).kg;
+  const estimate = maintenanceEstimate(profile, startKg, year);
+  // The formula's own slope: how much maintenance changes with a kilogram of body weight, which calibration lets it follow.
+  const perKg = maintenanceEstimate(profile, startKg + 0.5, year) - maintenanceEstimate(profile, startKg - 0.5, year);
   const from = recent[0] !== undefined && recent[0].day < firstDay ? recent[0].day : firstDay;
-  const calibration = calibrate({ from, today, intake, weighIns: recent, priorMaintenance: estimate });
+  const calibration = calibrate({ from, today, intake, weighIns: recent, priorMaintenance: estimate, maintenancePerKg: perKg });
 
   const day = daysBetween(firstDay, today) + 1;
   const week = weekOf(today, prefs.weekStart);

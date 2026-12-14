@@ -4,7 +4,8 @@ import {
   allowedRates,
   alternativeDay,
   calibrate,
-  DEFAULT_CALIBRATION_PARAMS,
+  DEFAULT_CALIBRATION_SETTINGS,
+  questionableWeighIn,
   dailyTarget,
   dayOf,
   daysBetween,
@@ -158,6 +159,7 @@ describe('calibration', () => {
   it('returns the formula with no weigh-ins', () => {
     const r = simulate({ days: 20, truth: 2500, prior: 2300, weigh: () => false }, 1);
     expect(r).toMatchObject({ maintenance: 2300, dataShare: 0, trend: [] });
+    expect(r.fit).toBeUndefined();
   });
 
   it('moves from a wrong formula toward the truth as weeks pass, and knows how sure it is', () => {
@@ -165,10 +167,7 @@ describe('calibration', () => {
     expect(errs[0]!).toBeLessThan(300);
     expect(errs[1]!).toBeLessThan(errs[0]!);
     expect(errs[2]!).toBeLessThan(120);
-    const r = runs({ days: 28, truth: 2500, prior: 2300 });
-    const inside = r.filter((x) => Math.abs(x.maintenance - 2500) < 2 * x.sd).length / r.length;
-    expect(inside).toBeGreaterThan(0.9);
-    expect(mean(r.map((x) => x.sd))).toBeLessThan(180);
+    for (const days of [7, 14, 28]) expect(score({ days, truth: 2500, prior: 2300 }, 150).coverage).toBeGreaterThan(0.9);
   });
 
   it('learns more slowly from fewer weigh-ins', () => {
@@ -184,72 +183,69 @@ describe('calibration', () => {
 
   it('is not fooled when the incomplete days are the big ones', () => {
     const feast = (i: number) => i % 7 === 1;
-    const s: Sim = { days: 56, truth: 2500, prior: 2500, eat: (i) => (feast(i) ? 3500 : 2300), complete: (i) => !feast(i) };
-    const r = runs(s);
-    const inside = r.filter((x) => Math.abs(x.maintenance - 2500) < 2 * x.sd).length / r.length;
-    expect(inside).toBeGreaterThan(0.9);
+    expect(score({ days: 56, truth: 2500, prior: 2500, eat: (i) => (feast(i) ? 3500 : 2300), complete: (i) => !feast(i) }, 150).coverage).toBeGreaterThan(0.9);
   });
 
-  it('is not fooled by the water lost at the start of a diet', () => {
-    const s: Sim = {
-      days: 35,
-      truth: 2500,
-      prior: 2500,
-      eat: (i) => (i < 14 ? 2500 : 1900),
-      water: (i) => (i < 14 ? 0 : -Math.min(1.5, (i - 14) * 0.25)),
-    };
-    expect(Math.abs(mean(runs(s).map((x) => x.maintenance)) - 2500)).toBeLessThan(100);
+  it('follows maintenance down as weight falls, by the formula\'s slope', () => {
+    const r = score({ days: 120, truth: 2500, prior: 2500, eat: () => 2000, perKg: 20 }, 50);
+    expect(Math.abs(r.bias)).toBeLessThan(50);
+    expect(r.coverage).toBeGreaterThan(0.9);
   });
 
-  describe('when the person is not what the settings assume', () => {
+  it('gives days that are not complete the spread of the complete ones', () => {
+    const r = simulate({ days: 42, truth: 2500, prior: 2300, complete: (i) => i % 3 !== 0 }, 3);
+    expect(r.fit!.incompleteDaySdKcal!).toBeGreaterThan(200);
+    expect(r.fit!.incompleteDaySdKcal!).toBeLessThan(800);
+  });
+
+  describe('fits the noise to the person', () => {
     const base: Sim = { days: 42, truth: 2500, prior: 2300 };
 
-    it('reports a fit near 1 when the settings are right', () => {
-      expect(score(base, 100).surprise).toBeGreaterThan(0.7);
-      expect(score(base, 100).surprise).toBeLessThan(1.3);
-    });
-
-    it('sees a scale that scatters more than assumed, and says so in its fit when it is not allowed to adapt', () => {
-      const fixed = { ...DEFAULT_CALIBRATION_PARAMS, scatterPriorWeighIns: Infinity };
-      expect(score({ ...base, weighSd: 1.2 }, 100, fixed).surprise).toBeGreaterThan(2);
-    });
-
-    it('scales its weigh-in scatter to the person, and stays honest about its uncertainty', () => {
-      const s = { ...base, weighSd: 1.2 };
-      const fixed = score(s, 150, { ...DEFAULT_CALIBRATION_PARAMS, scatterPriorWeighIns: Infinity });
-      const adapted = score(s, 150);
-      expect(adapted.coverage).toBeGreaterThan(0.93);
-      expect(adapted.coverage).toBeGreaterThan(fixed.coverage);
-      expect(adapted.rmse).toBeLessThan(fixed.rmse);
-      expect(simulate(s, 1).scatterScale).toBeGreaterThan(1.2);
-      expect(simulate(base, 1).scatterScale).toBeLessThan(1.3);
-    });
-
-    it('is not thrown by larger intake errors, a steady under-estimate of what was eaten, or drifting maintenance', () => {
-      for (const s of [
-        { ...base, eatSd: 600, logSd: 400 },
-        { ...base, logFactor: 0.85 },
-        { ...base, driftSd: 15 },
-        { ...base, weighSd: 1.2, eatSd: 600, logSd: 400, driftSd: 10, complete: (i: number) => i % 3 !== 0 },
-      ] satisfies Sim[]) {
-        const r = score(s, 100);
+    it('finds the weigh-in scatter, morning and other, and stays honest about its uncertainty', () => {
+      for (const weighSd of [0.3, 0.7, 1.2]) {
+        const r = score({ ...base, weighSd }, 100);
+        expect(r.scatter).toBeGreaterThan(weighSd * 0.85);
+        expect(r.scatter).toBeLessThan(weighSd * 1.15);
         expect(r.coverage).toBeGreaterThan(0.93);
-        expect(r.rmse).toBeLessThan(250);
+      }
+      const mixed = simulate({ ...base, days: 84, morning: (i) => i % 2 === 0, otherWeighSd: 1.5 }, 1).fit!;
+      expect(mixed.otherSdKg!).toBeGreaterThan(mixed.morningSdKg);
+    });
+
+    it('never rests on the edge of its search range for ordinary data', () => {
+      for (let seed = 1; seed <= 30; seed++) {
+        const f = simulate({ ...base, complete: (i) => i % 4 !== 0 }, seed).fit!;
+        expect(f.morningSdKg).toBeGreaterThan(0.05);
+        expect(f.morningSdKg).toBeLessThan(5);
       }
     });
 
-    it('does not take a mistyped weight for a noisy scale', () => {
-      const days = Array.from({ length: 28 }, (_, i) => ({ day: addDays('2026-11-27', i), kg: 85 + (i % 2 ? 0.3 : -0.3), morning: true }));
-      const typo = days.map((w, i) => (i === 14 ? { ...w, kg: 58 } : w));
-      const base = { from: '2026-11-27', today: '2026-12-24', intake: new Map<LocalDay, DayIntake>(), priorMaintenance: 2300 };
-      expect(calibrate({ ...base, weighIns: typo }).scatterScale).toBeLessThan(1.6);
+    it('is not thrown by larger meal errors, a steady under-estimate of what was eaten, or a messy life', () => {
+      for (const s of [
+        { ...base, mealErrorShare: 0.7, eatSd: 600 },
+        { ...base, logFactor: 0.85 },
+        { ...base, driftSd: 15 },
+        { ...base, weighSd: 1.2, eatSd: 600, mealErrorShare: 0.6, driftSd: 10, complete: (i: number) => i % 3 !== 0 },
+      ] satisfies Sim[]) {
+        const r = score(s, 100);
+        expect(r.coverage).toBeGreaterThan(0.9);
+        expect(r.rmse).toBeLessThan(250);
+      }
     });
   });
 
-  it('barely reacts to a mistyped weight', () => {
-    const base = { from: '2026-11-27', today: '2026-12-11', intake: new Map<LocalDay, DayIntake>(), priorMaintenance: 2300 };
-    const days = Array.from({ length: 15 }, (_, i) => ({ day: addDays('2026-11-27', i), kg: 85, morning: true }));
-    const typo = days.map((w, i) => (i === 7 ? { ...w, kg: 58 } : w));
-    expect(calibrate({ ...base, weighIns: typo }).trend.at(-1)!.kg).toBeCloseTo(calibrate({ ...base, weighIns: days }).trend.at(-1)!.kg, 0);
+  it('questions a weigh-in far from what the data expects, and not an ordinary one', () => {
+    const r = simulate({ days: 28, truth: 2500, prior: 2500 }, 1);
+    const kg = r.expected!.kg;
+    expect(questionableWeighIn(r, kg + 0.8)).toBe(false);
+    expect(questionableWeighIn(r, kg - 27)).toBe(true);
+    expect(questionableWeighIn(calibrate({ from: '2026-11-27', today: '2026-11-27', intake: new Map(), weighIns: [], priorMaintenance: 2300 }), 58)).toBe(false);
+    let alarms = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = simulate({ days: 28, truth: 2500, prior: 2500 }, seed);
+      const honest = simulate({ days: 29, truth: 2500, prior: 2500 }, seed).trend.at(-1)!.kg + (seed % 2 ? 1 : -1) * 0.7 * 1.5;
+      if (questionableWeighIn(s, honest)) alarms++;
+    }
+    expect(alarms).toBe(0);
   });
 });

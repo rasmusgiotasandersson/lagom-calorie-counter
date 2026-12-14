@@ -13,6 +13,8 @@ export interface DayIntake {
   /** Logged so far; a lower bound unless the day is complete. */
   readonly kcal: number;
   readonly complete: boolean;
+  /** Sum of each meal's kcal squared, so calibration can add up the meals' own errors; taken as one meal (kcal²) when absent. */
+  readonly kcalSquares?: number;
 }
 
 export interface BudgetInput {

@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState, type ComponentProps, type Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { LocalDay, WeightEntry } from '@scc/core';
+import { questionableWeighIn, type LocalDay, type WeightEntry } from '@scc/core';
 import { newId, useData } from '../data';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -67,10 +67,22 @@ export default function WeightScreen() {
     setSaveError(false);
   };
 
-  /** Saves the form as a new weigh-in, or over the entry being edited (same id, so the row is replaced). */
-  const add = async () => {
+  /**
+   * Saves the form as a new weigh-in, or over the entry being edited (same id, so the row is replaced). A weigh-in for
+   * today far from what the data expects is likely a typo, so the user is asked first; calibration itself trusts every
+   * weigh-in it is given.
+   */
+  const add = async (confirmed = false) => {
     setTouched(true);
     if (kg === undefined) return;
+    const forToday = !earlier;
+    if (!confirmed && forToday && home.result.ready && questionableWeighIn(home.result.plan.calibration, kg, morning)) {
+      Alert.alert(t('weight.unusual.title', { kg: fmt1(kg) }), t('weight.unusual.body'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('weight.unusual.save'), onPress: () => void add(true) },
+      ]);
+      return;
+    }
     setSaving(true);
     setSaveError(false);
     try {

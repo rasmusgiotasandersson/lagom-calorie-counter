@@ -935,6 +935,18 @@ export const source = {
     text: 'Add weigh-in',
     note: 'Button that stores the weight that was typed. A weigh-in is one measurement of body weight. Imperative, max 20 characters.',
   },
+  'weight.unusual.title': {
+    text: 'Is {{kg}} kg right?',
+    note: 'Title of a dialog shown when a weigh-in being saved is far from what the user\'s recent weigh-ins and meals lead the app to expect, most likely a typing mistake. {{kg}} is the weight as typed. Short question.',
+  },
+  'weight.unusual.body': {
+    text: 'That is far from what your recent weigh-ins lead us to expect. Save it only if the scale really showed it.',
+    note: 'Body of the dialog asking whether an unexpected weigh-in was typed right. Calm, no blame; two short sentences.',
+  },
+  'weight.unusual.save': {
+    text: 'Save anyway',
+    note: 'Dialog button that saves the unexpected weigh-in as typed. Max 16 characters.',
+  },
   'weight.saveFailed': {
     text: 'Could not save the weigh-in. Try again.',
     note: 'Shown when storing a weigh-in failed. Calm, one sentence.',

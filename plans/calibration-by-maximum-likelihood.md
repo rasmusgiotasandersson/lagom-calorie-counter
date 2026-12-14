@@ -58,3 +58,16 @@ What is learnt from the person's data: the weigh-in noise (morning and other), t
 ## Documents to change with it
 
 spec.md (Calibration loop: method and what adapts to the person), architecture.md (calibration section and the settings table), DECISIONS.md (the decisions above), PLAN.md.
+
+## Outcome
+
+Done 2026-12-14, as decided, with one change from the plan.
+
+- **The filter** (`packages/core/src/calibration.ts`) is the same three-unknown Kalman filter, now computing the feedback's model exactly and returning the log-likelihood. The morning and other-time weigh-in scatters are fitted by maximum likelihood (golden-section search on a log scale, about 4 ms for six simulated weeks). Maintenance follows weight by the formula's slope, which `plan.ts` reads off the formula one kilogram apart. B starts diffuse.
+- **What turned out differently:** the spread of days that are not complete could not be fitted by maximum likelihood. A day's few hundred kcal move the weight by about 0.05 kg against a scatter of 0.7, so the search ran to the bottom of its range. It is taken instead from the spread of the person's own complete days: still the person's data, read where it can be seen.
+- **Meal error** c = 0.45 from the benchmark's per-dish file (gemini-3.1-flash-lite, 80 plates, gram factor 1.1198, mean −0.10 removed). Days carry the sum of their meals' kcal squared (`DayIntake.kcalSquares`, built in `apps/mobile/src/features/plan.ts`), so the day's error adds up meal by meal and no meals-per-day number is needed.
+- **Typos at entry:** `questionableWeighIn`, used by the weight screen with an Alert (three new strings, reviewed for $0.0068 against a $0.10 cap, no corrections).
+- **Removed:** `weigh-in-noise.ts` and its test, the water rule, drift, the in-filter outlier rule, `consistency`, `scatterScale`, the scale bounds.
+- **What the simplifications cost**, from the sweep (`scratch/calibration-sweep.md`): a simulated diet start with 1.5 kg of water lost is 384 kcal off with 15% coverage (159 kcal and 95% under the old water rule), and maintenance drifting 15 kcal a day for 16 weeks drops coverage to 70%. Elsewhere coverage is 92–99%. Both are on the plan's Later list, to be added back as model components if real data's likelihood asks for them.
+- **Rasmus's export** of 2026-12-10 (a short export): the fitted morning scatter (the old setting was 0.7, and the old `consistency` pointed the same way); maintenance close to the old filter's; none of the weigh-ins would have been questioned at entry. Too short to compare water or drift.
+- **Checked by** the core tests (146), the app's tests (178) and type checks in every package.
