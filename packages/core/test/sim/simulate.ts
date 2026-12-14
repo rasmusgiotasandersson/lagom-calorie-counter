@@ -38,6 +38,10 @@ export interface Sim {
   waterKg?: number;
   /** True time constant of the water, days. Default 3. */
   waterDays?: number;
+  /** A lingering deviation of the scale, kg (its spread), carried from day to day with the share `lingerPersistence`. Default 0. */
+  lingerKg?: number;
+  /** Share of the lingering deviation left the next day. Default 0.5. */
+  lingerPersistence?: number;
   /** Whether carbohydrate is logged. Default true. */
   logCarbs?: boolean;
   /** Scatter of a morning weigh-in, kg. Default 0.7. */
@@ -85,12 +89,14 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
   let m = s.truth;
   let w = start;
   let water = 0;
+  const phi = s.lingerPersistence ?? 0.5;
+  let linger = s.lingerKg ? gauss(s.lingerKg) : 0;
   for (let i = 0; i <= s.days; i++) {
     const day = addDays(from, i);
     if (s.weigh?.(i) ?? true) {
       const morning = s.morning?.(i) ?? true;
       const scatter = morning ? (s.weighSd ?? 0.7) : (s.otherWeighSd ?? 1.2);
-      weighIns.push({ day, kg: w + (s.waterKg ?? 1.5) * water + (s.weekRhythmKg ?? 0) * Math.cos((2 * Math.PI * (i - 5)) / 7) + gauss(scatter), morning });
+      weighIns.push({ day, kg: w + (s.waterKg ?? 1.5) * water + linger + (s.weekRhythmKg ?? 0) * Math.cos((2 * Math.PI * (i - 5)) / 7) + gauss(scatter), morning });
     }
     const eaten = (s.eat?.(i) ?? s.truth) + gauss(s.eatSd ?? 350);
     const complete = s.complete?.(i) ?? true;
@@ -102,6 +108,7 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
     });
     const kcal = logged.reduce((a, x) => a + x, 0);
     intake.set(day, { kcal, complete, kcalSquares: logged.reduce((a, x) => a + x * x, 0), ...(s.logCarbs === false ? {} : { carbsG: (kcal * carbShare(i)) / 4 }) });
+    if (s.lingerKg) linger = phi * linger + gauss(s.lingerKg * Math.sqrt(1 - phi * phi));
     water += ((eaten * carbShare(i)) / 4 / usualCarbs - 1 - water) / (s.waterDays ?? 3);
     if (s.driftSd) m += gauss(s.driftSd);
     w += (eaten - (m + (s.shift?.(i) ?? 0) + perKg * (w - start))) / 7700;

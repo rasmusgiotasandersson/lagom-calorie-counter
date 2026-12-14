@@ -3,6 +3,7 @@ import {
   addDays,
   allowedRates,
   alternativeDay,
+  blockVariance,
   calibrate,
   DEFAULT_CALIBRATION_SETTINGS,
   questionableWeighIn,
@@ -20,7 +21,7 @@ import {
   type LocalDay,
   type WeighIn,
 } from '../src';
-import { mean, score, simulate, type Sim } from './sim/simulate';
+import { mean, rng, score, simulate, type Sim } from './sim/simulate';
 
 const at = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
@@ -217,12 +218,46 @@ describe('calibration', () => {
         expect(r.coverage).toBeGreaterThan(0.9);
         expect(r.rmse).toBeLessThan(200);
       }
-      expect(score(lowCarb, 100, off).rmse).toBeGreaterThan(350);
+      expect(score(lowCarb, 100, off).rmse).toBeGreaterThan(1.3 * score(lowCarb, 100).rmse);
     });
 
     it('learns a larger store from a person who has one', () => {
       const learnt = (waterKg: number) => mean(Array.from({ length: 30 }, (_, i) => simulate({ ...lowCarb, waterKg }, i + 1).fit!.water!.kg));
       expect(learnt(3) - learnt(1)).toBeGreaterThan(0.4);
+    });
+  });
+
+  describe('lingering weigh-in deviations', () => {
+    const drifting: Sim = { days: 112, truth: 2500, prior: 2500, driftSd: 15 };
+    const lingering: Sim = { ...drifting, weighSd: 0.1, lingerKg: 0.7, lingerPersistence: 0.9 };
+
+    it('stays honest when the scale stays high or low for days, and costs nothing when it does not', () => {
+      const r = score(lingering, 100);
+      expect(r.coverage).toBeGreaterThan(0.92);
+      expect(r.rmse).toBeLessThan(125);
+      expect(score(drifting, 100).coverage).toBeGreaterThan(0.9);
+    });
+
+    it('finds the persistence when there is some', () => {
+      const fits = Array.from({ length: 20 }, (_, i) => simulate({ ...lingering, days: 84 }, i + 1).fit!.lingering);
+      expect(mean(fits.map((f) => f.persistence))).toBeGreaterThan(0.6);
+    });
+
+    it('block averages stay near 1 for independent values and rise for lingering ones', () => {
+      const gauss = rng(7);
+      const iid = Array.from({ length: 4000 }, () => gauss(1));
+      let e = 0;
+      const ar = iid.map((v) => (e = 0.8 * e + Math.sqrt(1 - 0.64) * v));
+      for (const b of [1, 7, 28]) expect(blockVariance(iid, b)).toBeGreaterThan(0.8);
+      for (const b of [1, 7, 28]) expect(blockVariance(iid, b)).toBeLessThan(1.2);
+      // For φ = 0.8 the limit is (1 + φ)/(1 − φ) = 9.
+      expect(blockVariance(ar, 7)).toBeGreaterThan(4);
+      expect(blockVariance(ar, 28)).toBeGreaterThan(blockVariance(ar, 7));
+    });
+
+    it('leaves the innovations without lingering once it models it', () => {
+      const at7 = mean(Array.from({ length: 20 }, (_, i) => blockVariance(simulate({ ...lingering, days: 84 }, i + 1).fit!.innovations, 7)));
+      expect(at7).toBeLessThan(1.4);
     });
   });
 

@@ -4,23 +4,27 @@
  *
  *   W(t+1) = W(t) + (I(t) − M(t)) / ρ        weight follows intake minus maintenance
  *   X(t)   = I(t) + η(t)                       logged intake is the true intake plus an error
- *   Y      = W(t) + S·g(t) + ε                 a weigh-in is the weight, plus water, plus scatter
+ *   Y      = W(t) + S·g(t) + E(t) + ε          a weigh-in is the weight, plus water, plus a lingering deviation, plus scatter
+ *   E(t+1) = φ·E(t) + ν(t)                     the lingering deviation keeps a share φ of itself from day to day
  *
- * with η and ε normally distributed and independent from day to day. Maintenance moves with weight by the formula's
+ * with η, ε and ν normally distributed and independent from day to day. Maintenance moves with weight by the formula's
  * own slope, M(t) = M + k·(W(t) − W₀), and M itself drifts slowly for every other reason (activity, season, the
  * body adapting to a diet), as a random walk. The water term is glycogen and the water bound to it, which follow
  * carbohydrate: g(t) is how far recent carbohydrate is from the person's usual, as a share, computed from the log
  * before the filter runs, and S is how many kg the scale moves between the usual and none. Water carries no energy,
- * so W is tissue only. A Kalman filter over four unknowns computes this model exactly, one day at a time:
+ * so W is tissue only. E is what makes the scale stay high or low for some days for reasons the log does not show
+(salt, gut content, training, a menstrual cycle), so that daily weigh-ins are not counted as more independent than
+they are. A Kalman filter over five unknowns computes this model exactly, one day at a time:
  *
  *   W  tissue weight at the start of the day (kg)
  *   M  maintenance at the first weigh-in's weight, drifting (kcal/day as the app counts them)
  *   B  how much more the user eats on days that are not complete than on complete ones (kcal/day)
  *   S  the person's glycogen water, kg from usual carbohydrate to none
+ *   E  today's lingering deviation of the scale (kg)
  *
  * The filter also gives the likelihood of the weigh-ins (how probable they are under the model), with the true
- * intakes integrated out. The weigh-in scatter, morning and other, is set where that likelihood is highest: maximum
- * likelihood. How much a day that is not complete may differ from a typical one is the spread of the person's own
+ * intakes integrated out. The weigh-in scatter, morning and other, and the size and persistence of the lingering
+ * deviation are set where that likelihood is highest: maximum likelihood. How much a day that is not complete may differ from a typical one is the spread of the person's own
  * complete days (a day's intake moves the weight by too little against the scale's scatter for the likelihood to see
  * it). The error of
  * a logged meal comes from the model benchmark, and the formula's estimate is the prior for M, so the result blends
@@ -64,6 +68,13 @@ export interface CalibrationFit {
   readonly morningSdKg: number;
   /** Scatter of a weigh-in at another time, kg; undefined when there is none. */
   readonly otherSdKg?: number;
+  /** The lingering deviation: its spread (kg) and the share of it left the next day. A spread at the bottom of the search range, or a share near 0, means none was found. */
+  readonly lingering: { readonly sdKg: number; readonly persistence: number };
+  /**
+   * Each weigh-in after the first, as its distance from what the filter predicted divided by the spread of that
+   * prediction. Under the model they are independent with spread 1, so `blockVariance` over them is a check of it.
+   */
+  readonly innovations: readonly number[];
   /** Day-to-day spread of what is eaten, from the complete days, used for days that are not complete, kcal; undefined when there is none. */
   readonly incompleteDaySdKcal?: number;
   /** The glycogen water learnt for this person, kg from usual carbohydrate to none, and its standard error. Undefined without carbohydrate in the log. */
@@ -84,7 +95,7 @@ export interface Calibration {
   readonly completeDays: number;
   /** Undefined before there are two weigh-ins. */
   readonly fit?: CalibrationFit;
-  /** What a morning weigh-in today should show: the trend and its spread, scatter included. For checking a new entry. */
+  /** What a morning weigh-in today should show, predicted from the days before, and its spread, scatter included. For checking a new entry. */
   readonly expected?: { readonly kg: number; readonly sd: number };
 }
 
@@ -167,15 +178,32 @@ const OFFSET_DIFFUSE_KCAL = 10_000;
 /** The search stops when no level moves by more than this share: well below what the data can tell apart. */
 const SEARCH_TOLERANCE = 0.005;
 
-type Vec = number[];
-type Mat = number[][];
-const IDX = [0, 1, 2, 3];
-const matMul = (a: Mat, b: Mat): Mat => IDX.map((i) => IDX.map((j) => IDX.reduce((acc, k) => acc + a[i]![k]! * b[k]![j]!, 0)));
-const transpose = (a: Mat): Mat => IDX.map((i) => IDX.map((j) => a[j]![i]!));
+/** Where the search for the lingering deviation's persistence stays: from none to nearly permanent, which the drift in maintenance would otherwise have to explain. */
+const PERSISTENCE_RANGE = [0, 0.95] as const;
+/** At most this many rounds of the search over the noise levels; on simulated people it settles in three to six. */
+const MAX_ROUNDS = 12;
+
+const DIM = 5;
+const [WI, MI, BI, SI, EI] = [0, 1, 2, 3, 4];
 
 interface Noise {
   readonly morningKg: number;
   readonly otherKg: number;
+  readonly lingerKg: number;
+  readonly persistence: number;
+}
+
+/** Everything a run of the filter needs that does not depend on the noise levels, worked out once per calibration. */
+interface Prepared {
+  readonly days: readonly LocalDay[];
+  readonly weighIns: readonly (readonly WeighIn[])[];
+  readonly g: readonly number[];
+  readonly eaten: readonly number[];
+  readonly intakeVariance: readonly number[];
+  readonly known: readonly boolean[];
+  readonly waterKnown: boolean;
+  readonly completeDays: number;
+  readonly spread: number;
 }
 
 interface Run {
@@ -184,10 +212,15 @@ interface Run {
   readonly dataShare: number;
   readonly trend: { day: LocalDay; kg: number }[];
   readonly completeDays: number;
-  readonly weighIns: number;
   readonly logLikelihood: number;
-  /** Variance of today's scale trend (tissue plus water). */
-  readonly trendVariance: number;
+  readonly innovations: number[];
+  /**
+   * What a weigh-in today should show, before its own scatter, and the variance of that, as predicted from the days
+   * before: today's own weigh-ins are left out, since a second one shares their lingering deviation and would be judged
+   * only by the scatter, which one weigh-in a day cannot tell apart from that deviation. Undefined when the first
+   * weigh-in is today.
+   */
+  readonly expected?: { readonly kg: number; readonly variance: number };
   readonly water?: { readonly kg: number; readonly sd: number };
 }
 
@@ -207,17 +240,17 @@ function completeDays(input: CalibrationInput): { complete: LocalDay[]; typical:
  * the usual, less one; a day that is not complete, or carries no carbohydrate, counts as usual, so the signal decays.
  * All zero when no complete day carries carbohydrate, which turns the water term off.
  */
-function waterSignal(input: CalibrationInput, days: readonly LocalDay[], s: CalibrationSettings): { g: Map<LocalDay, number>; known: boolean } {
+function waterSignal(input: CalibrationInput, days: readonly LocalDay[], s: CalibrationSettings): { g: number[]; known: boolean } {
   const carbs = (d: LocalDay) => {
     const i = input.intake.get(d);
     return i?.complete && i.carbsG !== undefined && d < input.today ? i.carbsG : undefined;
   };
   const known = days.map(carbs).filter((c): c is number => c !== undefined);
   const usual = known.length ? known.reduce((a, c) => a + c, 0) / known.length : 0;
-  const g = new Map<LocalDay, number>();
+  const g: number[] = [];
   let level = 0;
   for (const d of days) {
-    g.set(d, level);
+    g.push(level);
     const c = carbs(d);
     const target = c !== undefined && usual > 0 ? c / usual - 1 : 0;
     level += (target - level) / s.waterDays;
@@ -225,158 +258,212 @@ function waterSignal(input: CalibrationInput, days: readonly LocalDay[], s: Cali
   return { g, known: usual > 0 };
 }
 
-function runFilter(input: CalibrationInput, s: CalibrationSettings, noise: Noise): Run {
-  const { intake, priorMaintenance } = input;
+function prepare(input: CalibrationInput, s: CalibrationSettings): Prepared {
+  const days: LocalDay[] = [];
+  for (let d = input.from; d <= input.today; d = addDays(d, 1)) days.push(d);
+  const byDay = new Map<LocalDay, WeighIn[]>();
+  for (const w of input.weighIns) byDay.set(w.day, [...(byDay.get(w.day) ?? []), w]);
+  const { complete, typical, spread } = completeDays(input);
+  const signal = waterSignal(input, days, s);
+  const eaten: number[] = [];
+  const intakeVariance: number[] = [];
+  const known: boolean[] = [];
+  for (const day of days) {
+    const logged = input.intake.get(day);
+    const k = logged?.complete === true;
+    known.push(k);
+    eaten.push(k ? logged.kcal : Math.max(typical, logged?.kcal ?? 0));
+    // The logged meals' own error, on any day; a day that is not complete adds the unknown rest.
+    const mealVariance = s.mealErrorShare ** 2 * (logged?.kcalSquares ?? (logged?.kcal ?? 0) ** 2);
+    intakeVariance.push(mealVariance + (k ? 0 : spread ** 2));
+  }
+  return { days, weighIns: days.map((d) => byDay.get(d) ?? []), g: signal.g, eaten, intakeVariance, known, waterKnown: signal.known, completeDays: complete.length, spread };
+}
+
+function runFilter(input: CalibrationInput, s: CalibrationSettings, prep: Prepared, noise: Noise): Run {
+  const { priorMaintenance } = input;
   const rho = s.kcalPerKg;
   const k = input.maintenancePerKg ?? 0;
   const priorSd = priorMaintenance * priorShare(s);
-  const days: LocalDay[] = [];
-  for (let d = input.from; d <= input.today; d = addDays(d, 1)) days.push(d);
-  const weighIns = new Map<LocalDay, WeighIn[]>();
-  for (const w of input.weighIns) weighIns.set(w.day, [...(weighIns.get(w.day) ?? []), w]);
+  const linger = noise.lingerKg ** 2;
+  const phi = noise.persistence;
 
-  const { complete, typical, spread } = completeDays(input);
-  const signal = waterSignal(input, days, s);
-
-  let x: Vec | undefined;
-  let P: Mat = IDX.map(() => IDX.map(() => 0));
+  const x = new Float64Array(DIM);
+  const P = Array.from({ length: DIM }, () => new Float64Array(DIM));
+  const Ph = new Float64Array(DIM);
+  const h = new Float64Array(DIM);
+  let started = false;
   let w0 = 0;
   const trend: { day: LocalDay; kg: number }[] = [];
+  const innovations: number[] = [];
   let logLikelihood = 0;
-  let used = 0;
-  // Observation row for day d: the scale shows tissue plus S times the signal.
-  const h = (g: number): Vec => [1, 0, 0, g];
-  const hx = (hv: Vec, v: Vec) => IDX.reduce((a, i) => a + hv[i]! * v[i]!, 0);
-  const hPh = (hv: Vec) => IDX.reduce((a, i) => a + hv[i]! * hx(hv, P[i]!), 0);
+  let expected: Run['expected'];
+  // The scale shows tissue, plus S times the signal, plus the lingering deviation.
+  const observe = (g: number) => {
+    h[WI] = 1;
+    h[SI] = g;
+    h[EI] = 1;
+    let hx = 0;
+    for (let i = 0; i < DIM; i++) {
+      let sum = 0;
+      for (let j = 0; j < DIM; j++) sum += P[i]![j]! * h[j]!;
+      Ph[i] = sum;
+      hx += h[i]! * x[i]!;
+    }
+    let hPh = 0;
+    for (let i = 0; i < DIM; i++) hPh += h[i]! * Ph[i]!;
+    return { hx, hPh };
+  };
 
-  for (const day of days) {
-    const g = signal.g.get(day) ?? 0;
-    for (const w of weighIns.get(day) ?? []) {
+  for (let t = 0; t < prep.days.length; t++) {
+    const day = prep.days[t]!;
+    const g = prep.g[t]!;
+    if (day === input.today && started) {
+      const { hx, hPh } = observe(g);
+      expected = { kg: hx, variance: hPh };
+    }
+    for (const w of prep.weighIns[t]!) {
       const r = (w.morning ? noise.morningKg : noise.otherKg) ** 2;
-      if (!x) {
-        x = [w.kg - s.waterKg * g, priorMaintenance, 0, s.waterKg];
-        w0 = x[0]!;
-        P = [
-          [r + (g * s.waterSdKg) ** 2, 0, 0, -g * s.waterSdKg ** 2],
-          [0, priorSd ** 2, 0, 0],
-          [0, 0, OFFSET_DIFFUSE_KCAL ** 2, 0],
-          [-g * s.waterSdKg ** 2, 0, 0, s.waterSdKg ** 2],
-        ];
+      if (!started) {
+        // The first weigh-in fixes tissue weight given the priors of S and E: W = Y − S·g − E − ε.
+        started = true;
+        x[WI] = w.kg - s.waterKg * g;
+        x[MI] = priorMaintenance;
+        x[SI] = s.waterKg;
+        w0 = x[WI]!;
+        const sv = s.waterSdKg ** 2;
+        P[WI]![WI] = r + g * g * sv + linger;
+        P[MI]![MI] = priorSd ** 2;
+        P[BI]![BI] = OFFSET_DIFFUSE_KCAL ** 2;
+        P[SI]![SI] = sv;
+        P[WI]![SI] = P[SI]![WI] = -g * sv;
+        P[EI]![EI] = linger;
+        P[WI]![EI] = P[EI]![WI] = -linger;
         continue;
       }
-      const hv = h(g);
-      const innovation = w.kg - hx(hv, x);
-      const v = hPh(hv) + r;
+      const { hx, hPh } = observe(g);
+      const innovation = w.kg - hx;
+      const v = hPh + r;
       logLikelihood -= 0.5 * (Math.log(2 * Math.PI * v) + innovation ** 2 / v);
-      used++;
-      const Ph = IDX.map((i) => hx(hv, P[i]!));
-      const gain = Ph.map((p) => p / v);
-      x = x.map((xi, i) => xi + gain[i]! * innovation);
-      P = IDX.map((i) => IDX.map((j) => P[i]![j]! - gain[i]! * Ph[j]!));
+      innovations.push(innovation / Math.sqrt(v));
+      for (let i = 0; i < DIM; i++) x[i] = x[i]! + (Ph[i]! / v) * innovation;
+      for (let i = 0; i < DIM; i++) for (let j = 0; j < DIM; j++) P[i]![j] = P[i]![j]! - (Ph[i]! * Ph[j]!) / v;
     }
-    if (!x) continue;
-    trend.push({ day, kg: hx(h(g), x) });
+    if (!started) continue;
+    trend.push({ day, kg: x[WI]! + x[SI]! * g });
     if (day === input.today) break;
 
-    const logged = intake.get(day);
-    const known = logged?.complete === true;
-    const eaten = known ? logged.kcal : Math.max(typical, logged?.kcal ?? 0);
-    // The logged meals' own error, on any day; a day that is not complete adds the unknown rest.
-    const mealVariance = s.mealErrorShare ** 2 * (logged?.kcalSquares ?? (logged?.kcal ?? 0) ** 2);
-    const intakeVariance = mealVariance + (known ? 0 : spread ** 2);
-    // W' = W − (M + k·(W − W₀))/ρ + (eaten [+ B])/ρ; M, B and S carry over.
-    const F: Mat = [
-      [1 - k / rho, -1 / rho, known ? 0 : 1 / rho, 0],
-      [0, 1, 0, 0],
-      [0, 0, 1, 0],
-      [0, 0, 0, 1],
-    ];
-    const next = hx(F[0]!, x) + (eaten + k * w0) / rho;
-    P = matMul(matMul(F, P), transpose(F));
-    P[0]![0]! += intakeVariance / rho ** 2;
-    P[1]![1]! += s.driftKcalPerDay ** 2;
-    x = [next, x[1]!, x[2]!, x[3]!];
+    // W' = W − (M + k·(W − W₀))/ρ + (eaten [+ B])/ρ; M, B and S carry over; E' = φ·E.
+    const f0 = 1 - k / rho;
+    const f1 = -1 / rho;
+    const f2 = prep.known[t] ? 0 : 1 / rho;
+    x[WI] = f0 * x[WI]! + f1 * x[MI]! + f2 * x[BI]! + (prep.eaten[t]! + k * w0) / rho;
+    x[EI] = phi * x[EI]!;
+    // P' = F·P·Fᵀ, where F differs from the identity only in the W row and the E diagonal.
+    const fp = new Float64Array(DIM);
+    for (let j = 0; j < DIM; j++) fp[j] = f0 * P[WI]![j]! + f1 * P[MI]![j]! + f2 * P[BI]![j]!;
+    for (let j = 0; j < DIM; j++) P[WI]![j] = fp[j]!;
+    // Then the W column of F·P times Fᵀ; row W is already F·P's, so its own entry comes out right too.
+    for (let i = 0; i < DIM; i++) P[i]![WI] = f0 * P[i]![WI]! + f1 * P[i]![MI]! + f2 * P[i]![BI]!;
+    for (let j = 0; j < DIM; j++) P[EI]![j] = phi * P[EI]![j]!;
+    for (let i = 0; i < DIM; i++) P[i]![EI] = phi * P[i]![EI]!;
+    P[WI]![WI] = P[WI]![WI]! + prep.intakeVariance[t]! / rho ** 2;
+    P[MI]![MI] = P[MI]![MI]! + s.driftKcalPerDay ** 2;
+    P[EI]![EI] = P[EI]![EI]! + linger * (1 - phi * phi);
   }
 
-  if (!x) return { maintenance: priorMaintenance, sd: priorSd, dataShare: 0, trend, completeDays: complete.length, weighIns: 0, logLikelihood: 0, trendVariance: 0 };
+  if (!started) {
+    return { maintenance: priorMaintenance, sd: priorSd, dataShare: 0, trend, completeDays: prep.completeDays, logLikelihood: 0, innovations };
+  }
   // Maintenance today is M at today's tissue weight.
-  const variance = P[1]![1]! + k * k * P[0]![0]! + 2 * k * P[0]![1]!;
-  const today = h(signal.g.get(input.today) ?? 0);
+  const variance = P[MI]![MI]! + k * k * P[WI]![WI]! + 2 * k * P[WI]![MI]!;
   return {
-    maintenance: x[1]! + k * (x[0]! - w0),
+    maintenance: x[MI]! + k * (x[WI]! - w0),
     sd: Math.sqrt(variance),
-    dataShare: Math.max(0, 1 - P[1]![1]! / priorSd ** 2),
+    dataShare: Math.max(0, 1 - P[MI]![MI]! / priorSd ** 2),
     trend,
-    completeDays: complete.length,
-    weighIns: used,
+    completeDays: prep.completeDays,
     logLikelihood,
-    trendVariance: hPh(today),
-    ...(signal.known ? { water: { kg: x[3]!, sd: Math.sqrt(P[3]![3]!) } } : {}),
+    innovations,
+    ...(expected ? { expected } : {}),
+    ...(prep.waterKnown ? { water: { kg: x[SI]!, sd: Math.sqrt(P[SI]![SI]!) } } : {}),
   };
 }
 
-/** The maximum of a function of one variable on [lo, hi], searched on a log scale by golden section. */
-function maximizeLog(f: (v: number) => number, lo: number, hi: number): number {
+/** The maximum of a function of one variable on [lo, hi], by golden section, on a log scale when `log` is set. */
+function maximize(f: (v: number) => number, lo: number, hi: number, log: boolean, tolerance: number): number {
+  const to = log ? Math.log : (v: number) => v;
+  const from = log ? Math.exp : (v: number) => v;
   const g = (Math.sqrt(5) - 1) / 2;
-  let a = Math.log(lo);
-  let b = Math.log(hi);
+  let a = to(lo);
+  let b = to(hi);
   let c = b - g * (b - a);
   let d = a + g * (b - a);
-  let fc = f(Math.exp(c));
-  let fd = f(Math.exp(d));
-  while (b - a > SEARCH_TOLERANCE) {
+  let fc = f(from(c));
+  let fd = f(from(d));
+  while (b - a > tolerance) {
     if (fc >= fd) {
       b = d;
       d = c;
       fd = fc;
       c = b - g * (b - a);
-      fc = f(Math.exp(c));
+      fc = f(from(c));
     } else {
       a = c;
       c = d;
       fc = fd;
       d = a + g * (b - a);
-      fd = f(Math.exp(d));
+      fd = f(from(d));
     }
   }
-  return Math.exp((a + b) / 2);
+  return from((a + b) / 2);
 }
 
 /**
- * Finds the weigh-in scatter under which the person's weigh-ins are most probable: the morning one, then the other,
- * in turn until neither moves. The other is left out when there is no weigh-in at another time.
+ * Finds the noise levels under which the person's weigh-ins are most probable: the morning scatter, the other scatter
+ * (left out when there is no weigh-in at another time), the lingering deviation's spread and its persistence, each in
+ * turn until none moves. The lingering deviation starts off (its spread at the bottom of the range), so it is only
+ * taken up when the data asks for it.
  */
-function fitNoise(input: CalibrationInput, s: CalibrationSettings): { noise: Noise; other: boolean } {
+function fitNoise(input: CalibrationInput, s: CalibrationSettings, prep: Prepared): { noise: Noise; other: boolean } {
   const sorted = [...input.weighIns].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const other = sorted.slice(1).some((w) => !w.morning);
-  const ll = (n: Noise) => runFilter(input, s, n).logLikelihood;
-  // Each search covers its whole range, so the start only orders the first pass: the middle of the range on a log scale.
-  const mid = Math.sqrt(SCATTER_RANGE_KG[0] * SCATTER_RANGE_KG[1]);
-  let noise: Noise = { morningKg: mid, otherKg: mid };
+  const ll = (n: Noise) => runFilter(input, s, prep, n).logLikelihood;
+  const [lo, hi] = SCATTER_RANGE_KG;
+  const scatter = (f: (v: number) => number) => maximize(f, lo, hi, true, SEARCH_TOLERANCE);
+  const share = (f: (v: number) => number) => maximize(f, PERSISTENCE_RANGE[0], PERSISTENCE_RANGE[1], false, SEARCH_TOLERANCE);
+  const mid = Math.sqrt(lo * hi);
+  let noise: Noise = { morningKg: mid, otherKg: mid, lingerKg: lo, persistence: (PERSISTENCE_RANGE[0] + PERSISTENCE_RANGE[1]) / 2 };
   const moved = (a: number, b: number) => Math.abs(Math.log(a / b)) > SEARCH_TOLERANCE;
-  for (;;) {
+  for (let round = 0; round < MAX_ROUNDS; round++) {
     const before = noise;
-    const morningKg = maximizeLog((v) => ll({ morningKg: v, otherKg: other ? noise.otherKg : v }), ...SCATTER_RANGE_KG);
-    noise = { morningKg, otherKg: other ? noise.otherKg : morningKg };
-    if (!other) break;
-    noise = { ...noise, otherKg: maximizeLog((v) => ll({ ...noise, otherKg: v }), ...SCATTER_RANGE_KG) };
-    if (!moved(noise.morningKg, before.morningKg) && !moved(noise.otherKg, before.otherKg)) break;
+    const morningKg = scatter((v) => ll({ ...noise, morningKg: v, otherKg: other ? noise.otherKg : v }));
+    noise = { ...noise, morningKg, otherKg: other ? noise.otherKg : morningKg };
+    if (other) noise = { ...noise, otherKg: scatter((v) => ll({ ...noise, otherKg: v })) };
+    noise = { ...noise, lingerKg: scatter((v) => ll({ ...noise, lingerKg: v })) };
+    noise = { ...noise, persistence: share((v) => ll({ ...noise, persistence: v })) };
+    const settled =
+      !moved(noise.morningKg, before.morningKg) &&
+      !moved(noise.otherKg, before.otherKg) &&
+      !moved(noise.lingerKg, before.lingerKg) &&
+      Math.abs(noise.persistence - before.persistence) <= SEARCH_TOLERANCE;
+    if (settled) break;
   }
   return { noise, other };
 }
 
 export function calibrate(input: CalibrationInput, settings: CalibrationSettings = DEFAULT_CALIBRATION_SETTINGS): Calibration {
+  const prep = prepare(input, settings);
   if (input.weighIns.length < 2) {
     // One weigh-in fixes the trend's start and says nothing about maintenance or the scatter.
-    const r = runFilter(input, settings, { morningKg: SCATTER_RANGE_KG[0], otherKg: SCATTER_RANGE_KG[0] });
+    const lo = SCATTER_RANGE_KG[0];
+    const r = runFilter(input, settings, prep, { morningKg: lo, otherKg: lo, lingerKg: lo, persistence: 0 });
     return { maintenance: r.maintenance, sd: r.sd, dataShare: r.dataShare, trend: r.trend, completeDays: r.completeDays };
   }
-  const { noise, other } = fitNoise(input, settings);
-  const r = runFilter(input, settings, noise);
-  const { spread } = completeDays(input);
+  const { noise, other } = fitNoise(input, settings, prep);
+  const r = runFilter(input, settings, prep, noise);
   let incomplete = false;
   for (let d = r.trend[0]?.day ?? input.today; d < input.today; d = addDays(d, 1)) if (!input.intake.get(d)?.complete) incomplete = true;
-  const today = r.trend.at(-1);
   return {
     maintenance: r.maintenance,
     sd: r.sd,
@@ -384,15 +471,30 @@ export function calibrate(input: CalibrationInput, settings: CalibrationSettings
     trend: r.trend,
     completeDays: r.completeDays,
     fit: {
-      weighIns: r.weighIns,
+      weighIns: r.innovations.length,
       morningSdKg: noise.morningKg,
       ...(other ? { otherSdKg: noise.otherKg } : {}),
-      ...(incomplete ? { incompleteDaySdKcal: spread } : {}),
+      lingering: { sdKg: noise.lingerKg, persistence: noise.persistence },
+      innovations: r.innovations,
+      ...(incomplete ? { incompleteDaySdKcal: prep.spread } : {}),
       ...(r.water ? { water: r.water } : {}),
       logLikelihood: r.logLikelihood,
     },
-    ...(today ? { expected: { kg: today.kg, sd: Math.sqrt(r.trendVariance + noise.morningKg ** 2) } } : {}),
+    ...(r.expected ? { expected: { kg: r.expected.kg, sd: Math.sqrt(r.expected.variance + noise.morningKg ** 2) } } : {}),
   };
+}
+
+/**
+ * Variance of the means of consecutive blocks of b values, times b. For independent values of spread 1 it stays near 1
+ * whatever b is; values that linger make it grow with b toward 1 + 2·(the sum of their correlations). A check of the
+ * model on its standardized innovations, read for its trend over b: with few blocks each figure is itself uncertain.
+ */
+export function blockVariance(values: readonly number[], b: number): number {
+  const blocks = Math.floor(values.length / b);
+  if (blocks < 2) return NaN;
+  const means = Array.from({ length: blocks }, (_, i) => values.slice(i * b, (i + 1) * b).reduce((a, v) => a + v, 0) / b);
+  const m = means.reduce((a, v) => a + v, 0) / blocks;
+  return (b * means.reduce((a, v) => a + (v - m) ** 2, 0)) / (blocks - 1);
 }
 
 /**

@@ -25,6 +25,8 @@ const SCENARIOS: Record<string, Sim> = {
   'low-carb start': { days: 35, truth: 2500, prior: 2500, eat: (i) => (i < 14 ? 2500 : 1900), carbShare: (i) => (i < 14 ? 0.45 : 0.1), waterKg: 2 },
   'logs 10% low': { days: 56, truth: 2500, prior: 2500, logFactor: 0.9 },
   'drifts, 16 weeks': { days: 112, truth: 2500, prior: 2500, driftSd: 15 },
+  // The scale stays high or low for days: a lingering deviation with 0.8 of it left each next day.
+  'weigh-ins linger': { days: 112, truth: 2500, prior: 2500, driftSd: 15, weighSd: 0.1, lingerKg: 0.7, lingerPersistence: 0.8 },
 };
 
 const N = 100;
