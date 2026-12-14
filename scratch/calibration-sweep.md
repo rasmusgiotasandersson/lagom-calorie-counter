@@ -1,19 +1,19 @@
 # Calibration sensitivity sweep
 
-Output of `pnpm --filter @scc/core calibration:sweep`, 2026-12-14, after the maximum-likelihood recast with drift kept (plans/calibration-by-maximum-likelihood.md). RMSE is the root-mean-square error of maintenance in kcal/day; coverage is how often the filter's two-standard-error range held the truth.
+Output of `pnpm --filter @scc/core calibration:sweep`, 2026-12-14, with the meal error at 0.40 (plans/calibration-by-maximum-likelihood.md). RMSE is the root-mean-square error of maintenance in kcal/day; coverage is how often the filter's two-standard-error range held the truth.
 
 Cells: RMSE kcal/day / coverage of 2 standard errors. 100 simulated people each.
 
 | setting | × | as assumed | messy life | diet start | logs 10% low | drifts, 16 weeks |
 |---|---|---|---|---|---|---|
-| default | 1 | 157 / 95% | 251 / 97% | 389 / 19% | 82 / 99% | 126 / 93% |
-| mealErrorShare | 0.5 | 159 / 88% | 253 / 97% | 442 / 6% | 85 / 99% | 127 / 89% |
-| mealErrorShare | 2 | 196 / 100% | 248 / 99% | 268 / 93% | 92 / 100% | 129 / 98% |
-| formulaShare | 0.5 | 187 / 88% | 269 / 97% | 300 / 33% | 86 / 100% | 125 / 93% |
-| formulaShare | 2 | 167 / 96% | 309 / 97% | 454 / 14% | 84 / 99% | 126 / 93% |
-| photoBiasShare | 0.5 | 159 / 95% | 252 / 97% | 379 / 20% | 82 / 99% | 126 / 93% |
-| photoBiasShare | 2 | 156 / 96% | 256 / 97% | 417 / 16% | 82 / 99% | 126 / 93% |
-| kcalPerKg | 0.5 | 139 / 93% | 202 / 97% | 96 / 97% | 72 / 99% | 153 / 87% |
-| kcalPerKg | 2 | 207 / 93% | 280 / 100% | 819 / 1% | 119 / 97% | 140 / 93% |
-| driftKcalPerDay | 0.5 | 158 / 92% | 250 / 97% | 385 / 16% | 85 / 99% | 127 / 81% |
-| driftKcalPerDay | 2 | 156 / 97% | 259 / 98% | 401 / 37% | 82 / 100% | 137 / 98% |
+| default | 1 | 149 / 95% | 252 / 97% | 403 / 14% | 76 / 99% | 120 / 93% |
+| mealErrorShare | 0.5 | 152 / 90% | 253 / 97% | 445 / 4% | 78 / 99% | 121 / 89% |
+| mealErrorShare | 2 | 180 / 100% | 249 / 99% | 296 / 79% | 84 / 100% | 123 / 98% |
+| formulaShare | 0.5 | 176 / 88% | 269 / 97% | 318 / 24% | 79 / 100% | 120 / 93% |
+| formulaShare | 2 | 159 / 96% | 310 / 97% | 461 / 8% | 77 / 99% | 120 / 94% |
+| photoBiasShare | 0.5 | 150 / 95% | 252 / 97% | 393 / 14% | 76 / 99% | 120 / 93% |
+| photoBiasShare | 2 | 149 / 96% | 257 / 97% | 428 / 10% | 76 / 99% | 120 / 93% |
+| kcalPerKg | 0.5 | 126 / 94% | 204 / 97% | 91 / 97% | 66 / 100% | 147 / 85% |
+| kcalPerKg | 2 | 204 / 93% | 280 / 100% | 835 / 0% | 115 / 97% | 139 / 91% |
+| driftKcalPerDay | 0.5 | 150 / 94% | 251 / 97% | 399 / 9% | 79 / 99% | 123 / 80% |
+| driftKcalPerDay | 2 | 148 / 97% | 260 / 98% | 414 / 28% | 77 / 100% | 130 / 98% |

@@ -91,7 +91,10 @@ export interface CalibrationSettings {
   /**
    * Error of one logged meal's kcal, as a share of the logged value (one standard deviation). From the model benchmark:
    * the chosen model on 80 Nutrition5k plates, gram factor applied, its mean error removed (that part is a steady bias,
-   * which maintenance absorbs because it is counted in the app's own kcal). See tools/model-bench, per-dish.csv.
+   * which maintenance absorbs because it is counted in the app's own kcal). See tools/model-bench, per-dish.csv. The
+   * measures of that spread agree on 0.40: the log of estimate over truth 0.39, the error as a share of the truth 0.39,
+   * the mean absolute error of 31.7% read as a normal spread 0.40; as a share of the estimate it is 0.45, raised by two
+   * plates the model misjudged two- to threefold, and 0.39 without them.
    */
   readonly mealErrorShare: number;
   /** Error of the formula's maintenance as a share of it: the round 10% such formulas are commonly quoted at (spec: Calibration needs). */
@@ -117,7 +120,7 @@ export interface CalibrationSettings {
 }
 
 export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
-  mealErrorShare: 0.45,
+  mealErrorShare: 0.4,
   formulaShare: 0.1,
   photoBiasShare: (0.081 + 0.067) / (2 * 1.645),
   kcalPerKg: KCAL_PER_KG,

@@ -11,7 +11,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
-- Decide whether the meal error in calibration should be 0.40 (spread of the log ratio, less driven by two outlying plates) rather than 0.45 (Rasmus). → [architecture.md](architecture.md#how-the-plan-is-made)
 
 ## Later
 
