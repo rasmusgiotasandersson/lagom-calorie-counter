@@ -4,9 +4,12 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Model lingering weigh-in deviations (AR(1)) in calibration, fitted by maximum likelihood (Claude). → [plan](plans/calibration-lingering-weigh-in-noise.md)
+- Split the formula's error into the resting-rate error and the activity-factor error, from the literature (Claude, with a research subagent). → [plan](plans/calibration-formula-error-in-two-parts.md)
 
 ## Next
 
+- Give each meal an error by where its amounts came from: photo, words or stated (Claude). → [plan](plans/calibration-meal-error-by-amount-source.md)
 
 ## Waiting on
 
