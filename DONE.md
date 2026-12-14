@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-14** · Done · Split the formula's error into the resting-rate error and the activity-factor error, from the literature (Claude, with a research subagent). → [plan](plans/calibration-formula-error-in-two-parts.md)
 - **2026-12-14** · Done · Model lingering weigh-in deviations (AR(1)) in calibration, fitted by maximum likelihood (Claude). → [plan](plans/calibration-lingering-weigh-in-noise.md)
 - **2026-12-14** · Done · Build water and glycogen as a component of calibration, driven by carbohydrate with a learnt size (Claude). → [plan](plans/calibration-water-component.md)
 - **2026-12-14** · Done · Decide whether the meal error in calibration should be 0.40 (spread of the log ratio, less driven by two outlying plates) rather than 0.45 (Rasmus). 0.40, set the same day. → [architecture.md](architecture.md#how-the-plan-is-made)

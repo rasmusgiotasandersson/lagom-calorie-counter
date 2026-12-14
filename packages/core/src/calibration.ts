@@ -113,8 +113,21 @@ export interface CalibrationSettings {
    * plates the model misjudged two- to threefold, and 0.39 without them.
    */
   readonly mealErrorShare: number;
-  /** Error of the formula's maintenance as a share of it: the round 10% such formulas are commonly quoted at (spec: Calibration needs). */
-  readonly formulaShare: number;
+  /**
+   * Error of the formula's resting rate (Mifflin-St Jeor) against measured resting rate, one standard deviation as a
+   * share. Validation studies put 70–87% of healthy adults within ±10% (Frankenfield 2003, Am J Clin Nutr: 78%;
+   * a 2013 study of 337 adults: 87% normal weight, 75% obese; 125 women: 71%, with a spread of 153 kcal), which, read as a
+   * normal spread with no bias, is 7.5–10%: 9%.
+   */
+  readonly restingShare: number;
+  /**
+   * Error of the activity factor judged from a few answers, as a share. No study measures it for answers like the
+   * app's, so it is what is left of the error of whole predicted maintenance against doubly labelled water (the reference
+   * measurement of energy use) once the resting rate's is taken out: about 16% for the whole (Porter 2019, Am J Clin
+   * Nutr, adults over 65: a spread of 1,400 kJ, about 335 kcal, on about 2,100), so √(16² − 9²) ≈ 13%. The weakest of
+   * these numbers: one study, an older population.
+   */
+  readonly activityShare: number;
   /**
    * Long-run bias of the photo estimates left after the gram factor, as a share: the benchmark's 90% range of −8.1% to
    * +6.7% (spec: Models), read as a normal spread (its width over 2 × 1.645).
@@ -152,7 +165,8 @@ export interface CalibrationSettings {
 
 export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
   mealErrorShare: 0.4,
-  formulaShare: 0.1,
+  restingShare: 0.09,
+  activityShare: 0.13,
   photoBiasShare: (0.081 + 0.067) / (2 * 1.645),
   kcalPerKg: KCAL_PER_KG,
   driftKcalPerDay: 15,
@@ -161,8 +175,11 @@ export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
   waterDays: 3,
 };
 
-/** Spread of the formula's maintenance as a share of it: its own error and the photo bias, independent, so they add as variances. */
-export const priorShare = (s: CalibrationSettings): number => Math.hypot(s.formulaShare, s.photoBiasShare);
+/**
+ * Spread of the formula's maintenance as a share of it: the resting rate's error, the activity factor's and the photo
+ * bias. They multiply and are independent, so for errors this size they add as variances. About 16%.
+ */
+export const priorShare = (s: CalibrationSettings): number => Math.hypot(s.restingShare, s.activityShare, s.photoBiasShare);
 
 /**
  * Where the search for the weigh-in scatter stays, kg. The lower end is the rounding of a weight entered to 0.1 kg
