@@ -14,4 +14,3 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Later
 
 - Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027; on 2026-12-14 there were just over two), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/calibration-by-maximum-likelihood.md#outcome)
-- Model the weekend rise in weight (about 0.35% over the week in published data) as a component of the filter instead of noise (agent). → [architecture.md](architecture.md#how-the-plan-is-made)
