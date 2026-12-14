@@ -63,6 +63,7 @@ export function TargetCard({ plan }: { plan: Plan }) {
         <Text style={{ color: c.muted }}>
           {left >= 0 ? t('plan.today.left', { kcal: fmt0(left) }) : t('plan.today.over', { kcal: fmt0(-left) })}
         </Text>
+        <Text style={{ color: c.muted, fontSize: 12 }}>{t('plan.today.explain')}</Text>
       </View>
       <View style={{ gap: spacing.sm, borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.md }}>
         <Text style={[styles.heading, { color: c.text }]}>{t('plan.week.title')}</Text>

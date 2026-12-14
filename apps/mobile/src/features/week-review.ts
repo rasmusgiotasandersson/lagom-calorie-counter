@@ -1,6 +1,7 @@
 /** What the week in review screen and the home card steer by, shaped from the home data. Pure and tested. */
 
 import { addDays, summaryFingerprint, weekOf, weekSummary, type Weekday, type LocalDay, type WeekSummary } from '@scc/core';
+import type { AppData } from '../data';
 import type { HomeData } from './plan';
 
 export { summaryFingerprint };
@@ -13,6 +14,16 @@ export function endedWeeks(firstDay: LocalDay, today: LocalDay, weekStart: Weekd
   const out: LocalDay[] = [];
   for (let start = weekOf(firstDay, weekStart)[0]!; addDays(start, 6) < today; start = addDays(start, 7)) out.push(start);
   return out;
+}
+
+/**
+ * The daily target a week was lived under: the mean of its days' own saved targets, where a day without one (before
+ * targets were saved per day) counts at the week's first target. Undefined when the week has none saved.
+ */
+export async function savedTargetOfWeek(data: AppData, weekStart: LocalDay): Promise<number | undefined> {
+  const [week, perDay] = await Promise.all([data.getWeekTarget(weekStart), data.dayTargets(weekStart, addDays(weekStart, 6))]);
+  const values = Array.from({ length: 7 }, (_, i) => perDay.get(addDays(weekStart, i)) ?? week?.dailyKcal).filter((v): v is number => v !== undefined);
+  return values.length > 0 ? values.reduce((a, v) => a + v, 0) / values.length : undefined;
 }
 
 /**

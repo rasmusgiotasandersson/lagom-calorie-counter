@@ -567,6 +567,10 @@ export const source = {
     text: '{{kcal}} kcal over today\'s target',
     note: 'Shown when today\'s intake is above the target. Neutral and calm, no alarm and no blame. {{kcal}} is a whole number. Max 36 characters.',
   },
+  'plan.today.explain': {
+    text: 'Each day\'s target is worked out to reach your chosen weight change per week, without big swings from one day to the next.',
+    note: 'Small muted explanation at the foot of the today part of the home screen card, saying how the daily target is set: adaptively, from what was eaten on earlier days and from the latest estimate of the user\'s energy need, aiming at the weight change per week the user chose. Calm and plain, one sentence, no numbers.',
+  },
   'plan.week.title': {
     text: 'This week',
     note: 'Heading of the part of the home screen card that shows the weekly calorie budget. Two words at most.',
@@ -1024,7 +1028,7 @@ export const source = {
     note: 'Label above the choice of the first weekday of the weekly calorie budget. Max 24 characters.',
   },
   'settings.week.hint': {
-    text: 'Your goal and weekly budget change at the start of a week.',
+    text: 'Your goal changes at the start of a week.',
     note: 'Explanation under the week start choice. One sentence.',
   },
   'settings.profile': {

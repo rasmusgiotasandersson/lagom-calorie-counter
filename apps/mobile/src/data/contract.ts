@@ -4,7 +4,7 @@
  */
 
 import type { CarbStyle } from '../features/carbs';
-import type { DayCompletion, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
+import type { DayCompletion, DayTarget, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
 
 export interface UsageEntry extends ModelCall {
   readonly at: number;
@@ -80,6 +80,11 @@ export interface AppData {
   getWeekTarget(weekStart: LocalDay): Promise<WeekTarget | undefined>;
   /** Replaces the week's target. */
   saveWeekTarget(target: WeekTarget): Promise<void>;
+
+  /** The plain target saved for each day from `from` to `to`, both included; days without one are left out. */
+  dayTargets(from: LocalDay, to: LocalDay): Promise<Map<LocalDay, number>>;
+  /** Replaces the day's target. */
+  saveDayTarget(target: DayTarget): Promise<void>;
 
   weekReview(weekStart: LocalDay): Promise<StoredWeekReview | undefined>;
   /** Replaces the week's review. */

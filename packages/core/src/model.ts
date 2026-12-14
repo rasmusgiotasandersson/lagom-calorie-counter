@@ -118,10 +118,20 @@ export interface DayCompletion {
   readonly completedAt: number;
 }
 
-/** The plain daily target a week is steered by, fixed when the week is first opened or its goal is changed. */
+/**
+ * A week's goal rate, fixed when the week is first opened, so a changed goal starts with the next week. The target
+ * figures are those of the first open; each day's own plain target is a DayTarget.
+ */
 export interface WeekTarget {
   readonly weekStart: LocalDay;
   readonly dailyKcal: number;
   readonly maintenance: number;
   readonly rateKgPerWeek: number;
+}
+
+/** The plain daily target a day was steered by: the calibrated maintenance of that day, less the goal's deficit. */
+export interface DayTarget {
+  readonly day: LocalDay;
+  readonly dailyKcal: number;
+  readonly maintenance: number;
 }

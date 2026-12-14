@@ -197,14 +197,16 @@ Every model call reports token usage, which feeds the usage ledger that cost gua
  makePlan (core/plan.ts)
    profile.ts      formula estimate of maintenance, floor, allowed goals
    calibration.ts  maintenance from weight and intake, starting at the formula
-   budget.ts       this week's budget and today's adapted target
+   budget.ts       this week's budget and today's adapted target, from each past day's own saved target
    week-review.ts  a finished week's numbers against the recommendations (not part of makePlan)
         │
         ▼
- Today and Weight screens; the week's target is saved so it stays fixed for the week
+ Today and Weight screens; the week's goal rate and today's plain target are saved
 ```
 
-All of it is pure functions in core, so it is tested without a phone. Nothing derived is stored except the week's target: calibration is recomputed from the records each time, so correcting an old meal or weigh-in corrects everything after it.
+All of it is pure functions in core, so it is tested without a phone. Nothing derived is stored except the week's goal and each day's plain target: calibration is recomputed from the records each time, so correcting an old meal or weigh-in corrects everything after it, except what the past days were judged by.
+
+**Targets per day** (`day_targets`, one row per day, written by `loadHome` each time Today opens, so the day's last value stays). A day's plain target is the calibrated maintenance with that day's weigh-in less the goal's deficit. `weeklyBudget` judges each past day by its saved target and plans today and the later days at today's, so what the past days left over or ate above their own targets is shared by today and the days after it, and a new weigh-in cannot rewrite the past. This replaces freezing the week's target when the week was first opened: on a week start that happened before the morning weigh-in, so the week ran on the previous day's estimate (2026-12-11: saved 34 seconds before the weigh-in, 110 kcal under the estimate that followed, which put Monday's target 190 kcal low). Re-working the whole week at today's estimate was the alternative; it makes a single weigh-in move the last day by up to seven times as much as the first (Rasmus's data: the estimate moved 35 kcal a day on average). The week's row in `week_targets` keeps only what must not change inside a week, the goal rate; its kcal figures are those of the first open and serve as the stand-in target for days in weeks before per-day targets, in the week in review.
 
 **Days** (`core/days.ts`) are dates, decided once when a meal is logged and stored on it. Everything later is date arithmetic without time zones, so travel or a changed switch time never moves old meals.
 

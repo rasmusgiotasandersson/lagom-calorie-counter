@@ -120,6 +120,30 @@ describe('weekly budget', () => {
     expect(b.averageSoFar).toBeCloseTo(2200);
     expect(weeklyBudget(input({}, [])).averageSoFar).toBeUndefined();
   });
+  it('judges past days by the target they had, and plans today and later days at the current one', () => {
+    // 14 Dec 2026: Friday to Sunday ran against 2,402.5 a day; the best estimate has since risen to 2,512.5.
+    const dayTargets = new Map(week.slice(0, 3).map((d) => [d, 2402.5] as const));
+    const b = weeklyBudget(input({ target: 2512.5, dayTargets }, [done(2798), done(3748), done(2101)]));
+    expect(b.weekBudget).toBeCloseTo(3 * 2402.5 + 4 * 2512.5);
+    expect(b.todayTarget).toBeCloseTo((3 * 2402.5 + 4 * 2512.5 - 8647) / 4);
+    // The same days without saved targets are measured against the current one, as before targets were saved per day.
+    expect(weeklyBudget(input({ target: 2512.5 }, [done(2798), done(3748), done(2101)])).todayTarget).toBeCloseTo((7 * 2512.5 - 8647) / 4);
+  });
+  it('lets a later estimate move only the days from today on', () => {
+    const dayTargets = new Map(week.slice(0, 6).map((d) => [d, 2000] as const));
+    const eaten = [done(2000), done(2000), done(2000)];
+    const at = (target: number) => weeklyBudget(input({ target, dayTargets }, eaten));
+    expect(at(2000).todayTarget).toBeCloseTo(2000);
+    // A 50 kcal move in the estimate moves the last days by the same 50, not by 7/4 of it.
+    expect(at(2050).todayTarget).toBeCloseTo(2050);
+    const lastDay = weeklyBudget(input({ target: 2050, dayTargets }, [...eaten, ...eaten]));
+    expect(lastDay.todayTarget).toBeCloseTo(2050);
+  });
+  it('counts a day that is not complete as at least its own target', () => {
+    const dayTargets = new Map([[week[0]!, 2400]]);
+    const b = weeklyBudget(input({ target: 2000, dayTargets }, [{ kcal: 500, complete: false }]));
+    expect(b.todayTarget).toBeCloseTo(2000);
+  });
   it('covers only the days since the first use', () => {
     const b = weeklyBudget(input({ firstDay: week[4]!, today: week[4]! }, []));
     expect(b.weekBudget).toBe(6000);

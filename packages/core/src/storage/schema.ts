@@ -241,6 +241,16 @@ export const USER_MIGRATIONS: readonly string[] = [
   -- Weight of one piece (biscuit, slice) of a product, as printed or as the user set it. Null when unknown.
   ALTER TABLE products ADD COLUMN piece_grams REAL;
   `,
+  `
+  -- The plain daily target each day was steered by, saved on the day (last write of the day wins). A past day is judged
+  -- by its own target. Days before this table have no row and fall back to the day's current target.
+  CREATE TABLE day_targets (
+    day TEXT PRIMARY KEY,
+    daily_kcal REAL NOT NULL,
+    maintenance REAL NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

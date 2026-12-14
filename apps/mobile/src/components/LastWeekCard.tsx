@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useData } from '../data';
 import { formatNumber } from '../i18n';
-import { endedWeeks, summaryFor } from '../features/week-review';
+import { endedWeeks, savedTargetOfWeek, summaryFor } from '../features/week-review';
 import type { HomeData } from '../features/plan';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -23,11 +23,10 @@ export function LastWeekCard({ home }: { home: HomeData }) {
   useEffect(() => {
     if (week === undefined) return;
     let cancelled = false;
-    data
-      .getWeekTarget(week)
+    savedTargetOfWeek(data, week)
       .catch(() => undefined)
       .then((target) => {
-        if (!cancelled) setSaved({ week, kcal: target?.dailyKcal });
+        if (!cancelled) setSaved({ week, kcal: target });
       });
     return () => {
       cancelled = true;

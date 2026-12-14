@@ -1,12 +1,12 @@
 /**
  * Everything the home screen needs to steer by, from stored records: the calibrated maintenance, this week's target,
- * the budget and today's adapted target. Pure; the app loads the inputs and saves `weekTarget` when it changed.
+ * the budget and today's adapted target. Pure; the app loads the inputs and saves `weekTarget` when it changed and `dayTarget` every day.
  */
 
 import { weeklyBudget, type Budget, type DayIntake } from './budget';
 import { calibrate, type Calibration } from './calibration';
 import { addDays, daysBetween, weekOf, type DayPrefs, type LocalDay } from './days';
-import type { WeekTarget, WeightEntry } from './model';
+import type { DayTarget, WeekTarget, WeightEntry } from './model';
 import { allowedRates, calorieFloor, dailyTarget, maintenanceEstimate, type Profile } from './profile';
 
 /** At least this many days of normal eating before a goal applies, at the next week start (spec: Baseline period). */
@@ -24,6 +24,8 @@ export interface PlanInput {
   /** Earliest day with a meal. */
   readonly firstDay: LocalDay | undefined;
   readonly savedWeekTarget: WeekTarget | undefined;
+  /** The plain target each earlier day of this week had, as saved on it. */
+  readonly savedDayTargets?: ReadonlyMap<LocalDay, number>;
 }
 
 export interface Plan {
@@ -33,9 +35,12 @@ export interface Plan {
   /** The goal in effect this week: 0 during the baseline, and never one that is not allowed for this person. */
   readonly rate: number;
   readonly atFloor: boolean;
+  /** The week's goal, with today's plain target in it. */
   readonly weekTarget: WeekTarget;
-  /** weekTarget differs from the saved one and should be saved. */
+  /** The week's goal is new and should be saved. */
   readonly weekTargetChanged: boolean;
+  /** Today's plain target, to be saved as the day's own. */
+  readonly dayTarget: DayTarget;
   readonly budget: Budget;
 }
 
@@ -68,13 +73,13 @@ export function makePlan(input: PlanInput): PlanResult {
 
   const floor = calorieFloor(profile.sex);
   const saved = input.savedWeekTarget;
-  // A week keeps its target, so a changed goal starts with the next week: applied now, it would judge the days already
-  // eaten by the new target and squeeze the rest. During the baseline there is nothing to squeeze, and a corrected
-  // profile should show at once.
+  // A week keeps its goal, so a changed goal starts with the next week: applied now, it would judge the days already
+  // eaten by the new goal and squeeze the rest. During the baseline there is nothing to squeeze, and a corrected
+  // profile should show at once. The target in kcal is not kept: it follows the maintenance estimate each day.
   const keep = saved !== undefined && saved.weekStart === week[0] && !baseline.active;
-  const weekTarget: WeekTarget = keep
-    ? saved
-    : { weekStart: week[0]!, dailyKcal: dailyTarget(calibration.maintenance, rate, floor).kcal, maintenance: calibration.maintenance, rateKgPerWeek: rate };
+  const weekRate = keep ? saved.rateKgPerWeek : rate;
+  const todays = dailyTarget(calibration.maintenance, weekRate, floor);
+  const weekTarget: WeekTarget = { weekStart: week[0]!, dailyKcal: todays.kcal, maintenance: calibration.maintenance, rateKgPerWeek: weekRate };
 
   return {
     ready: true,
@@ -82,11 +87,12 @@ export function makePlan(input: PlanInput): PlanResult {
       calibration,
       estimate,
       baseline,
-      rate: weekTarget.rateKgPerWeek,
-      atFloor: dailyTarget(weekTarget.maintenance, weekTarget.rateKgPerWeek, floor).atFloor,
+      rate: weekRate,
+      atFloor: todays.atFloor,
       weekTarget,
       weekTargetChanged: !keep,
-      budget: weeklyBudget({ week, today, firstDay, intake, target: weekTarget.dailyKcal, floor }),
+      dayTarget: { day: today, dailyKcal: todays.kcal, maintenance: calibration.maintenance },
+      budget: weeklyBudget({ week, today, firstDay, intake, target: todays.kcal, floor, ...(input.savedDayTargets ? { dayTargets: input.savedDayTargets } : {}) }),
     },
   };
 }

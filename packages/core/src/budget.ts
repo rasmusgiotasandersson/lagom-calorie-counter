@@ -1,8 +1,10 @@
 /**
  * The weekly budget and today's adapted target (spec: Weekly budget).
  *
- * The plain daily target is fixed for the week, so the goal does not move while the user steers by it; calibration
- * moves it from one week to the next.
+ * Each day has its own plain target, the best estimate of maintenance at that day minus the goal's deficit. A past day
+ * is measured against the target it had, saved at the time, so a later weigh-in cannot rewrite the past or swing the
+ * last days of the week; today's and the coming days' plain target is today's estimate. What past days left over or ate
+ * above their own targets is shared by today and the days after it.
  */
 
 import type { LocalDay } from './days';
@@ -20,8 +22,13 @@ export interface BudgetInput {
   /** First day the app was used; earlier days of the week are outside the budget. */
   readonly firstDay: LocalDay;
   readonly intake: ReadonlyMap<LocalDay, DayIntake>;
-  /** Plain daily target for the week. */
+  /** Today's plain daily target: the best estimate now, which the days after today are planned at. */
   readonly target: number;
+  /**
+   * The plain target each past day had, as saved on it. A past day without one (before targets were saved per day) is
+   * measured against `target`.
+   */
+  readonly dayTargets?: ReadonlyMap<LocalDay, number>;
   readonly floor: number;
 }
 
@@ -51,7 +58,7 @@ export interface Budget {
 export const MAX_RISE = 1.3;
 
 /**
- * A past day that is not complete counts as at least the plain target when adapting: otherwise a day with nothing
+ * A past day that is not complete counts as at least its own plain target when adapting: otherwise a day with nothing
  * logged would look like a fast and raise every later target.
  */
 export function weeklyBudget(input: BudgetInput): Budget {
@@ -60,8 +67,11 @@ export function weeklyBudget(input: BudgetInput): Budget {
   const of = (d: LocalDay): DayIntake => intake.get(d) ?? { kcal: 0, complete: false };
   const past = days.filter((d) => d < today);
   const after = days.filter((d) => d > today).length;
-  const weekBudget = target * days.length;
-  const counted = past.reduce((a, d) => a + (of(d).complete ? of(d).kcal : Math.max(of(d).kcal, target)), 0);
+  const own = (d: LocalDay) => input.dayTargets?.get(d) ?? target;
+  // What the past days were given, and what they count as having eaten; the difference is what today and later share.
+  const given = past.reduce((a, d) => a + own(d), 0);
+  const counted = past.reduce((a, d) => a + (of(d).complete ? of(d).kcal : Math.max(of(d).kcal, own(d))), 0);
+  const weekBudget = given + target * (after + 1);
   const todayEaten = of(today).kcal;
   const clamp = (x: number) => Math.min(Math.max(x, floor), Math.max(floor, target * MAX_RISE));
   const todayTarget = clamp((weekBudget - counted) / (after + 1));

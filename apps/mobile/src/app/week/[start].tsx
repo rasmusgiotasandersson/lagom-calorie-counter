@@ -13,7 +13,7 @@ import { formatDay, formatNumber } from '../../i18n';
 import { isLocalDay } from '../../features/days';
 import { isRetryable } from '../../features/errors';
 import { loadHome, type HomeData } from '../../features/plan';
-import { endedWeeks, summaryFor } from '../../features/week-review';
+import { endedWeeks, savedTargetOfWeek, summaryFor } from '../../features/week-review';
 import { useWeekAdvice } from '../../features/use-week-advice';
 
 const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
@@ -48,11 +48,10 @@ export default function WeekScreen() {
   useEffect(() => {
     if (week === undefined) return;
     let cancelled = false;
-    data
-      .getWeekTarget(week)
+    savedTargetOfWeek(data, week)
       .catch(() => undefined)
       .then((target) => {
-        if (!cancelled) setSavedTarget({ week, kcal: target?.dailyKcal });
+        if (!cancelled) setSavedTarget({ week, kcal: target });
       });
     return () => {
       cancelled = true;

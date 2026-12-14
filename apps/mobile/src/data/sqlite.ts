@@ -1,6 +1,6 @@
 /** AppData over user.db (plus the bundled foods). Platform-free: takes a Db, an id generator and a clock. */
 
-import type { DayCompletion, Food, FoodDatabase, ItemRef, LinkChoice, Locale, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
+import type { DayCompletion, DayTarget, Food, FoodDatabase, ItemRef, LinkChoice, Locale, LocalDay, LoggedVia, Meal, MealItem, Product, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
 import type { AppData, Settings, StoredWeekReview, UsageEntry } from './contract';
 import { BackupError, prepareBackup, replaceUserData, rollbackImage } from './backup';
 import type { Db, SqlValue } from './db';
@@ -358,6 +358,19 @@ export class SqlAppData implements AppData {
        ON CONFLICT(week_start) DO UPDATE SET daily_kcal = excluded.daily_kcal, maintenance = excluded.maintenance,
          rate_kg_per_week = excluded.rate_kg_per_week, updated_at = excluded.updated_at`,
       [t.weekStart, t.dailyKcal, t.maintenance, t.rateKgPerWeek, this.now()],
+    );
+  }
+
+  async dayTargets(from: LocalDay, to: LocalDay): Promise<Map<LocalDay, number>> {
+    const rows = await this.db.all<{ day: string; daily_kcal: number }>('SELECT day, daily_kcal FROM day_targets WHERE day >= ? AND day <= ?', [from, to]);
+    return new Map(rows.map((r) => [r.day, r.daily_kcal]));
+  }
+
+  async saveDayTarget(t: DayTarget): Promise<void> {
+    await this.db.run(
+      `INSERT INTO day_targets (day, daily_kcal, maintenance, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(day) DO UPDATE SET daily_kcal = excluded.daily_kcal, maintenance = excluded.maintenance, updated_at = excluded.updated_at`,
+      [t.day, t.dailyKcal, t.maintenance, this.now()],
     );
   }
 

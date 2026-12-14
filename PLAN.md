@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Daily targets that follow the calibrated maintenance instead of freezing at the week's first open, so a week starting before the morning weigh-in is not judged by a stale estimate (agent, chosen by Rasmus 2026-12-14). → [spec.md](spec.md#weekly-budget) · [plan](plans/daily-targets-follow-calibration.md)
 
 ## Next
 

@@ -210,6 +210,18 @@ describe('week reviews', () => {
   });
 });
 
+describe('day targets', () => {
+  it('saves a target per day, keeps the last one of the day, and reads a range', async () => {
+    const { data } = await fresh();
+    expect(await data.dayTargets('2026-12-11', '2026-12-17')).toEqual(new Map());
+    await data.saveDayTarget({ day: '2026-12-11', dailyKcal: 2400, maintenance: 2675 });
+    await data.saveDayTarget({ day: '2026-12-12', dailyKcal: 2450, maintenance: 2725 });
+    await data.saveDayTarget({ day: '2026-12-12', dailyKcal: 2470, maintenance: 2745 });
+    await data.saveDayTarget({ day: '2026-12-18', dailyKcal: 2500, maintenance: 2775 });
+    expect(await data.dayTargets('2026-12-11', '2026-12-17')).toEqual(new Map([['2026-12-11', 2400], ['2026-12-12', 2470]]));
+  });
+});
+
 describe('week targets', () => {
   it('saves, reads and replaces a target per week', async () => {
     const { data } = await fresh();
