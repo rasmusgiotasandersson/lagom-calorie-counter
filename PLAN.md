@@ -4,13 +4,13 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Build water and glycogen as a component of calibration, driven by carbohydrate with a learnt size (Claude). → [plan](plans/calibration-water-component.md)
 
 ## Next
 
 
 ## Waiting on
 
-- Decide the three calls in the proposal for water and glycogen as a component of calibration, driven by carbohydrate with a learnt size; without it a simulated diet start is 389 kcal off (Rasmus). → [plan](plans/calibration-water-component.md)
 - Decide whether the meal error in calibration should be 0.40 (spread of the log ratio, less driven by two outlying plates) rather than 0.45 (Rasmus). → [architecture.md](architecture.md#how-the-plan-is-made)
 
 ## Later

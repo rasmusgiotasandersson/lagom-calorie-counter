@@ -37,7 +37,9 @@ A fourth number in the filter's state, **s**: how many kilograms the scale moves
 - The sweep at half and double for the prior of s, the time constant and the bound-water ratio.
 - On a longer export of Rasmus's data: the likelihood with and without the component, and the s it learns.
 
-## Decisions for Rasmus
+## Decisions
+
+Rasmus took all three recommendations on 2026-12-14.
 
 1. **What drives it: carbohydrate or energy.** Carbohydrate is the physiology and separates a low-carbohydrate diet from an ordinary deficit; energy is what the old rule used and needs no new data, but treats both diets alike. Recommendation: carbohydrate.
 2. **s learnt with a prior, or fixed at 1.5 kg.** Learnt costs one more number in the state; fixed is simpler but cannot fit a person whose store or diet differs. Recommendation: learnt.
