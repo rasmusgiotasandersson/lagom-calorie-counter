@@ -113,7 +113,7 @@ ROLES = {
     ".gitignore": "tells git which files to leave out",
     "scratch/consistency-open.md": "the /consistency and /fix-consistency commands read and write it",
     "scratch/consistency-resolved.md": "the /consistency and /fix-consistency commands read and write it",
-    "new_project.py": "turns a fresh clone of the template into a project",
+    "new_project.py": "turns a fresh clone of the upstream into a project",
 }
 PREFIX_ROLES = [
     (".hemvist/", "part of the kit this project runs on (rules, scripts, the pre-commit hook); a kit update restores it"),
