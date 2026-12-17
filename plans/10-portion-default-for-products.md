@@ -15,3 +15,7 @@ Unit tests for `defaultPortion`, the OFF parser and the label path; typecheck; f
 ## Needs deciding
 
 The guess is a deterministic calorie-density rule, not a model call. A model guess is possible later if the rule proves poor.
+
+## Outcome
+
+Done as planned. `Product.servingAmount` (migration adds `products.serving_amount`) comes from Open Food Facts' `serving_quantity`/`serving_size` or a per-portion label; `defaultPortion` in core gives serving, else piece weight, else a guess of about 250 kcal capped at the package; `review.tsx` uses it for scanned products. Products already stored on the phone have no serving until they are fetched again, so they get the guess. The guess is a calorie-density rule, not a model call. Tests added in core and providers; typecheck and all suites pass.
