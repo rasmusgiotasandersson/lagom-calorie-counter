@@ -194,15 +194,17 @@ export interface LabelReading {
   readonly pieceGrams?: number;
 }
 
-/** The fallback guess, used only when the model cannot be asked, holds about this much energy. */
-const GUESS_KCAL = 250;
+/** The fallback guess, used only when the model cannot be asked, holds about this much energy. Small on purpose: the user steps up. */
+const GUESS_KCAL = 100;
+/** No guessed helping holds more than this: better too little, which the user steps up, than too much, which they must notice. */
+const GUESS_CAP_KCAL = 150;
 
 /** The amount a package or the user states for one helping, in `basis` units: the serving, else one piece. */
 export const statedPortion = (p: Pick<Product, 'servingAmount' | 'pieceGrams'>): number | undefined => p.servingAmount ?? (p.pieceGrams && p.pieceGrams > 0 ? p.pieceGrams : undefined);
 
 /**
  * What to log for one helping of a product, in `basis` units, so a scan does not default to the whole package: the
- * stated serving, else one piece, else (when the model cannot be asked) a crude guess of about 250 kcal, to 5 g or
+ * stated serving, else one piece, else (when the model cannot be asked) a crude guess of about 100 kcal, to 5 g or
  * ml, never more than the package. A package that holds less than the guess is eaten whole. The crude guess knows
  * nothing of what the food is (a sauce is eaten by the spoonful), so the model's judgement comes first.
  */
@@ -293,7 +295,9 @@ export async function withEstimatedServing(
       ...(p.packageAmount !== undefined ? { packageAmount: p.packageAmount } : {}),
       locale,
     });
-    const amount = r.amount !== undefined && r.amount > 0 ? Math.round((p.packageAmount !== undefined ? Math.min(r.amount, p.packageAmount) : r.amount) * 10) / 10 : undefined;
+    const kcal = p.per100g.ENERC_KCAL;
+    const cap = Math.min(p.packageAmount ?? Infinity, kcal && kcal > 0 ? Math.max(5, (GUESS_CAP_KCAL / kcal) * 100) : Infinity);
+    const amount = r.amount !== undefined && r.amount > 0 ? Math.round(Math.min(r.amount, cap) * 10) / 10 : undefined;
     return { product: amount !== undefined ? { ...p, servingAmount: amount } : p, modelId: r.modelId, usage: r.usage };
   } catch {
     return { product: p };

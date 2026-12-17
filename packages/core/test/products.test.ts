@@ -8,25 +8,26 @@ const snickers = product('1', 'Snickers', 'Snickers', 481, { packageAmount: 50 }
 const cola = product('2', 'Coca-Cola', 'Coca-Cola Original Taste', 44, { basis: 'ml', packageAmount: 330 });
 
 describe('default portion', () => {
-  it('prefers the stated serving, then a piece, then a guess of about 250 kcal, never above the package', () => {
+  it('prefers the stated serving, then a piece, then a guess of about 100 kcal, never above the package', () => {
     expect(defaultPortion({ ...snickers, servingAmount: 25 })).toBe(25);
     expect(defaultPortion({ ...snickers, pieceGrams: 12 })).toBe(12);
-    expect(defaultPortion({ per100g: { ENERC_KCAL: 100 }, packageAmount: 1000 })).toBe(250);
-    expect(defaultPortion({ per100g: { ENERC_KCAL: 500 }, packageAmount: 400 })).toBe(50);
-    expect(defaultPortion(snickers)).toBe(50); // the guess (50 g) and the package agree
-    expect(defaultPortion({ per100g: { ENERC_KCAL: 44 }, packageAmount: 330 })).toBe(330); // a drink under the guess is whole
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 100 }, packageAmount: 1000 })).toBe(100);
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 500 }, packageAmount: 400 })).toBe(20);
+    expect(defaultPortion(snickers)).toBe(20);
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 44 }, packageAmount: 330 })).toBe(225); // a glass, not the can
     expect(defaultPortion({ servingAmount: 600, per100g: { ENERC_KCAL: 44 }, packageAmount: 330 })).toBe(330);
-    expect(defaultPortion({ per100g: { ENERC_KCAL: 100 } })).toBe(250);
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 100 } })).toBe(100);
   });
   it('asks the model for a helping only when none is stated, keeps it, and caps it at the package', async () => {
     const bbq = product('9', 'Heinz', 'BBQ Sauce', 170, { packageAmount: 480 });
     const asked: string[] = [];
     const est = (amount: number | undefined): PortionEstimator => ({ estimatePortion: async (r) => (asked.push(r.name), { amount, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1 } as never }) });
     expect((await withEstimatedServing(bbq, est(20), 'en')).product.servingAmount).toBe(20);
-    expect((await withEstimatedServing(bbq, est(900), 'en')).product.servingAmount).toBe(480);
+    expect((await withEstimatedServing(bbq, est(900), 'en')).product.servingAmount).toBe(88.2); // capped at 150 kcal
+    expect((await withEstimatedServing({ ...bbq, packageAmount: 50 }, est(900), 'en')).product.servingAmount).toBe(50);
     expect((await withEstimatedServing(bbq, est(undefined), 'en')).product.servingAmount).toBeUndefined();
     expect((await withEstimatedServing({ ...bbq, servingAmount: 15 }, est(20), 'en')).product.servingAmount).toBe(15);
-    expect(asked).toHaveLength(3);
+    expect(asked).toHaveLength(4);
     const failing: PortionEstimator = { estimatePortion: async () => { throw new Error('offline'); } };
     expect((await withEstimatedServing(bbq, failing, 'en')).product).toBe(bbq);
     expect((await withEstimatedServing(bbq, undefined, 'en')).product).toBe(bbq);
