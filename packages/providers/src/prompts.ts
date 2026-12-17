@@ -441,6 +441,19 @@ export const ESTIMATE_SCHEMA = {
   },
 };
 
+/** One helping of a packaged product whose package states none (spec: Packaged goods). */
+export const PORTION_SYSTEM_PROMPT = [
+  'You say how much of a packaged food one person usually eats or uses at one time, for a nutrition-tracking app that logs a scanned product.',
+  'Judge from what the product is: a condiment or sauce is used by the spoonful (ketchup, barbecue sauce, mayonnaise: 15-30 g), butter and spreads on a slice (10-15 g), cheese on a sandwich (20-30 g), a snack or sweet by the handful or bar (25-50 g), cereal a bowl (40-60 g), yoghurt or a ready meal its usual single pot or tray, a drink a glass or one can or bottle (200-500 ml). Never the whole package unless the package is itself one helping.',
+  'Give the amount in the unit asked for (grams or millilitres), as a number. Answer with JSON only, matching the schema.',
+].join('\n');
+
+export const PORTION_SCHEMA = {
+  name: 'portion_estimate',
+  strict: true,
+  schema: { type: 'object', additionalProperties: false, required: ['amount'], properties: { amount: { type: 'number' } } },
+};
+
 /**
  * The week in review (spec: Week in review). The numbers come worked out against the Nordic Nutrition Recommendations
  * 2023; the model judges the food list against the food-based advice, which code cannot, and writes the advice.

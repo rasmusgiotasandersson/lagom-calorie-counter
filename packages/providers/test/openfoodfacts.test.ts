@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OpenFoodFacts, OpenRouterModel, parseLabel, parseOffProduct, parseRecognition, recognitionSystemPrompt } from '../src';
+import { OpenFoodFacts, OpenRouterModel, parseLabel, parsePortion, parseOffProduct, parseRecognition, recognitionSystemPrompt } from '../src';
 
 const barry = { code: '7311443210509', product_name: 'Körsbär', brands: 'Bärry, Arla', quantity: '250 g', countries_tags: ['en:sweden'], nutriments: { 'energy-kcal_100g': 90, proteins_100g: 3, fat_100g: 2.6, carbohydrates_100g: 13, salt_100g: '0.1' } };
 
@@ -17,6 +17,10 @@ describe('Open Food Facts', () => {
     expect(parseOffProduct({ ...barry, serving_quantity: 125 }, 'sv', 5)!.servingAmount).toBe(125);
     expect(parseOffProduct({ ...barry, serving_size: '2 dl' }, 'sv', 5)!.servingAmount).toBeUndefined(); // another basis than the package
     expect(parseOffProduct(barry, 'sv', 5)!.servingAmount).toBeUndefined();
+  });
+  it('reads a model\'s helping only when it is a sensible amount', () => {
+    expect(parsePortion({ amount: 15 })).toBe(15);
+    for (const bad of [{ amount: 0 }, { amount: -5 }, { amount: 'x' }, { amount: 99999 }, {}, null]) expect(parsePortion(bad)).toBeUndefined();
   });
   it('subtracts fibre from the carbohydrate of a product sold only in North America', () => {
     const us = { ...barry, countries_tags: ['en:united-states'], nutriments: { ...barry.nutriments, fiber_100g: 3 } };

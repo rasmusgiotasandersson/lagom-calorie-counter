@@ -22,6 +22,7 @@ import type {
   LeftoversRequest,
   LeftoversResult,
   NutrientEstimator,
+  PortionEstimator,
   Locale,
   NutrientVector,
   PackageReading,
@@ -47,6 +48,8 @@ import {
   ESTIMATE_NUTRIENTS,
   ESTIMATE_SCHEMA,
   ESTIMATE_SYSTEM_PROMPT,
+  PORTION_SCHEMA,
+  PORTION_SYSTEM_PROMPT,
   LINK_SCHEMA,
   LINK_SYSTEM_PROMPT,
   linkUserText,
@@ -98,7 +101,7 @@ interface ChatResponse {
 
 const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, WeekReviewer {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, PortionEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -160,6 +163,19 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       ESTIMATE_SCHEMA,
     );
     return { per100g: parseEstimates(json, request.names.length), modelId, usage };
+  }
+
+  async estimatePortion(request: Parameters<PortionEstimator['estimatePortion']>[0]): ReturnType<PortionEstimator['estimatePortion']> {
+    const unit = request.basis === 'ml' ? 'millilitres' : 'grams';
+    const facts = [`Product: ${request.name}`, `Unit: ${unit}`, request.kcalPer100 !== undefined ? `Energy: ${request.kcalPer100} kcal per 100 ${request.basis}` : '', request.packageAmount !== undefined ? `Package: ${request.packageAmount} ${request.basis}` : ''];
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: PORTION_SYSTEM_PROMPT },
+        { role: 'user', content: facts.filter(Boolean).join('\n') },
+      ],
+      PORTION_SCHEMA,
+    );
+    return { amount: parsePortion(json), modelId, usage };
   }
 
   async recall(request: RecallRequest): Promise<RecognitionResult> {
@@ -370,6 +386,12 @@ export function parseEstimates(json: unknown, count: number): (NutrientVector | 
     for (const k of Object.keys(ESTIMATE_NUTRIENTS)) if (finite(f[k]) && f[k] >= 0) n[k] = f[k];
     return n as NutrientVector;
   });
+}
+
+/** The amount of one helping; undefined when it is not a sensible positive number. */
+export function parsePortion(json: unknown): number | undefined {
+  if (!isObj(json) || !finite(json.amount) || json.amount <= 0 || json.amount > 5000) return undefined;
+  return json.amount;
 }
 
 /** The choice by item; empty for none, or for a number outside the item's list. */

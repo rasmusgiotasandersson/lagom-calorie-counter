@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPortion, ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
+import { defaultPortion, withEstimatedServing, type PortionEstimator, ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
 
 const product = (id: string, brand: string, name: string, kcal: number, over: Partial<Product> = {}): Product => ({
   id: `product:${id}`, brand, name, basis: 'g', per100g: { ENERC_KCAL: kcal }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1, ...over,
@@ -17,6 +17,19 @@ describe('default portion', () => {
     expect(defaultPortion({ per100g: { ENERC_KCAL: 44 }, packageAmount: 330 })).toBe(330); // a drink under the guess is whole
     expect(defaultPortion({ servingAmount: 600, per100g: { ENERC_KCAL: 44 }, packageAmount: 330 })).toBe(330);
     expect(defaultPortion({ per100g: { ENERC_KCAL: 100 } })).toBe(250);
+  });
+  it('asks the model for a helping only when none is stated, keeps it, and caps it at the package', async () => {
+    const bbq = product('9', 'Heinz', 'BBQ Sauce', 170, { packageAmount: 480 });
+    const asked: string[] = [];
+    const est = (amount: number | undefined): PortionEstimator => ({ estimatePortion: async (r) => (asked.push(r.name), { amount, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1 } as never }) });
+    expect((await withEstimatedServing(bbq, est(20), 'en')).product.servingAmount).toBe(20);
+    expect((await withEstimatedServing(bbq, est(900), 'en')).product.servingAmount).toBe(480);
+    expect((await withEstimatedServing(bbq, est(undefined), 'en')).product.servingAmount).toBeUndefined();
+    expect((await withEstimatedServing({ ...bbq, servingAmount: 15 }, est(20), 'en')).product.servingAmount).toBe(15);
+    expect(asked).toHaveLength(3);
+    const failing: PortionEstimator = { estimatePortion: async () => { throw new Error('offline'); } };
+    expect((await withEstimatedServing(bbq, failing, 'en')).product).toBe(bbq);
+    expect((await withEstimatedServing(bbq, undefined, 'en')).product).toBe(bbq);
   });
   it('takes the serving from a per-portion label', () => {
     const r: LabelReading = { product: 'Kex', per: 'portion', portion: '30 g', size: '300 g', nutrients: { ENERC_KCAL: 150, PROT: 2, FAT: 6, CHO: 21 } };

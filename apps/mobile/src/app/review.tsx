@@ -3,8 +3,9 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 're
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, addDays, dayOf, defaultPortion, productName, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
-import { newId, useData } from '../data';
+import { DEFAULT_DAY_PREFS, addDays, dayOf, defaultPortion, productName, withEstimatedServing, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
+import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
+import { newId, useData, useSecrets } from '../data';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { PhotoStrip } from '../components/PhotoStrip';
@@ -42,6 +43,7 @@ export default function Review() {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
+  const secrets = useSecrets();
   const insets = useSafeAreaInsets();
   // A photo stops on the compose screen, so that words can be written before the model sees it; Estimate sends it.
   const [phase, setPhase] = useState<Phase>(() => ({ name: getPendingPackage()?.product ? 'loading' : 'compose' }));
@@ -120,10 +122,25 @@ export default function Review() {
     clearPendingPackage();
     const product = scanned?.product;
     if (!product) return;
-    // A product already known needs no model: one package of it, ready to adjust.
-    const item = { id: newId(), label: productName(product), grams: defaultPortion(product), via: 'manual' as const, loggedAt: Date.now(), ref: { kind: 'food' as const, foodId: product.id } };
-    const scannedMeal = { items: [{ item, kind: 'primitive' as const, candidates: [], pack: { product: product.name, ...(product.brand ? { brand: product.brand } : {}), count: 1 }, products: [product] }], recipes: [] };
-    Promise.resolve(scannedMeal).then(present).catch(() => setPhase({ name: 'error', kind: 'network' }));
+    // A product already known is logged as one helping (its serving, else a piece), ready to adjust. When the package
+    // states none, the model is asked once what a helping of this food is, since only it knows a sauce is a spoonful;
+    // without a key or a connection the plain calorie rule stands in.
+    const build = async () => {
+      let sized = product;
+      try {
+        const apiKey = await secrets.getApiKey();
+        if (apiKey) {
+          const r = await withEstimatedServing(product, new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId }), currentLocale());
+          sized = r.product;
+          if (r.modelId && r.usage) data.logUsage([{ purpose: 'estimate', modelId: r.modelId, usage: r.usage, at: Date.now(), mode: 'byok' }]).catch(() => undefined);
+        }
+      } catch {
+        /* the rule below */
+      }
+      const item = { id: newId(), label: productName(sized), grams: defaultPortion(sized), via: 'manual' as const, loggedAt: Date.now(), ref: { kind: 'food' as const, foodId: sized.id } };
+      return { items: [{ item, kind: 'primitive' as const, candidates: [], pack: { product: sized.name, ...(sized.brand ? { brand: sized.brand } : {}), count: 1 }, products: [sized] }], recipes: [] };
+    };
+    build().then(present).catch(() => setPhase({ name: 'error', kind: 'network' }));
   }, [scanned, present]);
 
   const renaming = useRenaming(dispatch, (s) => base.current && loadLookup(data, [{ ...base.current, items: s.items.map((i) => i.item) }], s.recipes).then((l) => setLookup((before) => mergeLookup(before, l))));

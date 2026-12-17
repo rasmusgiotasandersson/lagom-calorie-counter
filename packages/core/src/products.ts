@@ -7,7 +7,8 @@
  */
 
 import { nameMatchScore } from './match';
-import type { Food, RecordMeta } from './model';
+import type { Food, Locale, RecordMeta } from './model';
+import type { PortionEstimator, TokenUsage } from './ports';
 import type { NutrientVector } from './nutrients';
 
 export type ProductBasis = 'g' | 'ml';
@@ -193,16 +194,20 @@ export interface LabelReading {
   readonly pieceGrams?: number;
 }
 
-/** A guessed portion, when nothing states one, holds about this much energy. */
+/** The fallback guess, used only when the model cannot be asked, holds about this much energy. */
 const GUESS_KCAL = 250;
+
+/** The amount a package or the user states for one helping, in `basis` units: the serving, else one piece. */
+export const statedPortion = (p: Pick<Product, 'servingAmount' | 'pieceGrams'>): number | undefined => p.servingAmount ?? (p.pieceGrams && p.pieceGrams > 0 ? p.pieceGrams : undefined);
 
 /**
  * What to log for one helping of a product, in `basis` units, so a scan does not default to the whole package: the
- * stated serving, else one piece, else a guess of about 250 kcal, to 5 g or ml, never more than the package. A
- * package that holds less than the guess is eaten whole.
+ * stated serving, else one piece, else (when the model cannot be asked) a crude guess of about 250 kcal, to 5 g or
+ * ml, never more than the package. A package that holds less than the guess is eaten whole. The crude guess knows
+ * nothing of what the food is (a sauce is eaten by the spoonful), so the model's judgement comes first.
  */
 export function defaultPortion(p: Pick<Product, 'servingAmount' | 'pieceGrams' | 'packageAmount' | 'per100g'>): number {
-  const stated = p.servingAmount ?? (p.pieceGrams && p.pieceGrams > 0 ? p.pieceGrams : undefined);
+  const stated = statedPortion(p);
   const kcal = p.per100g.ENERC_KCAL;
   const guess = kcal && kcal > 0 ? Math.max(5, Math.round(((GUESS_KCAL / kcal) * 100) / 5) * 5) : 100;
   const amount = stated ?? guess;
@@ -267,4 +272,30 @@ export function productFromLabel(r: LabelReading, known: Product | undefined, fa
     createdAt: known?.createdAt ?? now,
     updatedAt: now,
   };
+}
+
+/**
+ * The product with a serving size, asking the model once when none is stated: a helping of the food as it is usually
+ * eaten (a sauce by the spoonful, a drink by the glass), never more than the package. The answer is kept on the
+ * product, so the same package is not asked about twice. Without a usable answer the product is returned as it was.
+ */
+export async function withEstimatedServing(
+  p: Product,
+  estimator: PortionEstimator | undefined,
+  locale: Locale,
+): Promise<{ readonly product: Product; readonly modelId?: string; readonly usage?: TokenUsage }> {
+  if (!estimator || statedPortion(p) !== undefined) return { product: p };
+  try {
+    const r = await estimator.estimatePortion({
+      name: productName(p),
+      basis: p.basis,
+      ...(p.per100g.ENERC_KCAL !== undefined ? { kcalPer100: p.per100g.ENERC_KCAL } : {}),
+      ...(p.packageAmount !== undefined ? { packageAmount: p.packageAmount } : {}),
+      locale,
+    });
+    const amount = r.amount !== undefined && r.amount > 0 ? Math.round((p.packageAmount !== undefined ? Math.min(r.amount, p.packageAmount) : r.amount) * 10) / 10 : undefined;
+    return { product: amount !== undefined ? { ...p, servingAmount: amount } : p, modelId: r.modelId, usage: r.usage };
+  } catch {
+    return { product: p };
+  }
 }

@@ -170,6 +170,21 @@ export interface NutrientEstimator {
   }>;
 }
 
+/**
+ * A model's guess at one helping of a packaged product, in the product's own unit (g or ml), for a product whose
+ * package states no serving: a tablespoon of barbecue sauce, a can of cola, a few biscuits. Undefined when it gave
+ * nothing usable.
+ */
+export interface PortionEstimator {
+  estimatePortion(request: {
+    readonly name: string;
+    readonly basis: 'g' | 'ml';
+    readonly kcalPer100?: number;
+    readonly packageAmount?: number;
+    readonly locale: Locale;
+  }): Promise<{ readonly amount: number | undefined; readonly modelId: string; readonly usage: TokenUsage }>;
+}
+
 /** A food the user chose for a name, or that was estimated for it: the next time the name comes, it is the same food. */
 export interface LinkChoice {
   readonly label: string;
