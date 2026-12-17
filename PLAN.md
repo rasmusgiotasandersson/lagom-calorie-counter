@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Scanned or package-logged products default to a portion, not the whole package: serving size from Open Food Facts or the label, else a guessed portion (agent). → [plan](plans/portion-default-for-products.md)
 
 ## Next
 
