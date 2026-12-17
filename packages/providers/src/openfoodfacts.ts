@@ -8,7 +8,7 @@
 
 import { availableFromTotal, nameMatchScore, normalizeBarcode, packageLabel, parseQuantity, withSodium, type Locale, type NutrientId, type NutrientVector, type PackageReading, type Product, type ProductSource } from '@scc/core';
 
-const FIELDS = 'code,product_name,brands,quantity,nutriments,countries_tags';
+const FIELDS = 'code,product_name,brands,quantity,serving_size,serving_quantity,nutriments,countries_tags';
 const HITS = 20;
 const READ = 5;
 
@@ -55,6 +55,10 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
   if (typeof abv === 'number' && abv > 0 && abv <= 100) n.ALC = abv * 0.789; // percent by volume, at 0.789 g per ml
   const size = text(p.quantity) ? parseQuantity(String(p.quantity)) : undefined;
   const brand = firstBrand(p.brands);
+  // serving_quantity is a number in g or ml; serving_size is the printed text ("30 g", "2 dl").
+  const sq = typeof p.serving_quantity === 'string' ? Number(p.serving_quantity) : p.serving_quantity;
+  const printed = text(p.serving_size) ? parseQuantity(String(p.serving_size)) : undefined;
+  const serving = printed ?? (typeof sq === 'number' && Number.isFinite(sq) && sq > 0 && sq <= 5000 ? { amount: sq, basis: size?.basis ?? 'g' } : undefined);
   const country = COUNTRY[locale.split('-')[0]!];
   // A product sold only in North America was entered from a label whose carbohydrate includes fibre.
   const countries = Array.isArray(p.countries_tags) ? p.countries_tags.filter((c): c is string => typeof c === 'string') : [];
@@ -66,6 +70,7 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
     barcode,
     basis: size?.basis ?? 'g',
     ...(size ? { packageAmount: size.amount } : {}),
+    ...(serving && serving.basis === (size?.basis ?? 'g') ? { servingAmount: serving.amount } : {}),
     per100g: withSodium(american ? availableFromTotal(n as NutrientVector) : (n as NutrientVector)),
     source: 'off',
     aliases: [],

@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 're
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, addDays, dayOf, productName, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
+import { DEFAULT_DAY_PREFS, addDays, dayOf, defaultPortion, productName, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
 import { newId, useData } from '../data';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
@@ -121,7 +121,7 @@ export default function Review() {
     const product = scanned?.product;
     if (!product) return;
     // A product already known needs no model: one package of it, ready to adjust.
-    const item = { id: newId(), label: productName(product), grams: product.packageAmount ?? 100, via: 'manual' as const, loggedAt: Date.now(), ref: { kind: 'food' as const, foodId: product.id } };
+    const item = { id: newId(), label: productName(product), grams: defaultPortion(product), via: 'manual' as const, loggedAt: Date.now(), ref: { kind: 'food' as const, foodId: product.id } };
     const scannedMeal = { items: [{ item, kind: 'primitive' as const, candidates: [], pack: { product: product.name, ...(product.brand ? { brand: product.brand } : {}), count: 1 }, products: [product] }], recipes: [] };
     Promise.resolve(scannedMeal).then(present).catch(() => setPhase({ name: 'error', kind: 'network' }));
   }, [scanned, present]);

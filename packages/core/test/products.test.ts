@@ -1,11 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
+import { defaultPortion, ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
 
 const product = (id: string, brand: string, name: string, kcal: number, over: Partial<Product> = {}): Product => ({
   id: `product:${id}`, brand, name, basis: 'g', per100g: { ENERC_KCAL: kcal }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1, ...over,
 });
 const snickers = product('1', 'Snickers', 'Snickers', 481, { packageAmount: 50 });
 const cola = product('2', 'Coca-Cola', 'Coca-Cola Original Taste', 44, { basis: 'ml', packageAmount: 330 });
+
+describe('default portion', () => {
+  it('prefers the stated serving, then a piece, then a guess of about 250 kcal, never above the package', () => {
+    expect(defaultPortion({ ...snickers, servingAmount: 25 })).toBe(25);
+    expect(defaultPortion({ ...snickers, pieceGrams: 12 })).toBe(12);
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 100 }, packageAmount: 1000 })).toBe(250);
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 500 }, packageAmount: 400 })).toBe(50);
+    expect(defaultPortion(snickers)).toBe(50); // the guess (50 g) and the package agree
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 44 }, packageAmount: 330 })).toBe(330); // a drink under the guess is whole
+    expect(defaultPortion({ servingAmount: 600, per100g: { ENERC_KCAL: 44 }, packageAmount: 330 })).toBe(330);
+    expect(defaultPortion({ per100g: { ENERC_KCAL: 100 } })).toBe(250);
+  });
+  it('takes the serving from a per-portion label', () => {
+    const r: LabelReading = { product: 'Kex', per: 'portion', portion: '30 g', size: '300 g', nutrients: { ENERC_KCAL: 150, PROT: 2, FAT: 6, CHO: 21 } };
+    expect(productFromLabel(r, undefined, 'Kex', () => 'x', 1)).toMatchObject({ servingAmount: 30, packageAmount: 300 });
+  });
+});
 
 describe('reading packages', () => {
   it('parses sizes and refuses text without one', () => {

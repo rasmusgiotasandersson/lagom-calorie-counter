@@ -12,6 +12,12 @@ describe('Open Food Facts', () => {
     expect(parseOffProduct({ ...barry, nutriments: { fat_100g: 1 } }, 'sv', 5)).toBeUndefined();
     expect(parseOffProduct({ ...barry, nutriments: { 'energy-kj_100g': 418.4 } }, 'sv', 5)!.per100g.ENERC_KCAL).toBe(100);
   });
+  it('reads the serving size, from its number or its printed text', () => {
+    expect(parseOffProduct({ ...barry, serving_quantity: '30', serving_size: '30 g' }, 'sv', 5)!.servingAmount).toBe(30);
+    expect(parseOffProduct({ ...barry, serving_quantity: 125 }, 'sv', 5)!.servingAmount).toBe(125);
+    expect(parseOffProduct({ ...barry, serving_size: '2 dl' }, 'sv', 5)!.servingAmount).toBeUndefined(); // another basis than the package
+    expect(parseOffProduct(barry, 'sv', 5)!.servingAmount).toBeUndefined();
+  });
   it('subtracts fibre from the carbohydrate of a product sold only in North America', () => {
     const us = { ...barry, countries_tags: ['en:united-states'], nutriments: { ...barry.nutriments, fiber_100g: 3 } };
     expect(parseOffProduct(us, 'sv', 5)!.per100g.CHO).toBe(10);

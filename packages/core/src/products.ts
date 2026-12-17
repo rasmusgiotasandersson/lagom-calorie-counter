@@ -20,6 +20,8 @@ export interface Product extends RecordMeta {
   readonly basis: ProductBasis;
   /** Net content of one package, in `basis` units. */
   readonly packageAmount?: number;
+  /** One serving as the source or label states it, in `basis` units. */
+  readonly servingAmount?: number;
   /** Weight in grams of one piece (biscuit, slice), as printed on the package or as the user set it. */
   readonly pieceGrams?: number;
   /** Per 100 g or 100 ml. Only what the label states; the rest is unknown, not zero. */
@@ -191,6 +193,22 @@ export interface LabelReading {
   readonly pieceGrams?: number;
 }
 
+/** A guessed portion, when nothing states one, holds about this much energy. */
+const GUESS_KCAL = 250;
+
+/**
+ * What to log for one helping of a product, in `basis` units, so a scan does not default to the whole package: the
+ * stated serving, else one piece, else a guess of about 250 kcal, to 5 g or ml, never more than the package. A
+ * package that holds less than the guess is eaten whole.
+ */
+export function defaultPortion(p: Pick<Product, 'servingAmount' | 'pieceGrams' | 'packageAmount' | 'per100g'>): number {
+  const stated = p.servingAmount ?? (p.pieceGrams && p.pieceGrams > 0 ? p.pieceGrams : undefined);
+  const kcal = p.per100g.ENERC_KCAL;
+  const guess = kcal && kcal > 0 ? Math.max(5, Math.round(((GUESS_KCAL / kcal) * 100) / 5) * 5) : 100;
+  const amount = stated ?? guess;
+  return p.packageAmount !== undefined ? Math.min(amount, p.packageAmount) : amount;
+}
+
 /** Salt on labels is sodium × 2.5 by definition (EU regulation 1169/2011). */
 export const withSodium = (n: NutrientVector): NutrientVector => (n.NACL !== undefined && n.NA === undefined ? { ...n, NA: n.NACL * 400 } : n);
 
@@ -228,6 +246,8 @@ export function productFromLabel(r: LabelReading, known: Product | undefined, fa
   if (!label) return known;
   const size = r.size ? parseQuantity(r.size) : undefined;
   const packageAmount = size && size.basis === label.basis ? size.amount : known?.basis === label.basis ? known.packageAmount : undefined;
+  const portion = r.per === 'portion' && r.portion ? parseQuantity(r.portion) : undefined;
+  const servingAmount = portion && portion.basis === label.basis ? portion.amount : known?.basis === label.basis ? known.servingAmount : undefined;
   const name = r.product?.trim() || known?.name || fallbackName;
   const brand = r.product?.trim() ? r.brand?.trim() : known?.brand;
   const barcode = r.barcode ?? known?.barcode;
@@ -238,6 +258,7 @@ export function productFromLabel(r: LabelReading, known: Product | undefined, fa
     ...(barcode ? { barcode } : {}),
     basis: label.basis,
     ...(packageAmount !== undefined ? { packageAmount } : {}),
+    ...(servingAmount !== undefined ? { servingAmount } : {}),
     ...((r.pieceGrams ?? known?.pieceGrams) !== undefined ? { pieceGrams: (r.pieceGrams ?? known?.pieceGrams)! } : {}),
     per100g: label.per100g,
     source: 'label',
