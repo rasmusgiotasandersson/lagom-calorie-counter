@@ -242,10 +242,6 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE products ADD COLUMN piece_grams REAL;
   `,
   `
-  -- One serving of a product as the source or label states it, in the product's basis units. Null when unknown.
-  ALTER TABLE products ADD COLUMN serving_amount REAL;
-  `,
-  `
   -- The plain daily target each day was steered by, saved on the day (last write of the day wins). A past day is judged
   -- by its own target. Days before this table have no row and fall back to the day's current target.
   CREATE TABLE day_targets (
@@ -254,6 +250,10 @@ export const USER_MIGRATIONS: readonly string[] = [
     maintenance REAL NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  `,
+  `
+  -- One serving of a product as the source or label states it, in the product's basis units. Null when unknown.
+  ALTER TABLE products ADD COLUMN serving_amount REAL;
   `,
 ];
 

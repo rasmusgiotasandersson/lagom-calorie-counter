@@ -79,6 +79,13 @@ describe('pickText', () => {
 });
 
 describe('schemas', () => {
+  // Phones track progress by position (PRAGMA user_version), so a migration inserted before an existing one re-runs it
+  // on every phone that already has it. New ones go at the end; this pins the order of the ones already shipped.
+  it('keeps shipped user migrations in place', () => {
+    const at = (needle: string) => USER_MIGRATIONS.findIndex((m) => m.includes(needle));
+    expect(at('CREATE TABLE day_targets')).toBe(USER_MIGRATIONS.length - 2);
+    expect(at('ADD COLUMN serving_amount')).toBe(USER_MIGRATIONS.length - 1);
+  });
   for (const [name, migrations] of [['foods', FOODS_MIGRATIONS], ['user', USER_MIGRATIONS]] as const) {
     it(`${name} migrations run on a fresh SQLite database`, () => {
       const db = new DatabaseSync(':memory:');
