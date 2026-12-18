@@ -57,8 +57,22 @@ describe('completing products', () => {
     expect(asked[0]).toBe('Alpro Sojadryck (ingredients, in falling order of weight: Vatten, soja 8%, kalciumkarbonat, vitamin D)');
     expect(asked[1]).toBe('X Y');
   });
+  it('completes a product again when a list has turned up, replacing the earlier estimates but never the label', async () => {
+    const before = product('10', 'Alpro', 'Sojadryck', 40, { per100g: { ENERC_KCAL: 40, PROT: 3, VITD: 0.2, CA: 10 }, estimated: ['VITD', 'CA'], completedFrom: 'name', ingredients: 'Vatten, soja, kalciumkarbonat, vitamin D' });
+    const r = await completeProducts([before], est([{ ENERC_KCAL: 99, PROT: 99, VITD: 0.75, CA: 120 }]), 'sv');
+    expect(r.products[0]!.per100g).toMatchObject({ ENERC_KCAL: 40, PROT: 3, VITD: 0.75, CA: 120 });
+    expect(r.products[0]!.completedFrom).toBe('list');
+    expect((await completeProducts([r.products[0]!], est([{}]), 'sv')).products).toEqual([]);
+  });
+  it('marks a product completed earlier, and with no list, as made from its name, without asking the model', async () => {
+    let asked = false;
+    const spy: NutrientEstimator = { estimate: async () => ((asked = true), { per100g: [] as never, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1 } as never }) };
+    const old = product('11', 'A', 'Old', 100, { estimated: ['VITC'] });
+    expect((await completeProducts([old], spy, 'sv')).products.map((p) => p.completedFrom)).toEqual(['name']);
+    expect(asked).toBe(false);
+  });
   it('asks once per product, skips completed ones, and leaves a product alone when nothing usable came back', async () => {
-    const done = product('6', 'A', 'Done', 100, { estimated: [] });
+    const done = product('6', 'A', 'Done', 100, { estimated: [], completedFrom: 'name' });
     const todo = product('7', 'B', 'Todo', 100);
     let asked: readonly string[] = [];
     const spy: NutrientEstimator = { estimate: async (q) => ((asked = q.names), { per100g: [undefined] as never, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1 } as never }) };
@@ -99,6 +113,12 @@ describe('reading packages', () => {
 });
 
 describe('a product from a label', () => {
+  it('adds the printed list to a known product when the photo shows only the list', () => {
+    const known = product('12', 'X', 'Kex', 100);
+    const made = productFromLabel({ per: '100g', nutrients: {}, ingredients: 'Vete, socker' }, known, 'x', () => 'n', 5)!;
+    expect(made).toMatchObject({ id: known.id, ingredients: 'Vete, socker', per100g: known.per100g });
+    expect(productFromLabel({ per: '100g', nutrients: {} }, known, 'x', () => 'n', 5)).toBe(known);
+  });
   it('takes the printed weight of one piece, and keeps a known one when the label has none', () => {
     const r = { product: 'Pepparkakor', per: '100g' as const, nutrients: { ENERC_KCAL: 450, PROT: 5, FAT: 15, CHO: 70 } };
     const made = productFromLabel({ ...r, pieceGrams: 4.5 }, undefined, 'x', () => 'n', 1)!;

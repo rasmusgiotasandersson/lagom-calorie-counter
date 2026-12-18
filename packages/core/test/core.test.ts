@@ -85,6 +85,7 @@ describe('schemas', () => {
     const at = (needle: string) => USER_MIGRATIONS.findIndex((m) => m.includes(needle));
     expect(at('CREATE TABLE day_targets')).toBe(13);
     expect(at('ADD COLUMN serving_amount')).toBe(14);
+    expect(at('ADD COLUMN completed_from')).toBe(16);
   });
   for (const [name, migrations] of [['foods', FOODS_MIGRATIONS], ['user', USER_MIGRATIONS]] as const) {
     it(`${name} migrations run on a fresh SQLite database`, () => {

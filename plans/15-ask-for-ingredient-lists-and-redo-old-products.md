@@ -17,3 +17,7 @@ Unit tests: completing again replaces the estimates and leaves the label's value
 ## Open
 
 Nothing about the model's accuracy is re-measured: the test of #14 covers it.
+
+## Outcome
+
+Built as planned. `Product.completedFrom` ('name' or 'list', new column `completed_from`, migration 16) records what an estimate was made from; `completeProducts` completes again a product that has a list and was made from the name, replacing the estimates and keeping the label's values, and marks a product completed earlier with no list as 'name' without asking the model. `withListsFromOff` fetches the list of earlier Open Food Facts products by barcode (30 per run). The meal editor asks for a photo of the list through the label reader that already existed; `productFromLabel` now keeps a list read from a photo that shows no table. The ask is answered by saving: the product is completed from its name and marked, so it is not asked about again. Not measured on the phone yet; the model's accuracy is as tested in the plan of #14.

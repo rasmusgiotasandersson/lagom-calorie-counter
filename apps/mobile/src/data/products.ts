@@ -14,6 +14,7 @@ interface ProductRow {
   piece_grams: number | null;
   serving_amount: number | null;
   estimated: string | null;
+  completed_from: string | null;
   per100g: string;
   source: Product['source'];
   aliases: string;
@@ -34,6 +35,7 @@ export async function loadProducts(db: Db): Promise<Product[]> {
     ...(r.piece_grams !== null ? { pieceGrams: r.piece_grams } : {}),
     ...(r.serving_amount !== null ? { servingAmount: r.serving_amount } : {}),
     ...(r.estimated !== null ? { estimated: JSON.parse(r.estimated) as NutrientId[] } : {}),
+    ...(r.completed_from === 'name' || r.completed_from === 'list' ? { completedFrom: r.completed_from } : {}),
     per100g: JSON.parse(r.per100g) as NutrientVector,
     source: r.source,
     ...(r.ingredients !== null ? { ingredients: r.ingredients } : {}),
@@ -45,11 +47,11 @@ export async function loadProducts(db: Db): Promise<Product[]> {
 
 export async function upsertProduct(db: Db, p: Product): Promise<void> {
   await db.run(
-    `INSERT INTO products (id, name, brand, barcode, basis, package_amount, piece_grams, serving_amount, estimated, per100g, source, aliases, ingredients, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO products (id, name, brand, barcode, basis, package_amount, piece_grams, serving_amount, estimated, completed_from, per100g, source, aliases, ingredients, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET name = excluded.name, brand = excluded.brand, barcode = excluded.barcode, basis = excluded.basis,
-       package_amount = excluded.package_amount, piece_grams = excluded.piece_grams, serving_amount = excluded.serving_amount, estimated = excluded.estimated, per100g = excluded.per100g, source = excluded.source, aliases = excluded.aliases, ingredients = excluded.ingredients,
+       package_amount = excluded.package_amount, piece_grams = excluded.piece_grams, serving_amount = excluded.serving_amount, estimated = excluded.estimated, completed_from = excluded.completed_from, per100g = excluded.per100g, source = excluded.source, aliases = excluded.aliases, ingredients = excluded.ingredients,
        updated_at = excluded.updated_at, deleted_at = NULL`,
-    [p.id, p.name, p.brand ?? null, p.barcode ?? null, p.basis, p.packageAmount ?? null, p.pieceGrams ?? null, p.servingAmount ?? null, p.estimated ? JSON.stringify(p.estimated) : null, JSON.stringify(p.per100g), p.source, JSON.stringify(p.aliases), p.ingredients ?? null, p.createdAt, p.updatedAt],
+    [p.id, p.name, p.brand ?? null, p.barcode ?? null, p.basis, p.packageAmount ?? null, p.pieceGrams ?? null, p.servingAmount ?? null, p.estimated ? JSON.stringify(p.estimated) : null, p.completedFrom ?? null, JSON.stringify(p.per100g), p.source, JSON.stringify(p.aliases), p.ingredients ?? null, p.createdAt, p.updatedAt],
   );
 }
 

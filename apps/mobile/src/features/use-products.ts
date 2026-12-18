@@ -39,6 +39,8 @@ export interface ProductTools {
   /** A product picked in the food search: kept with the meal when something refers to it. */
   adopt(product: Product): void;
   readLabel(item: EditItem): void;
+  /** Photograph the printed ingredient list of the item's product and keep it on the product, which is then completed from it when the meal is saved. */
+  readIngredients(item: EditItem, product: Product): void;
   /** Photograph and read a package for the food search; undefined when nothing came of it. */
   readPackage(nameHint: string): Promise<Product | undefined>;
 }
@@ -92,7 +94,7 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
    * item and of the food search. `busy` is what `reading` holds meanwhile. Undefined when nothing came of it; the
    * user has been told why, except when they cancelled.
    */
-  const readPackage = async (nameHint: string, busy: string): Promise<Product | undefined> => {
+  const readPackage = async (nameHint: string, busy: string, known?: Product): Promise<Product | undefined> => {
     const photos: PendingPhoto[] = [];
     for (;;) {
       const shot = await captureImages('camera');
@@ -109,7 +111,7 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
       const r = await model.readLabel({ images: detailsOf(photos), locale });
       data.logUsage([{ purpose: 'label', modelId: r.modelId, usage: r.usage, at: Date.now(), mode: 'byok' }]).catch(() => undefined);
       const code = r.label.barcode;
-      const found = code ? (own.find((p) => p.barcode === code) ?? (await productSource.byBarcode(code, locale).catch(() => undefined))) : undefined;
+      const found = (code ? (own.find((p) => p.barcode === code) ?? (await productSource.byBarcode(code, locale).catch(() => undefined))) : undefined) ?? known;
       const product = productFromLabel(r.label, found, nameHint.trim() || t('item.name'), newId, Date.now());
       if (!product) Alert.alert(t('label.unreadable.title'), t('label.unreadable.body'));
       return product;
@@ -122,6 +124,17 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
     }
   };
 
+  const readIngredients = async (e: EditItem, product: Product) => {
+    const read = await readPackage(e.item.label, e.item.id, product);
+    if (!read) return;
+    if (!read.ingredients) return void Alert.alert(t('ingredients.unreadable.title'), t('ingredients.unreadable.body'));
+    setChoices((prev) => {
+      const c = prev.get(e.item.id);
+      return new Map(prev).set(e.item.id, { ...c, options: [read, ...(c?.options ?? []).filter((p) => p.id !== read.id)] });
+    });
+    choose(e, read);
+  };
+
   const readLabel = async (e: EditItem) => {
     const product = await readPackage(e.item.label, e.item.id);
     if (!product) return;
@@ -132,7 +145,7 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
     choose(e, product);
   };
 
-  const tools: ProductTools = { choices, known, reading, missing, adopt: (p) => setAdopted((a) => [...a.filter((x) => x.id !== p.id), p]), found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e), readPackage: (nameHint) => readPackage(nameHint, PICKER) };
+  const tools: ProductTools = { choices, known, reading, missing, adopt: (p) => setAdopted((a) => [...a.filter((x) => x.id !== p.id), p]), found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e), readIngredients: (e, p) => void readIngredients(e, p), readPackage: (nameHint) => readPackage(nameHint, PICKER) };
   return {
     tools,
     load: useCallback((s: Pick<MealSuggestion, 'items'>) => {

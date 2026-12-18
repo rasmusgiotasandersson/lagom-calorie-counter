@@ -243,6 +243,12 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
           </Text>
         </View>
       ) : null}
+      {product && !product.ingredients && product.completedFrom !== 'name' ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ color: c.muted }}>{t('ingredients.ask')}</Text>
+          <Button title={t('ingredients.photo')} variant="ghost" busy={products.reading === item.id} disabled={products.reading !== null} onPress={() => products.readIngredients(edit, product)} />
+        </View>
+      ) : null}
       {food?.source === 'estimate' ? (
         <View style={styles.recipeRow}>
           <Text style={[styles.badge, { color: c.warn, borderColor: c.warn }]}>{t('estimate.badge')}</Text>

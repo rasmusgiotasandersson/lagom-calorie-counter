@@ -187,6 +187,22 @@ export const source = {
     text: 'Photo of label or barcode',
     note: 'Button on a packaged product that opens the camera to photograph the nutrition table and/or the barcode on the package. Imperative or noun phrase, max 32 characters.',
   },
+  'ingredients.ask': {
+    text: 'This product has no ingredient list here. With it, the vitamins and minerals are estimated much better. Skip it and they are estimated from the name.',
+    note: 'Notice under a packaged product in a meal being logged, above a button that photographs the ingredient list on the package. Friendly, up to three lines.',
+  },
+  'ingredients.photo': {
+    text: 'Photograph the ingredient list',
+    note: 'Button on a packaged product that opens the camera to photograph the printed ingredient list. Imperative, max 32 characters.',
+  },
+  'ingredients.unreadable.title': {
+    text: 'Could not read the ingredient list',
+    note: 'Title of a message shown when a photo of a food package showed no readable ingredient list. Max 40 characters.',
+  },
+  'ingredients.unreadable.body': {
+    text: 'Try a closer photo of the list in good light, with all of it in view.',
+    note: 'Advice in a message shown when a photo of a food package showed no readable ingredient list. Friendly, up to two lines.',
+  },
   'label.unreadable.title': {
     text: 'Could not read the label',
     note: 'Title of a message shown when a photo of a food package gave no usable nutrition values. Max 40 characters.',

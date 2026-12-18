@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #15 Ask for the ingredient list when a product has none, and complete earlier products again when one is found (agent) → [plan](plans/15-ask-for-ingredient-lists-and-redo-old-products.md)
 
 ## Next
 

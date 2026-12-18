@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-18** · Done · #15 Ask for the ingredient list when a product has none, and complete earlier products again when one is found (agent) → [plan](plans/15-ask-for-ingredient-lists-and-redo-old-products.md)
 - **2026-12-18** · Done · #14 Complete a product's missing nutrients from its ingredient list (photographed on request, or from Open Food Facts), matched to Livsmedelsverket and USDA foods, instead of from its name alone (agent). The ingredient-to-database route tested worse and was not built; the estimator now gets the list with the name. → [plan](plans/14-complete-products-from-ingredient-lists.md)
 - **2026-12-18** · Done · #13 Scale the model's vitamin and mineral estimates up by 1.33 so their totals match the real ones (they came to about 75% of them in tests), since the week in review sums them (agent). → [plan](plans/13-scale-estimated-micronutrients.md)
 - **2026-12-18** · Done · #12 Give every product the full nutrient vector by model estimate where the label states none, so the week in review judges vitamins and fats for everyone, not only those who log plain foods (agent). → [plan](plans/12-week-review-dish-coverage.md)

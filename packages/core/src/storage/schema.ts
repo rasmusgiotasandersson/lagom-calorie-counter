@@ -260,6 +260,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   -- the product has been completed; '[]' when nothing was missing.
   ALTER TABLE products ADD COLUMN estimated TEXT;
   `,
+  `
+  -- What a product's estimate was made from: 'name' or 'list' (its printed ingredient list). Null on products completed
+  -- before this was recorded, and on those not completed yet.
+  ALTER TABLE products ADD COLUMN completed_from TEXT;
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

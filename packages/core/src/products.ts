@@ -32,6 +32,8 @@ export interface Product extends RecordMeta {
    * been completed (`completeProducts`); empty when nothing was missing.
    */
   readonly estimated?: readonly NutrientId[];
+  /** What the estimate was made from: the name alone, or the name with the printed ingredient list. Absent on products completed before this was recorded, which count as 'name'. */
+  readonly completedFrom?: 'name' | 'list';
   readonly source: 'off' | 'label';
   /** The printed ingredient list, when photographed. */
   readonly ingredients?: string;
@@ -255,7 +257,7 @@ export function labelPer100(r: LabelReading): { per100g: NutrientVector; basis: 
  */
 export function productFromLabel(r: LabelReading, known: Product | undefined, fallbackName: string, newId: () => string, now: number): Product | undefined {
   const label = labelPer100(r);
-  if (!label) return known;
+  if (!label) return known && r.ingredients ? { ...known, ingredients: r.ingredients, updatedAt: now } : known; // a photo of the list alone
   const size = r.size ? parseQuantity(r.size) : undefined;
   const packageAmount = size && size.basis === label.basis ? size.amount : known?.basis === label.basis ? known.packageAmount : undefined;
   const portion = r.per === 'portion' && r.portion ? parseQuantity(r.portion) : undefined;
@@ -324,8 +326,11 @@ export async function completeProducts(
   estimator: NutrientEstimator | undefined,
   locale: Locale,
 ): Promise<{ readonly products: Product[]; readonly modelId?: string; readonly usage?: TokenUsage }> {
-  const todo = products.filter((p) => p.estimated === undefined);
-  if (!estimator || todo.length === 0) return { products: [] };
+  // Completed before the basis was recorded, and no list to do better with: that is what it was made from.
+  const marked = products.filter((p) => p.estimated !== undefined && p.completedFrom === undefined && !p.ingredients).map((p): Product => ({ ...p, completedFrom: 'name' }));
+  // Not completed yet, or completed from the name and a list has turned up since: estimated again from both.
+  const todo = products.filter((p) => p.estimated === undefined || (p.ingredients && p.completedFrom !== 'list'));
+  if (!estimator || todo.length === 0) return { products: marked };
   try {
     // With the printed ingredient list the model sees what was added (vitamins, minerals), which a name never shows.
     const named = (p: Product) => (p.ingredients ? `${productName(p)} (ingredients, in falling order of weight: ${p.ingredients.slice(0, MAX_LIST)})` : productName(p));
@@ -334,15 +339,17 @@ export async function completeProducts(
     todo.forEach((p, i) => {
       const guess = r.per100g[i];
       if (!guess) return; // nothing usable: asked again another time
-      const add = Object.entries(guess).filter(([id, v]) => p.per100g[id as NutrientId] === undefined && v !== undefined && Number.isFinite(v) && v >= 0) as [NutrientId, number][];
-      const n: Record<string, number> = { ...(p.per100g as Record<string, number>), ...Object.fromEntries(add) };
+      // Earlier estimates are replaced; only what the label states stands.
+      const stated = Object.fromEntries(Object.entries(p.per100g).filter(([id]) => !p.estimated?.includes(id as NutrientId))) as NutrientVector;
+      const add = Object.entries(guess).filter(([id, v]) => stated[id as NutrientId] === undefined && v !== undefined && Number.isFinite(v) && v >= 0) as [NutrientId, number][];
+      const n: Record<string, number> = { ...(stated as Record<string, number>), ...Object.fromEntries(add) };
       const derived: NutrientId[] = [];
       if (n.ENERC_KJ === undefined && n.ENERC_KCAL !== undefined) (n.ENERC_KJ = Math.round(n.ENERC_KCAL * 4.184 * 10) / 10), derived.push('ENERC_KJ');
       if (n.NA === undefined && n.NACL !== undefined) (n.NA = Math.round(n.NACL * 400 * 10) / 10), derived.push('NA');
-      changed.push({ ...p, per100g: n as NutrientVector, estimated: [...new Set([...add.map(([id]) => id), ...derived])] });
+      changed.push({ ...p, per100g: n as NutrientVector, estimated: [...new Set([...add.map(([id]) => id), ...derived])], completedFrom: p.ingredients ? 'list' : 'name' });
     });
-    return { products: changed, modelId: r.modelId, usage: r.usage };
+    return { products: [...changed, ...marked], modelId: r.modelId, usage: r.usage };
   } catch {
-    return { products: [] };
+    return { products: marked };
   }
 }
