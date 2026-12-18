@@ -5,9 +5,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #10 Scanned or package-logged products default to a portion, not the whole package: serving size from Open Food Facts or the label, else a guessed portion (agent). → [plan](plans/10-portion-default-for-products.md)
-- #12 Week review: a dish keeps its vitamins and fats when one ingredient lacks them, so people logging mostly dishes with packaged ingredients are not told 'too few values' for nearly everything (agent) (agent). → [plan](plans/12-week-review-dish-coverage.md)
-- #12 Week review: a dish keeps its vitamins and fats when one ingredient lacks them, so people logging mostly dishes with packaged ingredients are not told 'too few values' for nearly everything (agent) (agent).
-- #12 Week review: a dish keeps its vitamins and fats when one ingredient lacks them, so people logging mostly dishes with packaged ingredients are not told 'too few values' for nearly everything (agent) (agent). → [plan](plans/12-week-review-dish-coverage.md)
+- #12 Give every product the full nutrient vector by model estimate where the label states none, so the week in review judges vitamins and fats for everyone, not only those who log plain foods (agent). → [plan](plans/12-week-review-dish-coverage.md)
 
 ## Next
 

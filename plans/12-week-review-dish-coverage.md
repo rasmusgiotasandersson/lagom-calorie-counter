@@ -12,14 +12,20 @@ This was read from the code, not measured on Rasmus's own data, which is on his 
 
 ## What will change
 
-In `weekSummary`, a dish is taken ingredient by ingredient (each with the grams eaten), the same way a plain food is: an ingredient without a value for the nutrient is left out of both the amount and the energy that counts as known, and the existing 80% rule and scaling up to all the energy then apply across ingredients instead of across whole dishes. The dish still gets the credit as the source ("Mest från: Köttgryta...").
+Rasmus's instruction (2026-12-18): every logged food should cover every tracked nutrient, from the database where possible, otherwise estimated by the model from the name and weights. Plain foods already do. Products do not, so:
 
-Nothing else changes: item and meal totals elsewhere keep showing lower bounds.
+- `Product.estimated` and `completeProducts` (core/products.ts): the model estimates, per 100 g, what the label leaves out; the label's values stand; the estimated nutrients are listed and stored (`products.estimated`).
+- Completed when a meal is saved and, for products logged before this, when the week in review is opened.
+- The week review's logic stays as it is. A first idea, judging dishes ingredient by ingredient and scaling up for what is missing, was dropped before it was committed: it hides the gap instead of closing it.
 
 ## How it will be checked
 
-A test with a dish of three ingredients, one of them a product without vitamin C: the nutrient is judged, from the two ingredients that have it, scaled to the dish's energy, and the dish is named as a source. Existing tests, typecheck.
+Tests of `completeProducts` (label values stand, estimated ones listed and sodium derived, asked once per product, nothing changes when the call fails or there is no estimator); typecheck; all suites. Not tried against the live model or on a phone.
 
 ## Open
 
-Scaling assumes the ingredients without a value are like those with one, as the week review already does for whole items; for a vitamin that sits mostly in the missing ingredient the figure is off. The alternative, filling a product's missing nutrients once with a model estimate, is a larger change to the spec's "unknown, never zero" and is left for Rasmus to decide.
+Database first: a product could take its missing values from a matching bundled food (peanut butter for a peanut-butter product) instead of an estimate from the name. That needs a linking call per product and was not built. The estimate from the name alone can be rough for vitamins (spec: Nutrition model, 38-66% within 25%).
+
+## Outcome
+
+Built as described: `completeProducts`, the `estimated` field and column (the last migration, after `serving_amount`), completion on saving a meal and on opening the week in review. Tests and typecheck pass; not run against the live model or on Rasmus's phone. The branch sits on top of the portion work (#10), which is not yet on the main branch, so that preview updates carry both.
