@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OpenFoodFacts, OpenRouterModel, parseLabel, parsePortion, parseOffProduct, parseRecognition, recognitionSystemPrompt } from '../src';
+import { MICRONUTRIENT_FACTOR, parseEstimates, OpenFoodFacts, OpenRouterModel, parseLabel, parsePortion, parseOffProduct, parseRecognition, recognitionSystemPrompt } from '../src';
 
 const barry = { code: '7311443210509', product_name: 'Körsbär', brands: 'Bärry, Arla', quantity: '250 g', countries_tags: ['en:sweden'], nutriments: { 'energy-kcal_100g': 90, proteins_100g: 3, fat_100g: 2.6, carbohydrates_100g: 13, salt_100g: '0.1' } };
 
@@ -90,6 +90,14 @@ describe('nutrient estimates', () => {
   it('keeps usable values by position and drops a food without plausible energy', async () => {
     const { parseEstimates } = await import('../src');
     const out = parseEstimates({ foods: [{ ENERC_KCAL: 250, PROT: 10, CHO: -1, VITC: 3 }, { ENERC_KCAL: 5000 }] }, 3);
-    expect(out).toEqual([{ ENERC_KCAL: 250, PROT: 10, VITC: 3 }, undefined, undefined]);
+    expect(out).toEqual([{ ENERC_KCAL: 250, PROT: 10, VITC: 4 }, undefined, undefined]); // vitamin C scaled by 1/0.75
+  });
+});
+
+describe('estimated nutrients', () => {
+  it('scales the vitamins and minerals up and leaves energy, macronutrients and salt alone', () => {
+    const [e] = parseEstimates({ foods: [{ ENERC_KCAL: 200, PROT: 10, FAT: 5, NACL: 1, FIBT: 3, VITC: 30, CA: 100, ID: 0 }] }, 1);
+    expect(MICRONUTRIENT_FACTOR).toBeCloseTo(1.3333);
+    expect(e).toMatchObject({ ENERC_KCAL: 200, PROT: 10, FAT: 5, NACL: 1, FIBT: 3, VITC: 40, CA: 133.333, ID: 0 });
   });
 });

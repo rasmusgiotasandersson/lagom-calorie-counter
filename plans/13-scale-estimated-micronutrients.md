@@ -19,3 +19,7 @@ A test that the factor is applied to the micronutrients and to nothing else. Not
 ## Open
 
 Estimates saved before this change (foods and products already completed) stay as they were. A typical food now reads about a third high, since its median was already right; the sums are what the week review uses.
+
+## Outcome
+
+Applied as planned: `MICRONUTRIENT_FACTOR = 1 / 0.75` in `parseEstimates`, applied to the 18 vitamins and minerals only; tests and typecheck pass. The existing estimate test had to change its expected vitamin C. Not re-measured against the live model.

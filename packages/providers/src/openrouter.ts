@@ -377,6 +377,16 @@ export function parseDecomposition(json: unknown): { name: string; grams: number
 }
 
 /** Estimates by position; a food without a usable energy figure gives nothing, and a negative or odd value is left out. */
+/**
+ * The estimated vitamins and minerals are scaled up by this, because the model estimates a typical food and so
+ * underestimates the foods rich in a nutrient: summed over 200 database foods its estimates came to about 75% of the
+ * real totals (median over the 18 nutrients, in two runs; 72% against the labels of 99 products), where the typical
+ * food was about right (spec: Nutrition model). The week in review adds amounts up, so it needs the total right.
+ * Energy, macronutrients, fibre, fat classes, salt and cholesterol were not tested for this and stay as estimated.
+ */
+export const MICRONUTRIENT_FACTOR = 1 / 0.75;
+const MICRONUTRIENTS = ['VITA', 'VITD', 'VITE', 'THIA', 'RIBF', 'NIA', 'VITB6', 'FOL', 'VITB12', 'VITC', 'CA', 'FE', 'K', 'MG', 'P', 'SE', 'ZN', 'ID'] as const;
+
 export function parseEstimates(json: unknown, count: number): (NutrientVector | undefined)[] {
   if (!isObj(json) || !Array.isArray(json.foods)) throw new ProviderError('Estimate output has no foods array');
   return Array.from({ length: count }, (_, i) => {
@@ -384,6 +394,7 @@ export function parseEstimates(json: unknown, count: number): (NutrientVector | 
     if (!isObj(f) || !finite(f.ENERC_KCAL) || f.ENERC_KCAL < 0 || f.ENERC_KCAL > 900) return undefined;
     const n: Record<string, number> = {};
     for (const k of Object.keys(ESTIMATE_NUTRIENTS)) if (finite(f[k]) && f[k] >= 0) n[k] = f[k];
+    for (const k of MICRONUTRIENTS) if (n[k] !== undefined) n[k] = Math.round(n[k]! * MICRONUTRIENT_FACTOR * 1000) / 1000;
     return n as NutrientVector;
   });
 }

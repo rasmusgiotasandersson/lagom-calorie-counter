@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #13 Scale the model's vitamin and mineral estimates up by 1.33 so their totals match the real ones (they came to about 75% of them in tests), since the week in review sums them (agent). → [plan](plans/13-scale-estimated-micronutrients.md)
 
 ## Next
 

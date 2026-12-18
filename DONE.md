@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-18** · Done · #13 Scale the model's vitamin and mineral estimates up by 1.33 so their totals match the real ones (they came to about 75% of them in tests), since the week in review sums them (agent). → [plan](plans/13-scale-estimated-micronutrients.md)
 - **2026-12-18** · Done · #12 Give every product the full nutrient vector by model estimate where the label states none, so the week in review judges vitamins and fats for everyone, not only those who log plain foods (agent). → [plan](plans/12-week-review-dish-coverage.md)
 - **2026-12-17** · Done · #10 Scanned or package-logged products default to a portion, not the whole package: serving size from Open Food Facts or the label, else a guessed portion (agent). → [plan](plans/10-portion-default-for-products.md)
 - **2026-12-14** · Dropped · #9 Model the weekend rise in weight (about 0.35% over the week in published data) as a component of the filter instead of noise (agent). → [architecture.md](architecture.md#how-the-plan-is-made) The rise follows from what is eaten at the weekend, which the filter already models through intake (tissue) and carbohydrate (glycogen water and gut content), so it needs no dynamics of its own (Rasmus).
