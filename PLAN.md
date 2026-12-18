@@ -5,6 +5,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #10 Scanned or package-logged products default to a portion, not the whole package: serving size from Open Food Facts or the label, else a guessed portion (agent). → [plan](plans/10-portion-default-for-products.md)
+- #13 Scale the model's vitamin and mineral estimates up by 1.33 so their totals match the real ones (they came to about 75% of them in tests), since the week in review sums them (agent) (agent).
 
 ## Next
 
