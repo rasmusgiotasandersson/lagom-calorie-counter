@@ -4,7 +4,8 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MIN_COMPLETE_DAYS, addDays, type LocalDay, type MeasureResult } from '@scc/core';
-import { useData } from '../../data';
+import { useData, useSecrets } from '../../data';
+import { completeStoredProducts } from '../../features/complete-products';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DayNav } from '../../components/DayNav';
@@ -30,19 +31,23 @@ export default function WeekScreen() {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
+  const secrets = useSecrets();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ start: string }>();
   const [home, setHome] = useState<HomeData | null>(null);
   const [week, setWeek] = useState<LocalDay | undefined>(isLocalDay(params.start) ? params.start : undefined);
   const [savedTarget, setSavedTarget] = useState<{ week: LocalDay; kcal: number | undefined } | undefined>(undefined);
 
-  // Loaded once per focus: a meal edited from here on would change the week.
+  // Loaded once per focus: a meal edited from here on would change the week. Products the label left nutrients out of
+  // are completed first (once each, kept), so the week is judged on every nutrient and the advice is asked for once.
   useFocusEffect(
     useCallback(() => {
-      loadHome(data, Date.now())
+      completeStoredProducts(data, secrets)
+        .catch(() => undefined)
+        .then(() => loadHome(data, Date.now()))
         .then(setHome)
         .catch(() => undefined);
-    }, [data]),
+    }, [data, secrets]),
   );
 
   useEffect(() => {

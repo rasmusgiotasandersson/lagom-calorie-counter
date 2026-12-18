@@ -8,8 +8,8 @@
 
 import { nameMatchScore } from './match';
 import type { Food, Locale, RecordMeta } from './model';
-import type { PortionEstimator, TokenUsage } from './ports';
-import type { NutrientVector } from './nutrients';
+import type { NutrientId, NutrientVector } from './nutrients';
+import type { NutrientEstimator, PortionEstimator, TokenUsage } from './ports';
 
 export type ProductBasis = 'g' | 'ml';
 
@@ -25,8 +25,13 @@ export interface Product extends RecordMeta {
   readonly servingAmount?: number;
   /** Weight in grams of one piece (biscuit, slice), as printed on the package or as the user set it. */
   readonly pieceGrams?: number;
-  /** Per 100 g or 100 ml. Only what the label states; the rest is unknown, not zero. */
+  /** Per 100 g or 100 ml: what the label states, with the nutrients it does not state filled in by a model's estimate. */
   readonly per100g: NutrientVector;
+  /**
+   * The nutrients in `per100g` that are the model's estimate rather than the label's. Absent until the product has
+   * been completed (`completeProducts`); empty when nothing was missing.
+   */
+  readonly estimated?: readonly NutrientId[];
   readonly source: 'off' | 'label';
   /** The printed ingredient list, when photographed. */
   readonly ingredients?: string;
@@ -301,5 +306,38 @@ export async function withEstimatedServing(
     return { product: amount !== undefined ? { ...p, servingAmount: amount } : p, modelId: r.modelId, usage: r.usage };
   } catch {
     return { product: p };
+  }
+}
+
+/**
+ * Products with every tracked nutrient. A label states about nine, so a product's vitamins, minerals and fatty acids
+ * would otherwise be unknown and every dish with it would drop out of the week's figures. The model estimates what the
+ * label leaves out, per 100 g, in one call for all the products that have not been completed (`estimated` absent); the
+ * label's own values always stand, and the estimated ones are listed in `estimated`. Returns only the products that
+ * changed. Products stay as they were when there is no estimator or the call fails, and are tried again next time.
+ */
+export async function completeProducts(
+  products: readonly Product[],
+  estimator: NutrientEstimator | undefined,
+  locale: Locale,
+): Promise<{ readonly products: Product[]; readonly modelId?: string; readonly usage?: TokenUsage }> {
+  const todo = products.filter((p) => p.estimated === undefined);
+  if (!estimator || todo.length === 0) return { products: [] };
+  try {
+    const r = await estimator.estimate({ names: todo.map(productName), locale });
+    const changed: Product[] = [];
+    todo.forEach((p, i) => {
+      const guess = r.per100g[i];
+      if (!guess) return; // nothing usable: asked again another time
+      const add = Object.entries(guess).filter(([id, v]) => p.per100g[id as NutrientId] === undefined && v !== undefined && Number.isFinite(v) && v >= 0) as [NutrientId, number][];
+      const n: Record<string, number> = { ...(p.per100g as Record<string, number>), ...Object.fromEntries(add) };
+      const derived: NutrientId[] = [];
+      if (n.ENERC_KJ === undefined && n.ENERC_KCAL !== undefined) (n.ENERC_KJ = Math.round(n.ENERC_KCAL * 4.184 * 10) / 10), derived.push('ENERC_KJ');
+      if (n.NA === undefined && n.NACL !== undefined) (n.NA = Math.round(n.NACL * 400 * 10) / 10), derived.push('NA');
+      changed.push({ ...p, per100g: n as NutrientVector, estimated: [...new Set([...add.map(([id]) => id), ...derived])] });
+    });
+    return { products: changed, modelId: r.modelId, usage: r.usage };
+  } catch {
+    return { products: [] };
   }
 }

@@ -255,6 +255,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   -- One serving of a product as the source or label states it, in the product's basis units. Null when unknown.
   ALTER TABLE products ADD COLUMN serving_amount REAL;
   `,
+  `
+  -- Nutrients of a product that a model estimated because the label did not state them (JSON array of ids). Null until
+  -- the product has been completed; '[]' when nothing was missing.
+  ALTER TABLE products ADD COLUMN estimated TEXT;
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

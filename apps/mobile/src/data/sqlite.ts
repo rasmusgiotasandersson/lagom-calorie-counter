@@ -160,6 +160,12 @@ export class SqlAppData implements AppData {
     return loadProducts(this.db);
   }
 
+  async saveProducts(products: readonly Product[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (const p of products) await upsertProduct(tx, p);
+    });
+  }
+
   async saveMeal(meal: Meal, newRecipes: readonly Recipe[], products: readonly Product[] = []): Promise<void> {
     await this.db.transaction(async (tx) => {
       // Recipes may point at each other (basedOnRecipeId) in any order within the batch.

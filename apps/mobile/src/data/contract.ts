@@ -40,6 +40,8 @@ export interface AppData {
   saveMeal(meal: Meal, newRecipes: readonly Recipe[], products?: readonly Product[]): Promise<void>;
   /** Every product the user has logged, latest first. */
   products(): Promise<Product[]>;
+  /** Replace stored products by id, as `saveMeal` does for the ones a meal refers to. */
+  saveProducts(products: readonly Product[]): Promise<void>;
   /** Meals counting toward days from..to inclusive, newest first, excluding soft-deleted ones. */
   mealsInDays(from: LocalDay, to: LocalDay): Promise<Meal[]>;
   /** Earliest day with a meal. Weigh-ins may go further back; they do not start the baseline. */

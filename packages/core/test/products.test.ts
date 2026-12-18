@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPortion, withEstimatedServing, type PortionEstimator, ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
+import { completeProducts, type NutrientEstimator, defaultPortion, withEstimatedServing, type PortionEstimator, ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
 
 const product = (id: string, brand: string, name: string, kcal: number, over: Partial<Product> = {}): Product => ({
   id: `product:${id}`, brand, name, basis: 'g', per100g: { ENERC_KCAL: kcal }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1, ...over,
@@ -35,6 +35,32 @@ describe('default portion', () => {
   it('takes the serving from a per-portion label', () => {
     const r: LabelReading = { product: 'Kex', per: 'portion', portion: '30 g', size: '300 g', nutrients: { ENERC_KCAL: 150, PROT: 2, FAT: 6, CHO: 21 } };
     expect(productFromLabel(r, undefined, 'Kex', () => 'x', 1)).toMatchObject({ servingAmount: 30, packageAmount: 300 });
+  });
+});
+
+describe('completing products', () => {
+  const est = (per100g: ({ [k: string]: number } | undefined)[]): NutrientEstimator => ({ estimate: async () => ({ per100g: per100g as never, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1 } as never }) });
+  it("keeps the label's values, fills in the rest as estimated, and marks them", async () => {
+    const pizza = product('5', 'Grandiosa', 'Pizza', 240, { per100g: { ENERC_KCAL: 240, PROT: 10, NACL: 1.2 } });
+    const r = await completeProducts([pizza], est([{ ENERC_KCAL: 300, PROT: 12, VITC: 1, CA: 150, NACL: 2 }]), 'sv');
+    expect(r.products).toHaveLength(1);
+    const p = r.products[0]!;
+    expect(p.per100g).toMatchObject({ ENERC_KCAL: 240, PROT: 10, NACL: 1.2, VITC: 1, CA: 150, NA: 480 });
+    expect(p.estimated).toEqual(expect.arrayContaining(['VITC', 'CA']));
+    expect(p.estimated).not.toContain('ENERC_KCAL');
+    expect(p.estimated).not.toContain('NACL');
+  });
+  it('asks once per product, skips completed ones, and leaves a product alone when nothing usable came back', async () => {
+    const done = product('6', 'A', 'Done', 100, { estimated: [] });
+    const todo = product('7', 'B', 'Todo', 100);
+    let asked: readonly string[] = [];
+    const spy: NutrientEstimator = { estimate: async (q) => ((asked = q.names), { per100g: [undefined] as never, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1 } as never }) };
+    expect((await completeProducts([done, todo], spy, 'sv')).products).toEqual([]);
+    expect(asked).toEqual(['B Todo']);
+    expect((await completeProducts([done], spy, 'sv')).products).toEqual([]);
+    expect((await completeProducts([todo], undefined, 'sv')).products).toEqual([]);
+    const failing: NutrientEstimator = { estimate: async () => { throw new Error('offline'); } };
+    expect((await completeProducts([todo], failing, 'sv')).products).toEqual([]);
   });
 });
 

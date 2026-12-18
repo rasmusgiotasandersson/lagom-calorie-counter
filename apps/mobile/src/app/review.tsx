@@ -27,6 +27,7 @@ import { clearPendingPhoto, getPendingPhoto, type PendingPhoto } from '../featur
 import { allOptions, choicesOf } from '../features/products';
 import { keepSource } from '../features/photo-cache';
 import { newSource, withWords } from '../features/rerecognize';
+import { withAllNutrients } from '../features/complete-products';
 import { useRecognize, useRerecognition } from '../features/use-recognition';
 import { EMPTY_LOOKUP } from '../features/totals';
 import { useProducts } from '../features/use-products';
@@ -158,7 +159,7 @@ export default function Review() {
       // Logged for a day that had passed: what is logged now was eaten then, so it counts as filled in afterwards.
       const meal = today && mealDay < today ? { ...built, items: built.items.map((i) => (i.via === 'live' ? { ...i, via: 'recall' as const } : i)) } : built;
       const recipes: Recipe[] = referencedRecipes(state, lookup.recipes);
-      await data.saveMeal(meal, recipes, products.toSave(state, lookup.recipes));
+      await data.saveMeal(meal, recipes, await withAllNutrients(data, secrets, products.toSave(state, lookup.recipes)));
       data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
       if (keep) await keepSource(meal.id, keep).catch(() => undefined);
       guard.leave();
