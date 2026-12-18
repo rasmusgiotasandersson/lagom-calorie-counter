@@ -4,7 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Scanned or package-logged products default to a portion, not the whole package: serving size from Open Food Facts or the label, else a guessed portion (agent). → [plan](plans/portion-default-for-products.md)
+- #10 Scanned or package-logged products default to a portion, not the whole package: serving size from Open Food Facts or the label, else a guessed portion (agent). → [plan](plans/10-portion-default-for-products.md)
 
 ## Next
 
@@ -14,4 +14,4 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Later
 
-- Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027; on 2026-12-14 there were just over two), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/calibration-by-maximum-likelihood.md#outcome)
+- #11 Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027; on 2026-12-14 there were just over two), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/1-calibration-by-maximum-likelihood.md#outcome)
