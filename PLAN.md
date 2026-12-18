@@ -4,10 +4,10 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #15 Ask for the ingredient list when a product has none, and complete earlier products again when one is found (agent) → [plan](plans/15-ask-for-ingredient-lists-and-redo-old-products.md)
 
 ## Next
 
-1. #15 Offer to photograph the ingredient list for a product that has none and sparse nutrients (once, skippable), then complete it from the list; the list improved vitamin estimates from 33% to 49% of values within 25% (agent) (agent).
 
 ## Waiting on
 
