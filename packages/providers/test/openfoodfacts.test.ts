@@ -22,6 +22,11 @@ describe('Open Food Facts', () => {
     expect(parsePortion({ amount: 15 })).toBe(15);
     for (const bad of [{ amount: 0 }, { amount: -5 }, { amount: 'x' }, { amount: 99999 }, {}, null]) expect(parsePortion(bad)).toBeUndefined();
   });
+  it('keeps the printed ingredient list, in the language asked for when there is one', () => {
+    expect(parseOffProduct({ ...barry, ingredients_text: 'Cherries, sugar' }, 'sv', 5)!.ingredients).toBe('Cherries, sugar');
+    expect(parseOffProduct({ ...barry, ingredients_text: 'Cherries, sugar', ingredients_text_sv: 'Körsbär, socker' }, 'sv', 5)!.ingredients).toBe('Körsbär, socker');
+    expect(parseOffProduct(barry, 'sv', 5)!.ingredients).toBeUndefined();
+  });
   it('subtracts fibre from the carbohydrate of a product sold only in North America', () => {
     const us = { ...barry, countries_tags: ['en:united-states'], nutriments: { ...barry.nutriments, fiber_100g: 3 } };
     expect(parseOffProduct(us, 'sv', 5)!.per100g.CHO).toBe(10);

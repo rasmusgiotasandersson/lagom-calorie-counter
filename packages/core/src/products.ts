@@ -309,6 +309,9 @@ export async function withEstimatedServing(
   }
 }
 
+/** Characters of a printed ingredient list sent along; the first ingredients carry the weight. */
+const MAX_LIST = 600;
+
 /**
  * Products with every tracked nutrient. A label states about nine, so a product's vitamins, minerals and fatty acids
  * would otherwise be unknown and every dish with it would drop out of the week's figures. The model estimates what the
@@ -324,7 +327,9 @@ export async function completeProducts(
   const todo = products.filter((p) => p.estimated === undefined);
   if (!estimator || todo.length === 0) return { products: [] };
   try {
-    const r = await estimator.estimate({ names: todo.map(productName), locale });
+    // With the printed ingredient list the model sees what was added (vitamins, minerals), which a name never shows.
+    const named = (p: Product) => (p.ingredients ? `${productName(p)} (ingredients, in falling order of weight: ${p.ingredients.slice(0, MAX_LIST)})` : productName(p));
+    const r = await estimator.estimate({ names: todo.map(named), locale });
     const changed: Product[] = [];
     todo.forEach((p, i) => {
       const guess = r.per100g[i];

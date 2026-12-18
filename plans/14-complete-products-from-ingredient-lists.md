@@ -31,3 +31,9 @@ First as a test, before any app change: the 99 Swedish products of the 2026-12-1
 ## Open
 
 How good the weights are from order alone (the model's guess within the order); whether the macro fit is worth its complexity; what share of products have a usable list in OFF.
+
+## Outcome
+
+Tested before building, 2026-12-18, on the 91 products of the earlier test that have an Open Food Facts ingredient list ($0.27 in all; spec: Nutrition model, "Ingredient lists"). The design proposed above, breaking the list into ingredients and summing linked database foods, did worse than the name alone (30% of values within 25% against 42%): it cannot see added vitamins and minerals, which most of these products have (57 of 91), and giving the label's macronutrients as constraints did not help (31%). What won was giving the estimator the name and the list together: 52%, vitamins 49%, with no extra call.
+
+Built: `ingredients_text` is read from Open Food Facts into `Product.ingredients`; `completeProducts` sends the list (first 600 characters) with the name. Not built: asking the user to photograph the list when a product has none, which is #15. The scaling of #13 stays at 1.33; with a list the totals tested at about 82% of the real ones, so they now read slightly high. Products already completed from their name alone are not redone.

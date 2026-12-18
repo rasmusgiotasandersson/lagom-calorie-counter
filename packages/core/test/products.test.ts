@@ -50,6 +50,13 @@ describe('completing products', () => {
     expect(p.estimated).not.toContain('ENERC_KCAL');
     expect(p.estimated).not.toContain('NACL');
   });
+  it("sends the printed ingredient list with the name, when there is one", async () => {
+    let asked: readonly string[] = [];
+    const spy: NutrientEstimator = { estimate: async (q) => ((asked = q.names), { per100g: [undefined, undefined] as never, modelId: 'm', usage: { inputTokens: 1, outputTokens: 1 } as never }) };
+    await completeProducts([product('8', 'Alpro', 'Sojadryck', 40, { ingredients: 'Vatten, soja 8%, kalciumkarbonat, vitamin D' }), product('9', 'X', 'Y', 50)], spy, 'sv');
+    expect(asked[0]).toBe('Alpro Sojadryck (ingredients, in falling order of weight: Vatten, soja 8%, kalciumkarbonat, vitamin D)');
+    expect(asked[1]).toBe('X Y');
+  });
   it('asks once per product, skips completed ones, and leaves a product alone when nothing usable came back', async () => {
     const done = product('6', 'A', 'Done', 100, { estimated: [] });
     const todo = product('7', 'B', 'Todo', 100);

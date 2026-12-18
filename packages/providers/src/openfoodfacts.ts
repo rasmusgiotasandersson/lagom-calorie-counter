@@ -8,7 +8,7 @@
 
 import { availableFromTotal, nameMatchScore, normalizeBarcode, packageLabel, parseQuantity, withSodium, type Locale, type NutrientId, type NutrientVector, type PackageReading, type Product, type ProductSource } from '@scc/core';
 
-const FIELDS = 'code,product_name,brands,quantity,serving_size,serving_quantity,nutriments,countries_tags';
+const FIELDS = 'code,product_name,brands,quantity,serving_size,serving_quantity,ingredients_text,nutriments,countries_tags';
 const HITS = 20;
 const READ = 5;
 
@@ -55,6 +55,8 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
   if (typeof abv === 'number' && abv > 0 && abv <= 100) n.ALC = abv * 0.789; // percent by volume, at 0.789 g per ml
   const size = text(p.quantity) ? parseQuantity(String(p.quantity)) : undefined;
   const brand = firstBrand(p.brands);
+  // The printed list, in falling order of weight (EU rules); it lets a model see what was added, such as vitamins.
+  const ingredients = text(p[`ingredients_text_${locale}`]) ?? text(p.ingredients_text);
   // serving_quantity is a number in g or ml; serving_size is the printed text ("30 g", "2 dl").
   const sq = typeof p.serving_quantity === 'string' ? Number(p.serving_quantity) : p.serving_quantity;
   const printed = text(p.serving_size) ? parseQuantity(String(p.serving_size)) : undefined;
@@ -73,6 +75,7 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
     ...(serving && serving.basis === (size?.basis ?? 'g') ? { servingAmount: serving.amount } : {}),
     per100g: withSodium(american ? availableFromTotal(n as NutrientVector) : (n as NutrientVector)),
     source: 'off',
+    ...(ingredients ? { ingredients } : {}),
     aliases: [],
     createdAt: now,
     updatedAt: now,
@@ -90,7 +93,7 @@ export class OpenFoodFacts implements ProductSource {
   constructor(private readonly opts: OpenFoodFactsOptions = {}) {}
 
   async byBarcode(barcode: string, locale: Locale): Promise<Product | undefined> {
-    const fields = `${FIELDS},product_name_${locale.split('-')[0]}`;
+    const fields = `${FIELDS},product_name_${locale.split('-')[0]},ingredients_text_${locale.split('-')[0]}`;
     const body = await this.get(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}?fields=${encodeURIComponent(fields)}`, true);
     return isObj(body) ? parseOffProduct(body.product, locale.split('-')[0]!, (this.opts.now ?? Date.now)()) : undefined;
   }

@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #14 Complete a product's missing nutrients from its ingredient list (photographed on request, or from Open Food Facts), matched to Livsmedelsverket and USDA foods, instead of from its name alone (agent). → [plan](plans/14-complete-products-from-ingredient-lists.md)
 
 ## Next
 
