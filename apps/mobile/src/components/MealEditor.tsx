@@ -243,7 +243,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
           </Text>
         </View>
       ) : null}
-      {product && !product.ingredients && product.completedFrom !== 'name' ? (
+      {product && !product.ingredients ? (
         <View style={{ gap: spacing.xs }}>
           <Text style={{ color: c.muted }}>{t('ingredients.ask')}</Text>
           <Button title={t('ingredients.photo')} variant="ghost" busy={products.reading === item.id} disabled={products.reading !== null} onPress={() => products.readIngredients(edit, product)} />

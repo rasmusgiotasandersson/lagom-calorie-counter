@@ -50,7 +50,7 @@
   "product.option.sized": "{{kcal}} kcal per 100 {{unit}} · {{amount}} {{unit}}",
   "product.notFound": "Produkten hittades inte, så värdena är uppskattningar. Ett foto på etiketten gör dem exakta.",
   "label.photo": "Fota etikett eller streckkod",
-  "ingredients.ask": "Den här produkten saknar ingredienslista här. Med den går det mycket bättre att uppskatta vitaminer och mineraler. Hoppa över, så uppskattas de utifrån namnet.",
+  "ingredients.ask": "Den här produkten saknar ingredienslista här. Med den går det mycket bättre att uppskatta vitaminer och mineraler. Tills dess uppskattas de utifrån namnet.",
   "ingredients.photo": "Fota ingredienslistan",
   "ingredients.unreadable.title": "Kunde inte läsa ingredienslistan",
   "ingredients.unreadable.body": "Prova ett närmare foto av listan i bra ljus, med hela listan i bild.",

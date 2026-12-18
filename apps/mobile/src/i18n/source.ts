@@ -188,7 +188,7 @@ export const source = {
     note: 'Button on a packaged product that opens the camera to photograph the nutrition table and/or the barcode on the package. Imperative or noun phrase, max 32 characters.',
   },
   'ingredients.ask': {
-    text: 'This product has no ingredient list here. With it, the vitamins and minerals are estimated much better. Skip it and they are estimated from the name.',
+    text: 'This product has no ingredient list here. With it, the vitamins and minerals are estimated much better. Until then they are estimated from the name.',
     note: 'Notice under a packaged product in a meal being logged, above a button that photographs the ingredient list on the package. Friendly, up to three lines.',
   },
   'ingredients.photo': {
