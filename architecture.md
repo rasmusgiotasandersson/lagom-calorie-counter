@@ -41,13 +41,14 @@ simple-calorie-counter/
 │   └── core/                Platform-independent logic, no React Native, no network, no disk
 │       ├── src/nutrients.ts Nutrient catalog and vector math
 │       ├── src/model.ts     Domain records: foods, recipes, meals, weight entries
-│       ├── src/ports.ts     The swappable interfaces: vision model, food database, recipe decomposer
+│       ├── src/ports.ts     The swappable interfaces: vision model, food database, recipe decomposer, recipe reader
 │       ├── src/resolve.ts   Turning logged items into nutrients
 │       ├── src/suggest.ts   Turning a model's answer into editable items, with the gram correction
 │       ├── src/amounts.ts   A food's own gram correction, learned from the user's earlier corrections
 │       ├── src/match.ts     How alike two names are (products, search)
 │       ├── src/food-match.ts  Which food a name means; food-words.ts holds its word lists
 │       ├── src/suggest-meal.ts Photo → suggestion: recognize, correct, match, decompose
+│       ├── src/recipe-page.ts A recipe page's HTML → the text a model reads (JSON-LD recipe data or visible text)
 │       ├── src/storage/     SQLite schemas and migrations
 │       └── test/            Unit tests (vitest)
 │   └── providers/           Adapters that implement core's interfaces against outside services
@@ -97,6 +98,7 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
                  1. VisionModel.recognize ─────────── OpenRouter, your key
                  2. × gram correction (model profile)
                  3. composite dish ──▶ RecipeDecomposer ──▶ ingredient names
+                      (the dish named by a pasted recipe's title takes that recipe's ingredients instead)
                  4. all names at once, linkFoods: a name chosen before ──▶ that food
                       the rest: matcher makes a short list ──▶ FoodLinker picks
                       food found ──────▶ linked; a dish's ingredients become a new recipe
@@ -124,6 +126,8 @@ The note is asked for before the call rather than after, at the price of one ext
 **Renaming one item.** A renamed item is resolved alone (`useRenaming`, features/use-renaming.ts, over core's `suggestNamed`): the same path as a meal's items (remembered choices, matcher, linking model, breakdown of a dish, estimate), with the user's amount kept as stated. Nothing else in the meal changes, which is what editing one field means everywhere else in the editor; the whole meal is recognized again only from its text. Without a key the matcher links alone; if the lookup fails, the item keeps its old food and offers Find match.
 
 **One editing rule.** Records the user logs (meals, leftovers, weigh-ins) have an explicit Save; settings and the profile save as they change (the profile on leaving a field, after checking it). On the meal and leftovers screens Save sits in `SaveBar`, fixed to the bottom with the total, so it never needs a scroll to find. `useDiscardGuard` (expo-router's `usePreventRemove`) asks before going back drops unsaved changes; a new meal counts as unsaved from its first photo or word. New and saved meals share one layout, including the day row with Move to the day before and after. Deleting a meal or a weigh-in happens at once with Undo in a `Toast` (a snackbar above all screens, so it outlives the screen that closed); deleting only sets `deleted_at`, so Undo clears it (`restoreMeal`, `restoreWeight`). The API key keeps its own Save button: it is a credential, entered once.
+
+**A recipe from a link.** Pasting a recipe's link beside the words is the app's way of saying what a dish contains, so it goes through the same two places a dish's contents are decided, not a new path. `recipeTextFromHtml` (core/recipe-page.ts, pure, tested in Node) takes what the page embeds as schema.org `Recipe` data (JSON-LD: name, yield, ingredient lines, steps) where there is one, else the page's visible text, cut to 12,000 characters; code only fetches and cuts, and what the page says is for the model. `fetchRecipeText` (features/recipe-page.ts) does the fetch on the phone, with a timeout and without any server of ours, and returns nothing for a failed fetch, a page that is not HTML or a near-empty one (a page built by JavaScript). `RecipeReader.readRecipe` (providers `OpenRouterModel`) reads that text, or screenshots at the larger label size, into a `RecipeReading`; the ingredients are asked for in the state they have in the finished dish, the convention a dish's breakdown already follows and the one the recipe machinery depends on (`recipePer100g` divides by the ingredients' total, so that total must be the finished dish's weight; listing dry rice and the water it soaks up, or raw meat that loses water, would distort the nutrients). Then `suggestMeal` hands the reading to the recognizer as `recipeTitle`, which asks for the dish as one composite item named exactly that, and `resolveSuggestion` gives the composite item with that name (compared after trimming and lower-casing, since the model was told the name; no similarity matching) the recipe's ingredients in place of `dishIngredients`' decomposition call, through the same linking and recipe-saving path, so unmatched ingredients, editing and the saved version under the title all work as for any dish. With a serving count the item's `unit` is a portion of the recipe's weight over its servings, so the existing stepper counts servings and the photo's grams show as a number of them; the item's grams are the photo's, never rescaled. With no photo and no words `suggestFromRecipe` makes the one item by hand, as `suggestNamed` does for a renamed item. A model that names the dish differently leaves the normal breakdown in place, so a miss costs the feature and nothing else. The reading is part of `MealSource`, so Update reuses it and the 48-hour cache keeps it with the photos.
 
 **Words that refer back.** With words ("en till skorpa", "samma lunch som igår"), `loadEarlier` (features/earlier.ts) sends the last week's meals, at most 12, with the request (`Earlier` in core/ports.ts). The meal being edited is left out, so its own words cannot refer to it. The prompt lists each meal under a letter and a time in plain words ("Meal B, today 08:05: B1 Kardemummaskorpa 25 g; B2 Bregott 5 g") and the model marks an item as a repeat of B1. Letters per meal and words for the day came from testing: with a running number and dates, the model pointed at the wrong item and took today's lunch for yesterday's. Core then copies the earlier item instead of linking its name again (`repeated` in suggest-meal.ts), so a repeat is exactly what was logged, with the model's amount (the earlier weight times how many now). A dish is copied as a new dish of its own, so editing one meal never changes the other. An earlier item that never had a food is looked up by its name like any other. Photos alone get no earlier meals, since only words can refer back. A week of meals is a few hundred tokens, a fraction of a cent.
 
@@ -162,6 +166,7 @@ The picker also has two buttons for the exact package. Scan barcode switches the
 - `FoodDatabase`: search names in a language, fetch foods by id. Implemented over SQLite in the app.
 - `ProductSource`: package reading or barcode in, products out. Open Food Facts first. `LabelReader`: label photo in, printed values out, backed by a model call.
 - `RecipeDecomposer`: dish name in, ingredient list out. Backed by a model call.
+- `RecipeReader`: text from a recipe page, or screenshots of one, in; the recipe (title, servings, ingredients in grams) out. Backed by a model call.
 
 The adapters live in `packages/providers`, apart from core because they talk to the network, and apart from the app because the benchmark uses them too. The prompts sit beside the adapters and are shared by all of them, so swapping models never changes the question asked, and the benchmark measures exactly what the app sends. Calls use JSON-schema output so the reply can be parsed reliably, and temperature 0, because the same photo should give the same answer.
 
