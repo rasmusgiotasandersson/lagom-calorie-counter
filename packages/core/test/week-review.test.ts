@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { summaryFingerprint, weekOf, weekSummary, type Food, type LocalDay, type Lookup, type Meal, type NutrientVector, type WeekSummaryInput } from '../src';
+import { summaryFingerprint, weekOf, weekSummary, weekToDate, type Food, type LocalDay, type Lookup, type Meal, type NutrientVector, type WeekSummaryInput } from '../src';
 
 const food = (id: string, per100g: NutrientVector): Food => ({ id, source: 'user', names: { sv: id }, per100g });
 // Bread: 250 kcal, 9 g protein, 3 g fat, 45 g carbs, 6 g fibre, 1 g salt per 100 g. Cheese has no fibre or salt value.
 const foods = new Map([
   ['bread', food('bread', { ENERC_KCAL: 250, PROT: 9, FAT: 3, FASAT: 1, CHO: 45, FIBT: 6, NACL: 1 })],
+  ['rice', food('rice', { ENERC_KCAL: 130, PROT: 2.7, FAT: 0.3, CHO: 28, FIBT: 0.4, NACL: 0 })],
   ['cheese', food('cheese', { ENERC_KCAL: 350, PROT: 25, FAT: 28, FASAT: 18, CHO: 0 })],
 ]);
 const lookup: Lookup = { foods, recipes: new Map() };
@@ -97,5 +98,36 @@ describe('weekSummary', () => {
     const a = weekSummary(input({}));
     expect(summaryFingerprint(weekSummary(input({ target: 2500 })))).toBe(summaryFingerprint(a));
     expect(summaryFingerprint(weekSummary(input({ meals: week.map((d) => meal(d, [['bread', 600]])) })))).not.toBe(summaryFingerprint(a));
+  });
+});
+
+describe('weekToDate', () => {
+  const some = week.slice(0, 2);
+  it('counts every logged day, complete or not, and says when it is too early to mean much', () => {
+    const s = weekToDate(input({ meals: some.map((d) => meal(d, [['bread', 800]])), completed: new Set([some[0]!]) }));
+    expect(s.loggedDays).toBe(2);
+    expect(s.completeDays).toBe(1);
+    expect(s.representative).toBe(false);
+    expect(s.measures.length).toBeGreaterThan(0);
+  });
+  it('marks a shortfall as provisional while a logged day is not complete, and a share or an excess as final', () => {
+    const s = weekToDate(input({ meals: some.map((d) => meal(d, [['rice', 1500]])), completed: new Set([some[0]!]) }));
+    const by = new Map(s.measures.map((m) => [m.id, m]));
+    // 1950 kcal of rice has 6 g fibre against 3 g per MJ (about 24 g): a shortfall on an unfinished day.
+    expect(by.get('fibre')).toMatchObject({ status: 'low', provisional: true });
+    expect(by.get('carbs')).toMatchObject({ status: 'high', provisional: false });
+  });
+  it('is final when every logged day is complete, and representative from three days', () => {
+    const three = week.slice(0, 3);
+    const s = weekToDate(input({ meals: three.map((d) => meal(d, [['bread', 800]])), completed: new Set(three) }));
+    expect(s.representative).toBe(true);
+    expect(s.measures.every((m) => !m.provisional)).toBe(true);
+  });
+  it('averages over logged days, so an unlogged day does not lower it', () => {
+    const s = weekToDate(input({ meals: [meal(week[0]!, [['bread', 800]])], completed: new Set([week[0]!]) }));
+    expect(new Map(s.measures.map((m) => [m.id, m])).get('carbs')!.value).toBeCloseTo(72);
+  });
+  it('leaves the review as it was', () => {
+    expect(weekSummary(input({ completed: new Set(some) })).measures).toEqual([]);
   });
 });

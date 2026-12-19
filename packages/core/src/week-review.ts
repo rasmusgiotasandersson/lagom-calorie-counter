@@ -198,6 +198,58 @@ const SOURCES: Record<ReviewMeasure, { readonly nutrients: readonly NutrientId[]
   selenium: { nutrients: ['SE'], group: 'mineral' },
 };
 
+/**
+ * The measures over some meals eaten on `dayCount` days: each as a daily average, against its reference, with how much
+ * of the energy each is known for. Shared by the week in review (complete days) and the week so far (days with anything
+ * logged), so a reference or a rule is changed in one place.
+ */
+function measuresOver(
+  meals: readonly Meal[],
+  dayCount: number,
+  input: Pick<WeekSummaryInput, 'lookup' | 'sex' | 'ageYears'>,
+): { readonly measures: MeasureResult[]; readonly unknown: ReviewMeasure[] } {
+  const measures: MeasureResult[] = [];
+  const unknown: ReviewMeasure[] = [];
+  const totalKcal = meals.reduce((a, m) => a + (resolveMeal(m, input.lookup).nutrients.ENERC_KCAL ?? 0), 0);
+  if (dayCount === 0 || totalKcal <= 0) return { measures, unknown };
+  const kcalPerDay = totalKcal / dayCount;
+  const mj = (kcalPerDay * KJ_PER_KCAL) / 1000;
+  for (const id of Object.keys(SOURCES) as ReviewMeasure[]) {
+    const { nutrients, group, kcalPerG } = SOURCES[id];
+    // Per item, so that one food without the value does not hide it for a whole meal. A sum needs every part.
+    let amount = 0;
+    let knownKcal = 0;
+    const byFood = new Map<string, { name: string; amount: number }>();
+    for (const meal of meals)
+      for (const item of meal.items) {
+        const r = resolveItem(item, input.lookup);
+        const vs = nutrients.map((n) => (r.incomplete.has(n) ? undefined : r.nutrients[n]));
+        if (vs.some((v) => v === undefined)) continue;
+        const v = vs.reduce<number>((a, x) => a + x!, 0);
+        amount += v;
+        knownKcal += r.nutrients.ENERC_KCAL ?? 0;
+        const key = item.label.trim().toLowerCase();
+        byFood.set(key, { name: byFood.get(key)?.name ?? item.label.trim(), amount: (byFood.get(key)?.amount ?? 0) + v });
+      }
+    const sources = amount > 0 ? [...byFood.values()].sort((a, b) => b.amount - a.amount).slice(0, 3).map((f) => ({ name: f.name, share: f.amount / amount })) : [];
+    if (knownKcal < MIN_COVERAGE * totalKcal || knownKcal <= 0) {
+      unknown.push(id);
+      continue;
+    }
+    // Scaled up to all the energy, as if the foods without a value were like those with one.
+    const perDay = (amount * (totalKcal / knownKcal)) / dayCount;
+    const value = kcalPerG ? (100 * perDay * kcalPerG) / kcalPerDay : perDay;
+    const ref = reference(id, input.sex, input.ageYears, mj);
+    const status =
+      ref.ar !== undefined && value < ref.ar ? 'low'
+      : ref.low !== undefined && value < ref.low ? (ref.ar !== undefined ? 'under' : 'low')
+      : ref.high !== undefined && value > ref.high ? 'high'
+      : 'ok';
+    measures.push({ id, group, value, unit: kcalPerG ? 'E%' : (NUTRIENTS.find((d) => d.id === nutrients[0])!.unit as MeasureResult['unit']), ...ref, status, sources });
+  }
+  return { measures, unknown };
+}
+
 export function weekSummary(input: WeekSummaryInput): WeekSummary {
   const days = input.week.filter((d) => d >= input.firstDay);
   const inWeek = input.meals.filter((m) => days.includes(m.day));
@@ -209,46 +261,8 @@ export function weekSummary(input: WeekSummaryInput): WeekSummary {
 
   // Nutrients over complete days, with how much of the energy each is known for.
   const onComplete = resolved.filter(({ meal }) => input.completed.has(meal.day));
-  const totalKcal = onComplete.reduce((a, { r }) => a + (r.nutrients.ENERC_KCAL ?? 0), 0);
-  const measures: MeasureResult[] = [];
-  const unknown: ReviewMeasure[] = [];
-  if (complete.length >= MIN_COMPLETE_DAYS && totalKcal > 0) {
-    const kcalPerDay = totalKcal / complete.length;
-    const mj = (kcalPerDay * KJ_PER_KCAL) / 1000;
-    for (const id of Object.keys(SOURCES) as ReviewMeasure[]) {
-      const { nutrients, group, kcalPerG } = SOURCES[id];
-      // Per item, so that one food without the value does not hide it for a whole meal. A sum needs every part.
-      let amount = 0;
-      let knownKcal = 0;
-      const byFood = new Map<string, { name: string; amount: number }>();
-      for (const { meal } of onComplete)
-        for (const item of meal.items) {
-          const r = resolveItem(item, input.lookup);
-          const vs = nutrients.map((n) => (r.incomplete.has(n) ? undefined : r.nutrients[n]));
-          if (vs.some((v) => v === undefined)) continue;
-          const v = vs.reduce<number>((a, x) => a + x!, 0);
-          amount += v;
-          knownKcal += r.nutrients.ENERC_KCAL ?? 0;
-          const key = item.label.trim().toLowerCase();
-          byFood.set(key, { name: byFood.get(key)?.name ?? item.label.trim(), amount: (byFood.get(key)?.amount ?? 0) + v });
-        }
-      const sources = amount > 0 ? [...byFood.values()].sort((a, b) => b.amount - a.amount).slice(0, 3).map((f) => ({ name: f.name, share: f.amount / amount })) : [];
-      if (knownKcal < MIN_COVERAGE * totalKcal || knownKcal <= 0) {
-        unknown.push(id);
-        continue;
-      }
-      // Scaled up to all the energy, as if the foods without a value were like those with one.
-      const perDay = (amount * (totalKcal / knownKcal)) / complete.length;
-      const value = kcalPerG ? (100 * perDay * kcalPerG) / kcalPerDay : perDay;
-      const ref = reference(id, input.sex, input.ageYears, mj);
-      const status =
-        ref.ar !== undefined && value < ref.ar ? 'low'
-        : ref.low !== undefined && value < ref.low ? (ref.ar !== undefined ? 'under' : 'low')
-        : ref.high !== undefined && value > ref.high ? 'high'
-        : 'ok';
-      measures.push({ id, group, value, unit: kcalPerG ? 'E%' : (NUTRIENTS.find((d) => d.id === nutrients[0])!.unit as MeasureResult['unit']), ...ref, status, sources });
-    }
-  }
+  const { measures, unknown } =
+    complete.length >= MIN_COMPLETE_DAYS ? measuresOver(onComplete.map((x) => x.meal), complete.length, input) : { measures: [], unknown: [] };
 
   const foods = new Map<string, { name: string; grams: number; kcal: number }>();
   for (const { meal } of onComplete)
@@ -273,6 +287,42 @@ export function weekSummary(input: WeekSummaryInput): WeekSummary {
     measures,
     unknown,
     foods: [...foods.values()].sort((a, b) => b.kcal - a.kcal).slice(0, MAX_FOODS),
+  };
+}
+
+/**
+ * The week so far (spec: Week in review): the same measures as the review, for the current week, counting every day with
+ * anything logged, complete or not. For "is it enough" what is logged is a floor, so reaching a level counts, and falling
+ * short on a day not marked complete is not yet a verdict (`provisional`). It shows from the first day; `representative`
+ * says whether enough days are logged for the averages to mean much.
+ */
+export interface WeekToDate {
+  readonly weekStart: LocalDay;
+  readonly loggedDays: number;
+  readonly completeDays: number;
+  /** At least MIN_COMPLETE_DAYS days with anything logged. */
+  readonly representative: boolean;
+  readonly measures: readonly (MeasureResult & { readonly provisional: boolean })[];
+  readonly unknown: readonly ReviewMeasure[];
+}
+
+export function weekToDate(input: Omit<WeekSummaryInput, 'target' | 'trend'>): WeekToDate {
+  const days = input.week.filter((d) => d >= input.firstDay);
+  const inWeek = input.meals.filter((m) => days.includes(m.day) && m.deletedAt === undefined);
+  const kcalByDay = new Map<LocalDay, number>();
+  for (const m of inWeek) kcalByDay.set(m.day, (kcalByDay.get(m.day) ?? 0) + (resolveMeal(m, input.lookup).nutrients.ENERC_KCAL ?? 0));
+  const logged = [...kcalByDay].filter(([, k]) => k > 0).map(([d]) => d);
+  const { measures, unknown } = measuresOver(inWeek.filter((m) => logged.includes(m.day)), logged.length, input);
+  const allComplete = logged.every((d) => input.completed.has(d));
+  return {
+    weekStart: input.week[0]!,
+    loggedDays: logged.length,
+    completeDays: logged.filter((d) => input.completed.has(d)).length,
+    representative: logged.length >= MIN_COMPLETE_DAYS,
+    // Amounts below the recommended level are provisional while a logged day may be missing food; E% shares are not
+    // lowered by missing food as such, and an amount above its upper limit stands.
+    measures: measures.map((m) => ({ ...m, provisional: !allComplete && m.unit !== 'E%' && (m.status === 'low' || m.status === 'under') })),
+    unknown,
   };
 }
 
