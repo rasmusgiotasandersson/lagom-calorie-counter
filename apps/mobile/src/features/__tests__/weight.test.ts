@@ -15,19 +15,33 @@ describe('parseKg', () => {
 
 describe('chartModel', () => {
   const w = [{ day: '2026-11-20', kg: 80 }, { day: '2026-11-24', kg: 78 }];
-  const trend = [{ day: '2026-11-20', kg: 80 }, { day: '2026-11-22', kg: 79 }, { day: '2026-11-24', kg: 78.5 }];
-  it('is undefined without weigh-ins', () => expect(chartModel([], [], '2026-11-24', 100, 50)).toBeUndefined());
-  it('puts the first day at the left, today at the right, and heavier higher', () => {
-    const m = chartModel(w, trend, '2026-11-24', 100, 50)!;
+  const interval = { from: '2026-11-20', to: '2026-11-24' };
+  const fit = { startKg: 80.2, endKg: 78.4 };
+  it('is undefined without weigh-ins in the interval', () => {
+    expect(chartModel([], interval, undefined, 100, 50)).toBeUndefined();
+    expect(chartModel(w, { from: '2026-12-01', to: '2026-12-10' }, fit, 100, 50)).toBeUndefined();
+  });
+  it('puts the interval ends at the sides, heavier higher, and the line from end to end', () => {
+    const m = chartModel(w, interval, fit, 100, 50)!;
     expect(m.dots[0]!.x).toBe(0);
     expect(m.dots[1]!.x).toBe(100);
     expect(m.dots[0]!.y).toBeLessThan(m.dots[1]!.y);
-    expect(m.line).toHaveLength(2);
-    expect(m.dots.every((d) => d.y >= 0 && d.y <= 50)).toBe(true);
+    expect(m.line).toHaveLength(1);
+    expect(m.line[0]!.from.x).toBe(0);
+    expect(m.line[0]!.to.x).toBe(100);
+    expect(m.line[0]!.from.y).toBeLessThan(m.line[0]!.to.y);
+    expect([...m.dots, m.line[0]!.from, m.line[0]!.to].every((p) => p.y >= 0 && p.y <= 50)).toBe(true);
   });
-  it('shows only the last 90 days', () => {
-    const m = chartModel([{ day: '2020-01-01', kg: 90 }, { day: '2026-11-24', kg: 80 }], [], '2026-11-24', 100, 50)!;
-    expect(m.dots).toHaveLength(1);
-    expect(m.from).toBe('2026-08-27');
+  it('has no line without a fit', () => expect(chartModel(w, interval, undefined, 100, 50)!.line).toEqual([]));
+  it('shows only the weigh-ins within the interval, with the line reaching past the last one', () => {
+    const m = chartModel([...w, { day: '2026-10-01', kg: 90 }], { from: '2026-11-20', to: '2026-11-28' }, fit, 80, 50)!;
+    expect(m.dots).toHaveLength(2);
+    expect(m.dots[1]!.x).toBe(40);
+    expect(m.line[0]!.to.x).toBe(80);
+    expect(m.from).toBe('2026-11-20');
+  });
+  it('covers a one-day interval', () => {
+    const m = chartModel([w[0]!], { from: '2026-11-20', to: '2026-11-20' }, undefined, 100, 50)!;
+    expect(m.dots[0]!.x).toBe(0);
   });
 });

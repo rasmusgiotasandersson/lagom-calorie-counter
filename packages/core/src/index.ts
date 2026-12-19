@@ -19,3 +19,4 @@ export * from './plan';
 export * from './week-review';
 export * from './nutrient-rows';
 export * from './recipe-page';
+export * from './weight-trend';

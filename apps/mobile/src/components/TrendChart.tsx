@@ -7,8 +7,10 @@ import { spacing, useTheme } from './theme';
 
 interface Props {
   weights: readonly WeightEntry[];
-  trend: readonly { readonly day: LocalDay; readonly kg: number }[];
-  today: LocalDay;
+  from: LocalDay;
+  to: LocalDay;
+  /** The fitted line's values at `from` and `to`, when there is a fit. */
+  fit: { readonly startKg: number; readonly endKg: number } | undefined;
   label: string;
   dotsLabel: string;
   lineLabel: string;
@@ -18,12 +20,12 @@ const HEIGHT = 160;
 const DOT = 8;
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
-/** Weigh-ins as dots and the trend as a line, drawn from plain Views. */
-export function TrendChart({ weights, trend, today, label, dotsLabel, lineLabel }: Props) {
+/** Weigh-ins in an interval as dots and the fitted straight line, drawn from plain Views. */
+export function TrendChart({ weights, from, to, fit, label, dotsLabel, lineLabel }: Props) {
   const c = useTheme();
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.max(0, Math.floor(e.nativeEvent.layout.width)));
-  const m = width > 0 ? chartModel(weights, trend, today, width, HEIGHT) : undefined;
+  const m = width > 0 ? chartModel(weights, { from, to }, fit, width, HEIGHT) : undefined;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>

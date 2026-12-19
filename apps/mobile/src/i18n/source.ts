@@ -1020,8 +1020,8 @@ export const source = {
     note: 'Accessibility label (read aloud, not shown) of the button that removes one weigh-in from the list.',
   },
   'weight.chart.label': {
-    text: 'Weight chart: weigh-ins as dots and the trend as a line',
-    note: 'Accessibility label (read aloud, not shown) of the chart on the weight screen.',
+    text: 'Weight chart: weigh-ins as dots and a straight trend line fitted to them',
+    note: 'Accessibility label (read aloud, not shown) of the chart on the weight screen: the dots are individual weigh-ins in the chosen period, the line is a straight line fitted to them.',
   },
   'weight.chart.empty': {
     text: 'The chart appears after your first weigh-in.',
@@ -1032,8 +1032,68 @@ export const source = {
     note: 'Legend entry of the chart: the dots are individual weigh-ins. Plural noun, max 16 characters.',
   },
   'weight.chart.line': {
-    text: 'Trend',
-    note: 'Legend entry of the chart: the line is the smoothed weight trend. One word.',
+    text: 'Trend line',
+    note: 'Legend entry of the chart: the line is a straight line fitted to the weigh-ins of the chosen period. Max 16 characters.',
+  },
+  'weight.trend.down': {
+    text: 'Losing about {{week}} kg a week, {{month}} kg a month',
+    note: 'Main statement above the weight chart when the weigh-ins in the chosen period show a falling weight. {{week}} and {{month}} are positive numbers with one decimal formatted for the locale (the loss, so no minus sign). One line, may wrap to two.',
+  },
+  'weight.trend.up': {
+    text: 'Gaining about {{week}} kg a week, {{month}} kg a month',
+    note: 'Main statement above the weight chart when the weigh-ins in the chosen period show a rising weight. {{week}} and {{month}} are positive numbers with one decimal formatted for the locale. Same form as the losing sentence. One line, may wrap to two.',
+  },
+  'weight.trend.change': {
+    text: '{{change}} kg since {{date}}',
+    note: 'Second line under the weight statement: how much the fitted line changed over the chosen period. {{change}} is a signed number with one decimal formatted for the locale, e.g. "-2.3" or "+0.4"; {{date}} is the start of the period, e.g. "3 Nov". One short line.',
+  },
+  'weight.trend.range': {
+    text: 'Probably between {{low}} and {{high}} kg a week',
+    note: 'Muted line under the weight statement giving the uncertainty of the weekly pace as a range. {{low}} and {{high}} are positive numbers with one decimal formatted for the locale, in the direction of the loss or gain stated above. One line.',
+  },
+  'weight.trend.none': {
+    text: 'No clear change in weight since {{date}}',
+    note: 'Main statement above the weight chart when the weigh-ins in the chosen period do not show a direction. {{date}} is the start of the period, e.g. "3 Nov". One line, may wrap to two.',
+  },
+  'weight.trend.none.hint': {
+    text: 'The weigh-ins in this period are too scattered to show a direction',
+    note: 'Muted line under the \'no clear change\' statement saying why: day-to-day variation is larger than any change. Calm, one line, max about 60 characters.',
+  },
+  'weight.trend.tooFew': {
+    text: 'Too few weigh-ins in this period to show a trend: at least 3 over a week or more.',
+    note: 'Shown above the weight chart instead of a statement when the chosen period has fewer than 3 weigh-ins, or they span less than a week. One sentence.',
+  },
+  'weight.range.from': {
+    text: 'From {{date}}',
+    note: 'Label of the button on the weight screen that opens a calendar to choose the start of the period the trend is based on. {{date}} is a short date, e.g. "3 Nov". Max 20 characters.',
+  },
+  'weight.range.to': {
+    text: 'To {{date}}',
+    note: 'Label of the button that opens a calendar to choose the end of the period the trend is based on, when it is not today. {{date}} is a short date, e.g. "3 Dec". Max 20 characters.',
+  },
+  'weight.range.toToday': {
+    text: 'To today',
+    note: 'Label of the button that opens a calendar to choose the end of the period the trend is based on, when the end is today. Pairs with the \'From {{date}}\' button. Max 20 characters.',
+  },
+  'weight.range.reset': {
+    text: 'Reset',
+    note: 'Button on the weight screen that sets the period of the trend back to its default (from the start of the current goal until today). One word, imperative.',
+  },
+  'weight.range.pickFrom': {
+    text: 'Start of the period',
+    note: 'Heading of the calendar dialog opened by the \'From\' button: choose the first day of the period the weight trend is based on. Short noun phrase, max 30 characters.',
+  },
+  'weight.range.pickTo': {
+    text: 'End of the period',
+    note: 'Heading of the calendar dialog opened by the \'To\' button: choose the last day of the period the weight trend is based on. Short noun phrase, max 30 characters.',
+  },
+  'calendar.prevMonth': {
+    text: 'Previous month',
+    note: 'Accessibility label (read aloud, not shown) of the arrow in the calendar dialog that shows the month before.',
+  },
+  'calendar.nextMonth': {
+    text: 'Next month',
+    note: 'Accessibility label (read aloud, not shown) of the arrow in the calendar dialog that shows the month after.',
   },
   'weight.know.title': {
     text: 'Your energy needs',
