@@ -103,6 +103,8 @@ export interface RecognitionRequest {
   readonly hints: readonly string[];
   /** What a note may refer back to (recent meals, only with a note) and what the person usually has (also for a photo alone). */
   readonly earlier?: Earlier;
+  /** The title of the recipe the meal's dish was made from: the dish is listed as one composite item with exactly this name. */
+  readonly recipeTitle?: string;
 }
 
 export interface RecognitionResult {
@@ -207,6 +209,38 @@ export interface FoodDatabase {
   getMany(ids: readonly string[]): Promise<ReadonlyMap<string, Food>>;
 }
 
+/**
+ * A recipe as a model read it, from a page's text or from screenshots (spec: Core user flow, recipe from a link). The
+ * ingredients are for the whole recipe, in grams, in the state they have in the finished dish (cooked rice, not dry
+ * rice and water), the convention a dish's breakdown follows, so that their weight is the finished dish's weight and
+ * cooking loss never distorts the nutrients.
+ */
+export interface RecipeReading {
+  /** In the user's language; the dish is listed under exactly this name. */
+  readonly title: string;
+  /** How many servings the recipe makes, when it says so. */
+  readonly servings?: number;
+  readonly ingredients: readonly { readonly name: string; readonly grams: number }[];
+}
+
+/** What a reader is given: text taken from a page, or screenshots of the recipe, or both. */
+export interface RecipeReadRequest {
+  readonly text?: string;
+  readonly images?: readonly ImageInput[];
+  readonly locale: Locale;
+}
+
+export interface RecipeReadResult {
+  /** Absent when there is no recipe in what was given. */
+  readonly recipe?: RecipeReading;
+  readonly modelId: string;
+  readonly usage: TokenUsage;
+}
+
+export interface RecipeReader {
+  readRecipe(request: RecipeReadRequest): Promise<RecipeReadResult>;
+}
+
 /** Filling gaps: what the user remembers eating, in their own words and units, with optional photos. */
 export interface RecallRequest {
   readonly text: string;
@@ -214,6 +248,8 @@ export interface RecallRequest {
   readonly locale: Locale;
   readonly hints: readonly string[];
   readonly earlier?: Earlier;
+  /** The title of the recipe the meal's dish was made from: the dish is listed as one composite item with exactly this name. */
+  readonly recipeTitle?: string;
 }
 
 export interface RecallModel {

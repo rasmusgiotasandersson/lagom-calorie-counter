@@ -18,3 +18,4 @@ export * from './amounts';
 export * from './plan';
 export * from './week-review';
 export * from './nutrient-rows';
+export * from './recipe-page';

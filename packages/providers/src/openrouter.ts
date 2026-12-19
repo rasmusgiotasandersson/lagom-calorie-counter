@@ -29,6 +29,10 @@ import type {
   RecallModel,
   RecallRequest,
   RecipeDecomposer,
+  RecipeReadRequest,
+  RecipeReader,
+  RecipeReadResult,
+  RecipeReading,
   RecognitionRequest,
   RecognitionResult,
   RecognizedItem,
@@ -57,7 +61,10 @@ import {
   LEFTOVERS_SYSTEM_PROMPT,
   LABEL_SCHEMA,
   LABEL_SYSTEM_PROMPT,
+  RECIPE_SCHEMA,
   RECOGNITION_SCHEMA,
+  recipeReaderSystemPrompt,
+  recipeReaderUserText,
   activitySystemPrompt,
   decompositionSystemPrompt,
   decompositionUserText,
@@ -101,7 +108,7 @@ interface ChatResponse {
 
 const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, PortionEstimator, WeekReviewer {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, PortionEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -121,7 +128,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
         {
           role: 'user',
           content: [
-            { type: 'text', text: recognitionUserText(hints, note, earlier) },
+            { type: 'text', text: recognitionUserText(hints, note, earlier, request.recipeTitle) },
             imagePart(image),
             ...(request.more ?? []).map(imagePart),
           ],
@@ -141,6 +148,19 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
       DECOMPOSITION_SCHEMA,
     );
     return { ingredients: parseDecomposition(json), modelId, usage };
+  }
+
+  async readRecipe(request: RecipeReadRequest): Promise<RecipeReadResult> {
+    const images = request.images ?? [];
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: recipeReaderSystemPrompt(request.locale) },
+        { role: 'user', content: [{ type: 'text', text: recipeReaderUserText(request.text) }, ...images.map(imagePart)] },
+      ],
+      RECIPE_SCHEMA,
+    );
+    const recipe = parseRecipeReading(json);
+    return { ...(recipe ? { recipe } : {}), modelId, usage };
   }
 
   async link(request: Parameters<FoodLinker['link']>[0]): ReturnType<FoodLinker['link']> {
@@ -183,7 +203,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecallMod
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recallSystemPrompt(request.locale) },
-        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier) }, ...request.images.map(imagePart)] },
+        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier, request.recipeTitle) }, ...request.images.map(imagePart)] },
       ],
       itemSchema('food_recall', { amountFrom: true, packages: true, repeats: earlier !== undefined }),
     );
@@ -374,6 +394,15 @@ export function parseDecomposition(json: unknown): { name: string; grams: number
   return json.ingredients
     .filter((i): i is { name: string; grams: number } => isObj(i) && typeof i.name === 'string' && i.name.trim() !== '' && finite(i.grams) && i.grams > 0)
     .map((i) => ({ name: i.name.trim(), grams: i.grams }));
+}
+
+/** The recipe the model read; undefined when it found none or nothing usable. Servings are kept only when sensible. */
+export function parseRecipeReading(json: unknown): RecipeReading | undefined {
+  if (!isObj(json) || json.found !== true || !Array.isArray(json.ingredients)) return undefined;
+  const title = str(json.title);
+  const ingredients = json.ingredients.flatMap((i: unknown) => (isObj(i) && str(i.name) && finite(i.grams) && i.grams > 0 ? [{ name: str(i.name)!, grams: i.grams }] : []));
+  if (!title || !ingredients.length) return undefined;
+  return { title, ...(finite(json.servings) && json.servings > 0 ? { servings: Math.min(100, json.servings) } : {}), ingredients };
 }
 
 /** Estimates by position; a food without a usable energy figure gives nothing, and a negative or odd value is left out. */

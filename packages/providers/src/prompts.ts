@@ -124,8 +124,12 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
   return out;
 }
 
-export function recognitionUserText(hints: readonly string[], note?: string, earlier?: Earlier): string {
-  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`] : []), ...earlierText(earlier, !!note)];
+/** Tells the model which dish the recipe is, so that it lists it under exactly the recipe's title. */
+export const recipeTitleText = (title: string): string =>
+  `The dish was made from the recipe ${quoted(title)}. List it as exactly one composite item named exactly ${quoted(title)}, with kind composite, and judge its weight like any other food; everything else on the plate is listed as usual.`;
+
+export function recognitionUserText(hints: readonly string[], note?: string, earlier?: Earlier, recipeTitle?: string): string {
+  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`] : []), ...earlierText(earlier, !!note), ...(recipeTitle ? [recipeTitleText(recipeTitle)] : [])];
   if (hints.length === 0) return ask.join('\n');
   return [
     ...ask,
@@ -180,10 +184,11 @@ export function recallSystemPrompt(locale: Locale): string {
   ].join('\n');
 }
 
-export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier): string {
+export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier, recipeTitle?: string): string {
   return [
     `What the person wrote:\n${text.trim() || '(no text, see the photos)'}`,
     ...(hasEarlier(earlier, text.trim() !== '') ? [earlierText(earlier, text.trim() !== '').join('\n')] : []),
+    ...(recipeTitle ? [recipeTitleText(recipeTitle)] : []),
     ...(hints.length ? [`For reference, the person often logs: ${hints.join('; ')}. These are hints for naming only.`] : []),
   ].join('\n\n');
 }
@@ -354,6 +359,47 @@ export const DECOMPOSITION_SCHEMA = {
     additionalProperties: false,
     required: ['ingredients'],
     properties: {
+      ingredients: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name', 'grams'],
+          properties: { name: { type: 'string' }, grams: { type: 'number' } },
+        },
+      },
+    },
+  },
+} as const;
+
+export function recipeReaderSystemPrompt(locale: Locale): string {
+  const language = languageName(locale);
+  return [
+    'You read a recipe for a nutrition-tracking app, from the text of a web page and/or screenshots of a recipe. The text may contain navigation, comments and advertising around the recipe; read only the recipe.',
+    '- found: false, with an empty title, servings 0 and no ingredients, when there is no recipe to read. Otherwise true.',
+    `- title: the dish's short everyday name in ${language}, without the site name and without adjectives like "best" or "easy".`,
+    '- servings: the number of servings the recipe makes, as the recipe states it (for "makes 4 portions", 4). A range takes its lower number. 0 when it does not say; never invent one.',
+    `- ingredients: for the WHOLE recipe, each with a name in ${language} as a food composition database would list it (e.g. "pasta, cooked", "olive oil", "cream 13% fat") and its weight in grams. Convert every unit (dl, msk, tsk, cups, pieces, cloves) to grams using the usual density or size of that food. Use exactly the quantities the recipe gives and never adjust them.`,
+    '  Name and weigh each ingredient in the state it has in the FINISHED dish. Dry rice or pasta that is boiled in the recipe is listed as the boiled food at its boiled weight, so that the listed grams add up to the weight of the finished dish. An ingredient that is only a garnish "to taste" with no amount gets a small typical amount. Leave out water that is only used for boiling and drained, and anything inedible.',
+    'Answer with JSON only, matching the schema.',
+  ].join('\n');
+}
+
+export function recipeReaderUserText(text?: string): string {
+  return text?.trim() ? `Read the recipe from this page text:\n\n${text.trim()}` : 'Read the recipe in the screenshots.';
+}
+
+export const RECIPE_SCHEMA = {
+  name: 'recipe_reading',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['found', 'title', 'servings', 'ingredients'],
+    properties: {
+      found: { type: 'boolean' },
+      title: { type: 'string' },
+      servings: { type: 'number' },
       ingredients: {
         type: 'array',
         items: {

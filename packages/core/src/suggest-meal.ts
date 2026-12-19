@@ -22,7 +22,7 @@ import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
 import { labelPer100, packageAmount, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
@@ -48,7 +48,7 @@ export interface SuggestDeps {
 }
 
 export interface ModelCall {
-  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label' | 'link' | 'estimate' | 'review';
+  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'activity' | 'label' | 'link' | 'estimate' | 'review' | 'recipe';
   readonly modelId: string;
   readonly usage: TokenUsage;
 }
@@ -111,8 +111,28 @@ export interface PackageHelp {
 /** What resolving names to foods needs: everything but the photo model. */
 export type ResolveDeps = Omit<SuggestDeps, 'vision'>;
 
-export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest, help: PackageHelp = {}): Promise<MealSuggestion> {
-  return resolveSuggestion(deps, await deps.vision.recognize(request), request.locale, 'recognize', request.note, help, request.earlier);
+export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest, help: PackageHelp = {}, recipe?: RecipeReading): Promise<MealSuggestion> {
+  const asked = recipe ? { ...request, recipeTitle: recipe.title } : request;
+  return resolveSuggestion(deps, await deps.vision.recognize(asked), request.locale, 'recognize', request.note, help, request.earlier, recipe);
+}
+
+/** What the recipe's whole finished dish weighs: its ingredients are in the state they have in the dish. */
+export const recipeTotalGrams = (recipe: RecipeReading): number => recipe.ingredients.reduce((sum, i) => sum + i.grams, 0);
+
+/** What one serving of the recipe weighs, rounded to a tenth; the whole recipe when it states no servings. */
+export function recipeServingGrams(recipe: RecipeReading): number {
+  const total = recipeTotalGrams(recipe);
+  return Math.round((recipe.servings !== undefined && recipe.servings > 0 ? total / recipe.servings : total) * 10) / 10;
+}
+
+/**
+ * A recipe read from a page or screenshots, with no photo and no words: one item named by its title, one serving of it
+ * (the whole recipe when it states no servings), taking the recipe's ingredients like a photographed dish does.
+ */
+export async function suggestFromRecipe(deps: ResolveDeps, recipe: RecipeReading, locale: Locale): Promise<MealSuggestion> {
+  const named: RecognitionResult = { items: [{ name: recipe.title, grams: Math.round(recipeServingGrams(recipe)), confidence: 1, kind: 'composite', amountFrom: 'stated' }], modelId: '', usage: { inputTokens: 0, outputTokens: 0 } };
+  const s = await resolveSuggestion(deps, named, locale, 'recall', undefined, {}, undefined, recipe);
+  return { ...s, calls: s.calls.slice(1) }; // the first is the recognition that never happened
 }
 
 /**
@@ -127,8 +147,9 @@ export async function suggestNamed(deps: ResolveDeps, item: { readonly name: str
 }
 
 /** The same suggestion from the user's own words (spec: Day completion, filling gaps). */
-export async function suggestFromRecall(deps: ResolveDeps & { readonly recall: RecallModel }, request: RecallRequest, help: PackageHelp = {}): Promise<MealSuggestion> {
-  return resolveSuggestion(deps, await deps.recall.recall(request), request.locale, 'recall', request.text, help, request.earlier);
+export async function suggestFromRecall(deps: ResolveDeps & { readonly recall: RecallModel }, request: RecallRequest, help: PackageHelp = {}, recipe?: RecipeReading): Promise<MealSuggestion> {
+  const asked = recipe ? { ...request, recipeTitle: recipe.title } : request;
+  return resolveSuggestion(deps, await deps.recall.recall(asked), request.locale, 'recall', request.text, help, request.earlier, recipe);
 }
 
 /** Own products first: they are confirmed, instant and work offline. A failing lookup is the same as finding nothing. */
@@ -421,7 +442,7 @@ function repeated(deps: ResolveDeps, from: EarlierItem, item: MealItem, grams: n
   return { item: { ...copy, ref: { kind: 'recipe', recipeId: recipe.id } }, recipe };
 }
 
-async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier): Promise<MealSuggestion> {
+async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier, recipe?: RecipeReading): Promise<MealSuggestion> {
   const note = userText?.trim();
   const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
   // Words and photos are two ways to say what was eaten; whether it is logged afterwards is the caller's to mark.
@@ -444,6 +465,10 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     const f = learnedFactor(past, item, recognition.modelId, prior);
     return f === undefined ? item : { ...item, grams: Math.round(item.suggested.grams * f) };
   };
+
+  /** The one item that takes the recipe's ingredients: the first composite named exactly by its title (the model was told it). */
+  const recipeTitle = recipe?.title.trim().toLowerCase();
+  let recipeAt: number | undefined;
 
   // First what each item is made of, then all names are linked to foods at once, in a single call for the whole meal.
   const drafts = await Promise.all(
@@ -481,6 +506,11 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       if ((kind === 'primitive' || pack) && !printed) return { item, extra };
       if (!pack) item = learn(item, i);
       const candidates = await findFoods(deps.foods, item.label, locale);
+      if (recipe && recipeAt === undefined && kind === 'composite' && !pack && item.label.trim().toLowerCase() === recipeTitle) {
+        recipeAt = i;
+        // As given: the recipe machinery scales its ingredients by proportion to the item's amount.
+        return { item, extra, ingredients: recipe.ingredients.map((x) => ({ name: x.name, grams: x.grams })), candidates };
+      }
       try {
         const d = await dishIngredients(deps, item.label, item.grams, locale, note, printed, calls);
         if (d.own) {
@@ -552,6 +582,9 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     if (known !== undefined && known > 0 && r.pieces !== undefined && r.pieces > 0 && item.grams > 0) {
       const grams = r.amountFrom === 'stated' ? item.grams : Math.round(r.pieces * known * 10) / 10;
       return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: known } } };
+    }
+    if (recipe && i === recipeAt && recipe.servings !== undefined && recipe.servings > 0 && item.ref?.kind === 'recipe') {
+      return { ...s, item: { ...item, unit: { kind: 'portion' as const, grams: recipeServingGrams(recipe) } } };
     }
     const unit = unitFor(item.grams, r, repeatedUnit);
     return { ...s, item: unit ? { ...item, unit } : item };

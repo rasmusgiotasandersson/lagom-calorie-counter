@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameMatchScore, suggestFromRecall, suggestMeal, suggestNamed, unitFor, type Food, type FoodDatabase, type FoodLinker, type Product, type SuggestDeps } from '../src';
+import { nameMatchScore, suggestFromRecall, suggestFromRecipe, type RecipeReading, type RecognitionRequest, suggestMeal, suggestNamed, unitFor, type Food, type FoodDatabase, type FoodLinker, type Product, type SuggestDeps } from '../src';
 
 const food = (id: string, sv: string): Food => ({ id, source: 'lmv', names: { sv }, per100g: { ENERC_KCAL: 100 } });
 const catalog = [food('lmv:1', 'Potatis kokt'), food('lmv:2', 'Köttbullar nöt stekta'), food('lmv:3', 'Gräddsås'), food('lmv:4', 'Lingonsylt'), food('lmv:5', 'Pasta kokt'), food('lmv:6', 'Köttfärssås')];
@@ -368,5 +368,73 @@ describe('units: what one step of an amount is', () => {
   it('measures the unit on the final grams, after the correction', async () => {
     const s = await suggestMeal(deps({ vision: { modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ name: 'kokt potatis', grams: 100, confidence: 1, kind: 'primitive', pieces: 2 }] }; } } }), request);
     expect(s.items[0]!.item).toMatchObject({ grams: 112, unit: { kind: 'piece', grams: 56 } });
+  });
+});
+
+describe('a dish from a recipe', () => {
+  const recipe: RecipeReading = { title: 'Pasta med sås', servings: 4, ingredients: [{ name: 'pasta kokt', grams: 400 }, { name: 'köttfärssås', grams: 200 }, { name: 'parmesan', grams: 20 }] };
+  const seen: RecognitionRequest[] = [];
+  const withDish = (name: string) =>
+    deps({
+      vision: {
+        modelId: 'v',
+        async recognize(r) {
+          seen.push(r);
+          return { modelId: 'v', usage, items: [{ name, grams: 300, confidence: 0.8, kind: 'composite' }] };
+        },
+      },
+      decomposer: {
+        async decompose() {
+          throw new Error('decomposer must not be called');
+        },
+      },
+    });
+
+  it('takes the recipe ingredients without a breakdown call, with one serving as the unit', async () => {
+    const s = await suggestMeal(withDish(' pasta MED sås '), request, {}, recipe);
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize']);
+    expect(s.recipes).toHaveLength(1);
+    expect(s.recipes[0]!.ingredients).toEqual([{ foodId: 'lmv:5', grams: 400 }, { foodId: 'lmv:6', grams: 200 }]);
+    expect(s.items[0]!.item).toMatchObject({ grams: 336, ref: { kind: 'recipe', recipeId: s.recipes[0]!.id }, unit: { kind: 'portion', grams: 155 } });
+    expect(s.items[0]!.missing).toEqual([{ name: 'parmesan', grams: 20 }]);
+    expect(s.unmatchedIngredients).toEqual(['parmesan']);
+  });
+
+  it('keeps the unit as computed without servings', async () => {
+    const { servings: _, ...noServings } = recipe;
+    const s = await suggestMeal(withDish('Pasta med sås'), request, {}, noServings);
+    expect(s.items[0]!.item.unit).toEqual({ kind: 'portion', grams: 336 });
+    expect(s.recipes).toHaveLength(1);
+  });
+
+  it('breaks the dish down as usual when no item has the title', async () => {
+    let called = 0;
+    const d = { ...withDish('Pasta carbonara'), decomposer: { async decompose() { called++; return { modelId: 'd', usage, ingredients: [{ name: 'pasta kokt', grams: 300 }] }; } } };
+    const s = await suggestMeal(d, request, {}, recipe);
+    expect(called).toBe(1);
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'decompose']);
+    expect(s.recipes[0]!.ingredients).toEqual([{ foodId: 'lmv:5', grams: 300 }]);
+    expect(s.items[0]!.item.unit?.grams).toBe(336);
+  });
+
+  it('tells the model which recipe it is, for photos and for words', async () => {
+    seen.length = 0;
+    await suggestMeal(withDish('Pasta med sås'), request, {}, recipe);
+    expect(seen[0]!.recipeTitle).toBe('Pasta med sås');
+    expect(request).not.toHaveProperty('recipeTitle');
+    let asked: string | undefined;
+    const recall = { async recall(r: { recipeTitle?: string }) { asked = r.recipeTitle; return { modelId: 'v', usage, items: [{ name: 'Pasta med sås', grams: 250, confidence: 0.8, kind: 'composite' as const, amountFrom: 'words' as const }] }; } };
+    const s = await suggestFromRecall({ ...withDish('x'), recall }, { text: 'pasta', images: [], locale: 'sv', hints: [] }, {}, recipe);
+    expect(asked).toBe('Pasta med sås');
+    expect(s.items[0]!.item.unit).toEqual({ kind: 'portion', grams: 155 });
+  });
+
+  it('suggestFromRecipe gives one serving of the recipe, saved as a recipe', async () => {
+    const s = await suggestFromRecipe(withDish('x'), recipe, 'sv');
+    expect(s.items).toHaveLength(1);
+    expect(s.calls).toEqual([]);
+    expect(s.items[0]!.item).toMatchObject({ label: 'Pasta med sås', grams: 155, ref: { kind: 'recipe' }, unit: { kind: 'portion', grams: 155 } });
+    expect(s.recipes[0]!.name).toBe('Pasta med sås');
+    expect(s.items[0]!.missing).toEqual([{ name: 'parmesan', grams: 20 }]);
   });
 });

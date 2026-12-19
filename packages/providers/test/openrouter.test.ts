@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseLeftovers, parseLinks, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseLeftovers, parseLinks, parseRecipeReading, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -218,5 +218,44 @@ describe('parseWeekAdvice', () => {
   });
   it('refuses an answer with no advice', () => {
     expect(() => parseWeekAdvice({ wentWell: [], consider: [] })).toThrow(ProviderError);
+  });
+});
+
+describe('recipe reading', () => {
+  it('parses a found recipe, dropping unusable ingredients and capping servings', () => {
+    expect(parseRecipeReading({ found: true, title: ' Pasta ', servings: 4, ingredients: [{ name: 'pasta, cooked', grams: 600 }, { name: '', grams: 5 }, { name: 'salt', grams: 0 }, { name: 'cream', grams: 'x' }] })).toEqual({ title: 'Pasta', servings: 4, ingredients: [{ name: 'pasta, cooked', grams: 600 }] });
+    expect(parseRecipeReading({ found: true, title: 'A', servings: 500, ingredients: [{ name: 'x', grams: 1 }] })?.servings).toBe(100);
+    expect(parseRecipeReading({ found: true, title: 'A', servings: 0, ingredients: [{ name: 'x', grams: 1 }] })).not.toHaveProperty('servings');
+  });
+  it('gives none when not found, untitled or without usable ingredients', () => {
+    expect(parseRecipeReading({ found: false, title: '', servings: 0, ingredients: [] })).toBeUndefined();
+    expect(parseRecipeReading({ found: true, title: '', servings: 2, ingredients: [{ name: 'x', grams: 1 }] })).toBeUndefined();
+    expect(parseRecipeReading({ found: true, title: 'A', servings: 2, ingredients: [{ name: 'x', grams: -1 }] })).toBeUndefined();
+    expect(parseRecipeReading('nope')).toBeUndefined();
+  });
+  it('sends the page text or screenshots with the reader prompt and returns the recipe', async () => {
+    const seen: { body?: any } = {};
+    const content = '{"found":true,"title":"Soppa","servings":2,"ingredients":[{"name":"vatten","grams":300}]}';
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content } }], usage: {} }, seen) });
+    const r = await model.readRecipe({ text: 'Title: Soppa', images: [image], locale: 'sv' });
+    expect(r.recipe).toEqual({ title: 'Soppa', servings: 2, ingredients: [{ name: 'vatten', grams: 300 }] });
+    expect(seen.body.messages[0].content).toContain('Swedish');
+    expect(seen.body.messages[0].content).toContain('FINISHED dish');
+    expect(seen.body.messages[1].content[0].text).toContain('Title: Soppa');
+    expect(seen.body.messages[1].content[1].image_url.url).toBe('data:image/jpeg;base64,AAAA');
+    expect(seen.body.response_format.json_schema.name).toBe('recipe_reading');
+    const none = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content: '{"found":false,"title":"","servings":0,"ingredients":[]}' } }] }) });
+    expect((await none.readRecipe({ images: [image], locale: 'en' })).recipe).toBeUndefined();
+  });
+  it('tells the recognizer and the recall which recipe the dish is', async () => {
+    const line = 'The dish was made from the recipe "Pasta \'x\'". List it as exactly one composite item named exactly "Pasta \'x\'", with kind composite';
+    expect(recognitionUserText([], undefined, undefined, 'Pasta "x"')).toContain(line);
+    expect(recallUserText('pasta', [], undefined, 'Pasta "x"')).toContain(line);
+    expect(recognitionUserText([], undefined)).not.toContain('recipe');
+    const seen: { body?: any } = {};
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content: '{"items":[]}' } }] }, seen) });
+    await model.recognize({ image, locale: 'sv', hints: [], recipeTitle: 'Soppa' });
+    expect(seen.body.messages[1].content[0].text).toContain('"Soppa"');
+    expect(seen.body.response_format.json_schema.name).toBe('food_recognition');
   });
 });
