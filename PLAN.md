@@ -4,9 +4,9 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-## Next
+- #18 Paste a recipe page's URL when scanning a plate, so the dish is broken down from that recipe (Rasmus, 2026-12-19, "killer feature"). Decided 2026-12-19 (Rasmus): paste a URL, no share-sheet target; when the page cannot be fetched or read, screenshots of the recipe are the primary fallback, the model's own breakdown the last. The recipe's servings are the unit: the model estimates what one serving weighs cooked, and the photo's gram estimate divided by that is the number of servings eaten (Rasmus, 2026-12-19); without a stated serving count the dish is the whole recipe, scaled by weight (agent's proposal) (Rasmus). → [plan](plans/18-recipe-from-url.md)
 
-1. #18 Paste a recipe page's URL when scanning a plate, so the dish is broken down from that recipe (Rasmus, 2026-12-19, "killer feature"). Decided 2026-12-19 (Rasmus): paste a URL, no share-sheet target; when the page cannot be fetched or read, screenshots of the recipe are the primary fallback, the model's own breakdown the last. The recipe's servings are the unit: the model estimates what one serving weighs cooked, and the photo's gram estimate divided by that is the number of servings eaten (Rasmus, 2026-12-19); without a stated serving count the dish is the whole recipe, scaled by weight (agent's proposal) (Rasmus).
+## Next
 
 ## Waiting on
 
