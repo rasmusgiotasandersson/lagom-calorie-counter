@@ -22,3 +22,6 @@ export const getPendingPhoto = (): PendingPhoto | null => pending;
 export const clearPendingPhoto = (): void => {
   pending = null;
 };
+
+/** The photos as a package's small print needs them. */
+export const detailsOf = (photos: readonly PendingPhoto[]) => photos.map((p) => ({ base64: p.detail ?? p.base64, mimeType: p.mimeType }));

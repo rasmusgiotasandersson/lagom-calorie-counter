@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 're
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DEFAULT_DAY_PREFS, addDays, dayOf, defaultPortion, productName, withEstimatedServing, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe } from '@scc/core';
+import { DEFAULT_DAY_PREFS, addDays, dayOf, defaultPortion, productName, withEstimatedServing, type Food, type LocalDay, type Lookup, type Meal, type MealSuggestion, type Recipe, type RecipeReading } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets } from '../data';
 import { Button } from '../components/Button';
@@ -29,14 +29,19 @@ import { keepSource } from '../features/photo-cache';
 import { newSource, withWords } from '../features/rerecognize';
 import { withAllNutrients } from '../features/complete-products';
 import { useRecognize, useRerecognition } from '../features/use-recognition';
+import { useReadRecipe } from '../features/use-recipe';
 import { EMPTY_LOOKUP } from '../features/totals';
 import { useProducts } from '../features/use-products';
 
-type Phase = { name: 'compose' } | { name: 'loading' } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
+/** Screenshots of one recipe: a long page takes several. */
+const MAX_RECIPE_SHOTS = 6;
+
+type Phase = { name: 'compose' } | { name: 'loading'; reading?: true } | { name: 'error'; kind: SuggestErrorKind } | { name: 'ready'; recognisedNothing: boolean };
 
 /**
  * Logging a meal: photos and words (at least one of them), then the suggestion to edit and save, laid out as a saved
- * meal is. Photos and words are composed first and sent with Estimate. A changed text offers Update, which asks the model anew from the same photos; a renamed item is resolved
+ * meal is. A link to the recipe (or screenshots of it, when the page cannot be read) makes the dish come from that
+ * recipe; it is read on Estimate only, being a paid call. Photos and words are composed first and sent with Estimate. A changed text offers Update, which asks the model anew from the same photos; a renamed item is resolved
  * alone. A scanned product skips the model; an unknown barcode asks for photos of the package. A meal for a day that
  * has passed is marked as filled in afterwards when saved (spec: Day completion), whether it came from words or photos.
  */
@@ -55,6 +60,20 @@ export default function Review() {
     return photo ? [photo] : [];
   });
   const [scanned] = useState(getPendingPackage);
+  // The recipe's link and screenshots, and the reading made from exactly them; changing either drops the reading.
+  const [recipeUrl, setRecipeUrlState] = useState('');
+  const [recipeShots, setRecipeShotsState] = useState<readonly PendingPhoto[]>([]);
+  const [recipe, setRecipe] = useState<RecipeReading | null>(null);
+  const [recipeProblem, setRecipeProblem] = useState(false);
+  const setRecipeUrl = (url: string) => {
+    setRecipeUrlState(url);
+    setRecipe(null);
+    setRecipeProblem(false);
+  };
+  const setRecipeShots = (shots: readonly PendingPhoto[]) => {
+    setRecipeShotsState(shots);
+    setRecipe(null);
+  };
   const [state, dispatch] = useReducer(editorReducer, undefined, () => initialState());
   const [lookup, setLookup] = useState<Lookup>(EMPTY_LOOKUP);
   const [saving, setSaving] = useState(false);
@@ -73,6 +92,7 @@ export default function Review() {
   const products = useProducts(dispatch, onFoodPicked);
   const loadProducts = products.load;
   const recognize = useRecognize();
+  const readRecipe = useReadRecipe();
   const rec = useRerecognition(state, dispatch, async (s) => {
     const l = await loadLookup(data, [{ ...base.current!, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
     setLookup((before) => mergeLookup(before, l));
@@ -103,10 +123,25 @@ export default function Review() {
 
   const analyze = useCallback(async () => {
     const words = note.trim();
-    if (!photos[0] && !words) return setPhase({ name: 'compose' });
+    const link = recipeUrl.trim();
+    const hasRecipe = link !== '' || recipeShots.length > 0;
+    if (!photos[0] && !words && !hasRecipe) return setPhase({ name: 'compose' });
     setPhase({ name: 'loading' });
     try {
-      const source = newSource({ photos, note: words, ...(scanned ? { barcode: scanned.barcode } : {}) });
+      let read = recipe;
+      if (!read && hasRecipe) {
+        setPhase({ name: 'loading', reading: true });
+        read = await readRecipe({ url: link, shots: recipeShots });
+        if (!read) {
+          // Nothing is estimated from a recipe that could not be read; screenshots are offered instead.
+          setRecipeProblem(true);
+          return setPhase({ name: 'compose' });
+        }
+        setRecipe(read);
+        setRecipeProblem(false);
+        setPhase({ name: 'loading' });
+      }
+      const source = newSource({ photos, note: words, ...(scanned ? { barcode: scanned.barcode } : {}), ...(read ? { recipe: read } : {}) });
       const suggestion = await recognize(source);
       begin(source, suggestion.items.map((i) => i.item.label));
       await present(suggestion);
@@ -114,7 +149,7 @@ export default function Review() {
       console.warn('Recognition failed:', e); // the message shown is generic; the dev log tells which
       setPhase({ name: 'error', kind: classifyError(e) });
     }
-  }, [recognize, begin, note, photos, scanned, present]);
+  }, [recognize, readRecipe, begin, note, photos, scanned, present, recipeUrl, recipeShots, recipe]);
 
   useEffect(() => {
     if (started.current) return;
@@ -145,8 +180,8 @@ export default function Review() {
   }, [scanned, present]);
 
   const renaming = useRenaming(dispatch, (s) => base.current && loadLookup(data, [{ ...base.current, items: s.items.map((i) => i.item) }], s.recipes).then((l) => setLookup((before) => mergeLookup(before, l))));
-  // A new meal is unsaved from the first photo or word.
-  const guard = useDiscardGuard(phase.name !== 'compose' || photos.length > 0 || note.trim() !== '');
+  // A new meal is unsaved from the first photo, word, link or screenshot.
+  const guard = useDiscardGuard(phase.name !== 'compose' || photos.length > 0 || note.trim() !== '' || recipeUrl.trim() !== '' || recipeShots.length > 0);
 
   const store = async (typed: boolean) => {
     if (!base.current) return;
@@ -203,7 +238,23 @@ export default function Review() {
           multiline
           placeholder={t('compose.placeholder')}
         />
-        <Button title={t('compose.estimate')} disabled={photos.length === 0 && note.trim() === ''} onPress={() => void analyze()} />
+        <Field
+          label={t('compose.recipe.label')}
+          value={recipeUrl}
+          onChangeText={setRecipeUrl}
+          placeholder={t('compose.recipe.placeholder')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+        />
+        {recipeProblem ? <Text style={{ color: c.danger }}>{t(recipeUrl.trim() ? 'compose.recipe.problem.link' : 'compose.recipe.problem.shots')}</Text> : null}
+        {recipeProblem || recipeShots.length > 0 ? (
+          <View style={{ gap: spacing.sm }}>
+            {recipeProblem ? <Text style={{ color: c.muted }}>{t('compose.recipe.shots.hint')}</Text> : null}
+            <PhotoStrip photos={recipeShots} onChange={setRecipeShots} max={MAX_RECIPE_SHOTS} sources={['library']} />
+          </View>
+        ) : null}
+        <Button title={t('compose.estimate')} disabled={photos.length === 0 && note.trim() === '' && recipeUrl.trim() === '' && recipeShots.length === 0} onPress={() => void analyze()} />
       </ScrollView>
     );
   }
@@ -213,7 +264,7 @@ export default function Review() {
       <View style={[styles.center, { gap: spacing.lg }]}>
         {photos[0] ? <PhotoThumb photo={photos[0]} height={180} /> : null}
         <ActivityIndicator color={c.primary} />
-        <Text style={{ color: c.text, fontSize: 16 }}>{t(photos.length ? 'capture.analyzing' : 'recall.analyzing')}</Text>
+        <Text style={{ color: c.text, fontSize: 16 }}>{t(phase.reading ? 'compose.recipe.reading' : photos.length ? 'capture.analyzing' : 'recall.analyzing')}</Text>
       </View>
     );
   }

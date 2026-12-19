@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { Keyboard } from 'react-native';
-import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestMeal, suggestNamed, type Locale, type MealSuggestion } from '@scc/core';
+import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestFromRecipe, suggestMeal, suggestNamed, type Locale, type MealSuggestion } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
@@ -79,10 +79,14 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       // What they usually have supersedes the bare names they used to be hinted with.
       const hints: readonly string[] = [];
       const images = source.photos.map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
+      const { recipe } = source;
+      // A recipe alone (no photo, no words) is one serving of it.
       const suggestion =
         images[0]
-          ? await suggestMeal({ ...deps, vision: model }, { image: images[0], more: images.slice(1), locale, hints, packages: true, ...(note ? { note } : {}), ...more }, help)
-          : await suggestFromRecall({ ...deps, recall: model }, { text: note, images, locale, hints, ...more }, help);
+          ? await suggestMeal({ ...deps, vision: model }, { image: images[0], more: images.slice(1), locale, hints, packages: true, ...(note ? { note } : {}), ...more }, help, recipe)
+          : recipe && !note.trim()
+            ? await suggestFromRecipe(deps, recipe, locale)
+            : await suggestFromRecall({ ...deps, recall: model }, { text: note, images, locale, hints, ...more }, help, recipe);
       // Tokens are spent whether or not the meal gets saved, and the items already point at the estimates: both kept now.
       await keepResult(data, suggestion, locale);
       return suggestion;

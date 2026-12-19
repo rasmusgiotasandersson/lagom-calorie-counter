@@ -127,6 +127,30 @@ export const source = {
     text: 'An apple and a glass of milk',
     note: 'Example text shown faintly inside the empty text box, showing that plain words with rough amounts are enough. Use foods everyone everywhere eats, so it reads as an example rather than as a suggestion of what to eat.',
   },
+  'compose.recipe.label': {
+    text: 'Recipe link (optional)',
+    note: 'Label above a one-line text box on the logging screen where the user may paste the web address of the recipe the dish was made from, so the dish is broken down from that recipe. Max 32 characters.',
+  },
+  'compose.recipe.placeholder': {
+    text: 'https://…',
+    note: 'Example text shown faintly inside the empty recipe link box. A web address start; keep it as it is in every language.',
+  },
+  'compose.recipe.reading': {
+    text: 'Reading the recipe…',
+    note: 'Status text with a spinner while the AI model reads a recipe from a web page or screenshots, before it estimates the meal. Ends with an ellipsis character. Max 32 characters.',
+  },
+  'compose.recipe.problem.link': {
+    text: "Couldn't read a recipe from that page.",
+    note: 'Error line in red under the recipe link box when the page could not be opened or holds no recipe. One line, plain and not blaming the user.',
+  },
+  'compose.recipe.problem.shots': {
+    text: "Couldn't find a recipe in those screenshots.",
+    note: 'Error line in red under the recipe link box when screenshots of a recipe were read and held no recipe. One line, plain and not blaming the user.',
+  },
+  'compose.recipe.shots.hint': {
+    text: 'Add screenshots of the recipe instead',
+    note: 'Hint above a button for picking screenshots of a recipe from the photo library, shown when the recipe link did not work. Up to two lines.',
+  },
   'compose.estimate': {
     text: 'Estimate',
     note: 'Main button that sends the photo and/or text to the AI model, which estimates the foods and amounts. Imperative, max 18 characters.',

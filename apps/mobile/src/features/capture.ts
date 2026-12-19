@@ -6,7 +6,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
-import { setPendingPhoto, type PendingPhoto } from './pending-photo';
+import { detailsOf, setPendingPhoto, type PendingPhoto } from './pending-photo';
 
 export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
 
@@ -76,8 +76,7 @@ export async function captureImages(source: 'camera' | 'library', multiple = fal
   return images.length ? { status: 'ok', images } : { status: 'failed' };
 }
 
-/** The photos as a package's small print needs them. */
-export const detailsOf = (photos: readonly PendingPhoto[]) => photos.map((p) => ({ base64: p.detail ?? p.base64, mimeType: p.mimeType }));
+export { detailsOf };
 
 export async function capturePhoto(source: 'camera' | 'library'): Promise<CaptureResult> {
   const r = await captureImages(source);

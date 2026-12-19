@@ -8,15 +8,24 @@ import { spacing, useTheme } from './theme';
 
 export const MAX_PHOTOS = 4;
 
+interface Props {
+  photos: readonly PendingPhoto[];
+  onChange: (next: PendingPhoto[]) => void;
+  /** How many may be added; the photos of a meal by default. */
+  max?: number;
+  /** Where they may come from; both by default. */
+  sources?: readonly ('camera' | 'library')[];
+}
+
 /** The photos of one entry, kept in memory by the screen: thumbnails to remove, and buttons to add. */
-export function PhotoStrip({ photos, onChange }: { photos: readonly PendingPhoto[]; onChange: (next: PendingPhoto[]) => void }) {
+export function PhotoStrip({ photos, onChange, max = MAX_PHOTOS, sources = ['camera', 'library'] }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
-  const full = photos.length >= MAX_PHOTOS;
+  const full = photos.length >= max;
 
   const add = async (source: 'camera' | 'library') => {
-    const r = await captureImages(source, true, MAX_PHOTOS - photos.length);
-    if (r.status === 'ok') onChange([...photos, ...r.images].slice(0, MAX_PHOTOS));
+    const r = await captureImages(source, true, max - photos.length);
+    if (r.status === 'ok') onChange([...photos, ...r.images].slice(0, max));
     else if (r.status === 'denied') Alert.alert(t('capture.permissionDenied'), undefined, [{ text: t('common.cancel') }, { text: t('settings.open'), onPress: () => void Linking.openSettings() }]);
     else if (r.status === 'failed') Alert.alert(t('capture.failed'));
   };
@@ -41,8 +50,8 @@ export function PhotoStrip({ photos, onChange }: { photos: readonly PendingPhoto
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Button title={t('capture.button')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('camera')} />
-        <Button title={t('capture.choose')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('library')} />
+        {sources.includes('camera') ? <Button title={t('capture.button')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('camera')} /> : null}
+        {sources.includes('library') ? <Button title={t('capture.choose')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('library')} /> : null}
       </View>
     </View>
   );

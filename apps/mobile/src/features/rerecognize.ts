@@ -3,7 +3,7 @@
  * the model about the user's changes, and how the new answer is combined with what the user set by hand.
  */
 
-import { withEatenShare, type Meal, type MealItem, type MealSuggestion } from '@scc/core';
+import { withEatenShare, type Meal, type MealItem, type MealSuggestion, type RecipeReading } from '@scc/core';
 import { hasNewLabel, toEditItem, type EditItem, type EditorState } from './editor';
 import type { PendingPhoto } from './pending-photo';
 
@@ -12,6 +12,8 @@ export interface MealSource {
   readonly photos: readonly PendingPhoto[];
   readonly note: string;
   readonly barcode?: string;
+  /** The recipe the dish was made from, read from a link or screenshots; kept so that recognizing again does not read it again. */
+  readonly recipe?: RecipeReading;
   /** The user's changes to earlier answers, oldest first. */
   readonly corrections: readonly string[];
   /** Items whose amount or food the user has set. */
@@ -31,7 +33,7 @@ export function withWords(meal: Meal, source: MealSource | null): Meal {
   return text ? { ...rest, text } : rest;
 }
 
-export const canRecognize = (s: MealSource | null): s is MealSource => s !== null && (s.photos.length > 0 || s.note.trim() !== '');
+export const canRecognize = (s: MealSource | null): s is MealSource => s !== null && (s.photos.length > 0 || s.note.trim() !== '' || s.recipe !== undefined);
 
 const key = (label: string) => label.trim().toLowerCase();
 const quote = (s: string) => `"${s.trim().replace(/"/g, "'")}"`;

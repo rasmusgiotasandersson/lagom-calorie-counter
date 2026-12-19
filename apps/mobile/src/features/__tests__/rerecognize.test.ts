@@ -15,6 +15,11 @@ describe('recognizing again', () => {
     expect(canRecognize(newSource({ photos: [], note: 'ris' }))).toBe(true);
   });
 
+  it('can start from a recipe alone', () => {
+    const recipe = { title: 'Pannkakor', ingredients: [{ name: 'mjölk', grams: 600 }] };
+    expect(canRecognize(newSource({ photos: [], note: '', recipe }))).toBe(true);
+  });
+
   it('says what was renamed and removed, with an amount only when it was set', () => {
     let s = rename(start(), 'a', 'bulgur');
     expect(correctionsOf(s, ['ris', 'kyckling'])).toEqual(['What was taken for "ris" is "bulgur".']);
