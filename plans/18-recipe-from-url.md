@@ -29,3 +29,15 @@ Decided with Rasmus on 2026-12-19:
 ## Open
 
 - A saved meal does not keep the recipe reading: Update on a saved meal (after the 48 hours, or later) asks for a breakdown afresh, which finds the user's saved version of the dish by its title (the title is the recipe's), so the saved recipe is still used.
+
+## Outcome
+
+Done on 2026-12-19 as planned, with one refinement of the servings rule. Rasmus's unit (servings, with the photo's grams deciding how many) is built as decided; what one serving weighs comes from the recipe's own ingredients, listed in the state they have in the finished dish (boiled rice and the water it soaks up, not dry rice), so their total is the finished dish's weight. That keeps the app's existing convention, that a recipe's ingredient total is the dish's weight (`recipePer100g` divides by it), and means no separate "cooked weight of a serving" estimate is needed.
+
+How it works. `recipeTextFromHtml` (core) takes the page's embedded schema.org recipe data or, failing that, its visible text; `fetchRecipeText` (app) fetches it on the phone with a timeout; `RecipeReader.readRecipe` (OpenRouter adapter) turns it, or screenshots, into a `RecipeReading`. The plate recognizer is told the title (`recipeTitle`) and lists the dish under exactly it; `resolveSuggestion` gives that item the recipe's ingredients in place of the decomposition call, with a portion unit of recipe weight over servings. With no photo and no words, `suggestFromRecipe` makes one serving. The compose screen has the link field; when the page cannot be read it says so and offers up to six screenshots from the library. The reading rides in `MealSource`, so Update reuses it and the 48-hour photo cache keeps it. A new `recipe` call purpose in the usage ledger; six strings, translated and reviewed ($0.0085).
+
+Checked. Core, provider and mobile tests, typecheck. A paid run on three real pages ($0.0055, cap $0.05): all read right, the recognizer named the dish exactly by title 3 of 3 (spec: Core user flow). Phone user agent (`okhttp`) fetches the same pages as a browser's. Not looked at on a device: the compose screen, the screenshot flow and a real plate photo against a recipe are unchecked.
+
+Known limits. A model that names the dish differently from the title gets the ordinary breakdown (no worse than before). Pages that refuse the phone's fetch (ICA, Simply Recipes) need screenshots. Cooking loss of water from meat is not modelled. The recipe reading is kept with a saved meal for 48 hours only; after that Update asks for a breakdown afresh, which finds the saved version of the dish by its title.
+
+Commits are those of the task branch.
