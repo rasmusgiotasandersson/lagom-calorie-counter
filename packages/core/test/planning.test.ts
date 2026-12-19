@@ -109,6 +109,19 @@ describe('weekly budget', () => {
     expect(withToday(300).perDayAfterToday).toBeCloseTo(withToday(300).todayTarget);
     expect(withToday(2900).perDayAfterToday).toBeCloseTo((14000 - 2600 - 2900) / 5);
   });
+  it('puts the pace at the end of today on each day\'s plain target, whatever was eaten', () => {
+    expect(weeklyBudget(input({}, [])).paceKcal).toBe(2000);
+    expect(weeklyBudget(input({}, [done(2600), done(900), done(3000)])).paceKcal).toBe(8000);
+    expect(weeklyBudget(input({}, [done(2600), done(2600), done(2600)])).paceKcal).toBe(8000);
+    expect(weeklyBudget(input({ today: week[6]! }, [1, 2, 3, 4, 5, 6].map(() => done(2000)))).paceKcal).toBe(14000);
+  });
+  it('uses the target each past day was saved with in the pace', () => {
+    const b = weeklyBudget(input({ dayTargets: new Map([[week[0]!, 1800], [week[1]!, 2200]]) }, [done(2000), done(2000)]));
+    expect(b.paceKcal).toBe(1800 + 2200 + 2000);
+  });
+  it('starts the pace at the first day of use', () => {
+    expect(weeklyBudget(input({ firstDay: week[2]! }, [{ kcal: 0, complete: false }, { kcal: 0, complete: false }, done(1800)])).paceKcal).toBe(4000);
+  });
   it('stops at the floor and says the week ends over budget', () => {
     const b = weeklyBudget(input({}, [done(4000), done(4000), done(3000)]));
     expect(b.todayTarget).toBe(1500);

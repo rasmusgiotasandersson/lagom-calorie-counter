@@ -15,3 +15,7 @@ Rasmus, 2026-12-19: a vertical line on the weekly calorie bar showing where one 
 
 - Core tests: pace after one, three and seven days; with saved day targets that differ; on the first day of use; unaffected by what was eaten.
 - Typecheck, tests, translations reviewed.
+
+## Outcome
+
+Done on 2026-12-19 as planned. `weeklyBudget` returns `paceKcal` (`given + target`), `Bar` takes `mark`, and the week's bar on the home screen draws a 2-pixel line in the text colour, reaching a little above and below the bar so it shows where it crosses the fill. A muted line under the bar explains it with the figure, since an unexplained marker would puzzle. Two new strings, translated and reviewed ($0.0133 in all). Not looked at on a device: how the line sits against the bar is unchecked. Commits are those of the task branch.

@@ -43,6 +43,12 @@ export interface BudgetInput {
 
 export interface Budget {
   readonly weekBudget: number;
+  /**
+   * Where the week's intake stands at the end of today if every day up to and including today ends at its plain target:
+   * the past days' own targets plus today's plain target. Not today's adjusted target, which moves with what was eaten,
+   * so a marker at this point does not chase the intake. It moves by whole days, never by time of day.
+   */
+  readonly paceKcal: number;
   readonly weekEaten: number;
   readonly todayTarget: number;
   readonly todayEaten: number;
@@ -87,6 +93,7 @@ export function weeklyBudget(input: BudgetInput): Budget {
   const logged = past.map((d) => of(d).kcal).filter((k) => k > 0);
   return {
     weekBudget,
+    paceKcal: given + target,
     weekEaten: past.reduce((a, d) => a + of(d).kcal, 0) + todayEaten,
     todayTarget,
     todayEaten,

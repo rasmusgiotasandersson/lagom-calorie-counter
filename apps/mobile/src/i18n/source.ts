@@ -611,6 +611,14 @@ export const source = {
     text: 'Your target is at the lowest level the app allows, so progress may be slower than your goal.',
     note: 'Note shown when the goal would need a daily target below the app\'s minimum, so the target is held at that minimum. Calm, factual, one or two sentences.',
   },
+  'plan.week.pace': {
+    text: 'The line marks where to be at the end of today to stay on pace: {{kcal}} kcal.',
+    note: 'Small muted line under the week\'s progress bar on the home screen, explaining the thin vertical line across the bar: the week\'s calories should stand at {{kcal}} (a whole number, formatted for the locale) at the end of today if each day up to and including today is eaten at its target. Calm, not a demand. One sentence; "kcal" stays.',
+  },
+  'plan.bar.labelPace': {
+    text: '{{eaten}} of {{target}} kcal; the line marks {{pace}} kcal, the pace at the end of today',
+    note: 'Accessibility label (read aloud, not shown) of the week\'s progress bar on the home screen. A thin vertical line across the bar marks where the week\'s calories should stand at the end of today to stay on budget. All three numbers are whole numbers formatted for the locale. One short sentence; "kcal" stays.',
+  },
   'plan.bar.label': {
     text: '{{eaten}} of {{target}} kcal',
     note: 'Accessibility label (read aloud, not shown) of a progress bar that compares calories eaten with a target. Both are whole numbers formatted for the locale.',

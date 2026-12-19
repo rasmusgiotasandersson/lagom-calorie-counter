@@ -398,5 +398,7 @@
   "weekSoFar.incomplete": "Bara mat du har loggat räknas, och några dagar är inte markerade som klara, så ett underskott kan bara bero på mat som inte är loggad än.",
   "weekSoFar.show": "Visa näringsämnen",
   "weekSoFar.hide": "Dölj näringsämnen",
-  "weekSoFar.averaged": "Medelvärde över {{days}} dagar med loggad mat. Jämfört med Nordiska näringsrekommendationer 2023."
+  "weekSoFar.averaged": "Medelvärde över {{days}} dagar med loggad mat. Jämfört med Nordiska näringsrekommendationer 2023.",
+  "plan.bar.labelPace": "{{eaten}} av {{target}} kcal; linjen markerar {{pace}} kcal, där du bör ligga vid dagens slut",
+  "plan.week.pace": "Linjen visar var du bör ligga vid dagens slut för att hålla takten: {{kcal}} kcal."
 }
