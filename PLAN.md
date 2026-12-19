@@ -7,6 +7,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
+1. #16 Show the full nutrient breakdown (vitamins, minerals, fatty acids, not only kcal and macros) of each logged meal and of each ingredient in it. Held until the cleaning work across projects is done (Rasmus, 2026-12-19). Scope: project. Spec says meals show kcal and macros only (Nutrition model); the vectors are already stored per food, so mainly a view, plus the NNR comparison where it fits (agent).
 
 ## Waiting on
 
