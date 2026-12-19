@@ -1,6 +1,6 @@
 /** What the week in review screen and the home card steer by, shaped from the home data. Pure and tested. */
 
-import { addDays, summaryFingerprint, weekOf, weekSummary, type Weekday, type LocalDay, type WeekSummary } from '@scc/core';
+import { addDays, summaryFingerprint, weekOf, weekSummary, weekToDate, type Weekday, type LocalDay, type WeekSummary, type WeekToDate } from '@scc/core';
 import type { AppData } from '../data';
 import type { HomeData } from './plan';
 
@@ -51,6 +51,24 @@ export function summaryFor(home: HomeData, weekStart: LocalDay, saved: number | 
     lookup: home.lookup,
     ...(target !== undefined ? { target } : {}),
     trend: plan?.calibration.trend ?? [],
+    sex: profile.sex,
+    ageYears: Number(home.today.slice(0, 4)) - profile.birthYear,
+  });
+}
+
+/**
+ * The current week so far (every day with anything logged, complete or not); undefined without a profile, since the
+ * recommendations depend on sex and age. No target or trend: the tally is about nutrients only.
+ */
+export function weekToDateFor(home: HomeData): WeekToDate | undefined {
+  const profile = home.profile;
+  if (!profile) return undefined;
+  return weekToDate({
+    week: weekOf(home.today, home.prefs.weekStart),
+    firstDay: home.firstDay,
+    meals: home.meals,
+    completed: home.completed,
+    lookup: home.lookup,
     sex: profile.sex,
     ageYears: Number(home.today.slice(0, 4)) - profile.birthYear,
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Food, Lookup, Meal, Profile, WeightEntry } from '@scc/core';
 import { assembleHome } from '../plan';
-import { endedWeeks, summaryFor, targetOfWeek } from '../week-review';
+import { endedWeeks, summaryFor, targetOfWeek, weekToDateFor } from '../week-review';
 
 describe('endedWeeks', () => {
   // Weeks start on Friday (5): 2026-11-20 is a Friday.
@@ -50,5 +50,33 @@ describe('summaryFor', () => {
     // The baseline ends on 2026-12-04, so a week starting 2026-11-20 had no target.
     expect(first.target).toBeUndefined();
     expect(summaryFor(home, '2026-12-04', 2000)?.target).toBe(2000);
+  });
+});
+
+describe('weekToDateFor', () => {
+  const food: Food = { id: 'f', source: 'lmv', names: { en: 'f' }, per100g: { ENERC_KCAL: 100 } };
+  const lookup: Lookup = { foods: new Map([['f', food]]), recipes: new Map() };
+  const meal = (day: string, grams: number): Meal => ({
+    id: day, createdAt: 1, updatedAt: 1, eatenAt: 1, day,
+    items: [{ id: 'i' + day, label: 'Rice', grams, via: 'live', loggedAt: 1, ref: { kind: 'food', foodId: 'f' } }],
+  });
+  const profile: Profile = { sex: 'male', birthYear: 1985, heightCm: 180, activityText: '', activity: { work: 'seated', sessions: [] } };
+  // Weeks start on Friday: 2026-12-10 (Thursday) is in the week of 2026-12-04.
+  const base = { today: '2026-12-10', prefs: { switchMinutes: 240, weekStart: 5 as const }, goalRate: undefined, lookup, weights: [] as WeightEntry[], firstDay: '2026-11-20', savedWeekTarget: undefined };
+
+  it('is undefined without a profile', () => {
+    expect(weekToDateFor(assembleHome({ ...base, profile: undefined, completedDays: [], meals: [meal('2026-12-05', 300)] }))).toBeUndefined();
+  });
+  it('counts the logged days of the current week only, complete or not, and is not representative before three', () => {
+    const meals = [meal('2026-11-21', 300), meal('2026-12-04', 300), meal('2026-12-06', 500)];
+    const w = weekToDateFor(assembleHome({ ...base, profile, completedDays: ['2026-12-04'], meals }))!;
+    expect(w.weekStart).toBe('2026-12-04');
+    expect(w.loggedDays).toBe(2);
+    expect(w.completeDays).toBe(1);
+    expect(w.representative).toBe(false);
+  });
+  it('is representative from three logged days', () => {
+    const meals = [meal('2026-12-04', 300), meal('2026-12-05', 300), meal('2026-12-06', 500)];
+    expect(weekToDateFor(assembleHome({ ...base, profile, completedDays: [], meals }))!.representative).toBe(true);
   });
 });

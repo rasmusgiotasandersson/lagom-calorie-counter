@@ -12,6 +12,7 @@ import { Card } from '../components/Card';
 import { Check } from '../components/Check';
 import { DayNav } from '../components/DayNav';
 import { LastWeekCard } from '../components/LastWeekCard';
+import { WeekSoFarCard } from '../components/WeekSoFarCard';
 import { BaselineCard, SetupCard, TargetCard } from '../components/PlanCards';
 import { radius, spacing, useTheme } from '../components/theme';
 import { formatDate, formatDay, formatNumber } from '../i18n';
@@ -119,6 +120,7 @@ export default function Today() {
       ) : null}
 
       {isToday ? <LastWeekCard home={home} /> : null}
+      {isToday ? <WeekSoFarCard home={home} /> : null}
 
       <Card>
         <Text style={[styles.big, { color: c.text }]}>{t('meal.total', { kcal: fmt0(totals.kcal) })}</Text>

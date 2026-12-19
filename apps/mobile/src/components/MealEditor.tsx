@@ -9,6 +9,7 @@ import { amountFor } from '../features/products';
 import type { ProductTools } from '../features/use-products';
 import { Button } from './Button';
 import { FoodPicker } from './FoodPicker';
+import { NutrientSection } from './NutrientPanel';
 import { radius, spacing, TOUCH, useTheme } from './theme';
 
 const fmtKcal = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
@@ -120,6 +121,11 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
         />
       ))}
       <Button title={t('items.add')} variant="secondary" onPress={addItem} />
+      {state.items.length > 0 ? (
+        <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
+          <NutrientSection title={t('nutrients.meal')} resolved={resolveMeal({ id: '', createdAt: 0, updatedAt: 0, eatenAt: 0, day: '', items: itemsOf(state) }, lookup)} />
+        </View>
+      ) : null}
       {children}
       <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onPickProduct={pickProduct} readPackage={(hint) => products.readPackage(hint)} onClose={() => setPicking(null)} />
     </View>
@@ -280,6 +286,8 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
       {canReadLabel ? (
         <Button title={t('label.photo')} variant="ghost" busy={products.reading === item.id} disabled={products.reading !== null} onPress={() => products.readLabel(edit)} />
       ) : null}
+
+      {resolved ? <NutrientSection title={t('nutrients.toggle')} resolved={resolved} /> : null}
 
       {recipe ? (
         <View style={{ gap: spacing.xs }}>

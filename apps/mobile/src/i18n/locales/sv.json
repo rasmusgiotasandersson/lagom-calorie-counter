@@ -385,5 +385,18 @@
   "settings.restore.confirm": "Ersätt",
   "settings.restore.notBackup": "Filen är inte en säkerhetskopia från den här appen.",
   "settings.restore.newer": "Säkerhetskopian kommer från en nyare version av appen. Uppdatera appen först.",
-  "settings.restore.failed": "Det gick inte att återställa säkerhetskopian. Dina data är oförändrade."
+  "settings.restore.failed": "Det gick inte att återställa säkerhetskopian. Dina data är oförändrade.",
+  "nutrient.ENERC_KCAL": "Energi",
+  "nutrient.CHORL": "Kolesterol",
+  "nutrients.toggle": "Näringsämnen",
+  "nutrients.meal": "Måltidens näringsämnen",
+  "nutrients.lowerBound": "≥ betyder minst: några livsmedel saknar värde för det ämnet. Ett streck betyder att inget livsmedel har något värde.",
+  "week.status.soFar": "Hittills",
+  "weekSoFar.title": "Veckan hittills",
+  "weekSoFar.days": "Loggade dagar den här veckan: {{logged}}",
+  "weekSoFar.notRepresentative": "Inte representativt än: det krävs minst {{count}} loggade dagar för att medelvärdena ska säga något.",
+  "weekSoFar.incomplete": "Bara mat du har loggat räknas, och några dagar är inte markerade som klara, så ett underskott kan bara bero på mat som inte är loggad än.",
+  "weekSoFar.show": "Visa näringsämnen",
+  "weekSoFar.hide": "Dölj näringsämnen",
+  "weekSoFar.averaged": "Medelvärde över {{days}} dagar med loggad mat. Jämfört med Nordiska näringsrekommendationer 2023."
 }

@@ -1555,6 +1555,58 @@ export const source = {
     text: 'Week in review',
     note: 'Label of the button in the last week card on the home screen that opens the week in review screen. Max 26 characters.',
   },
+  'nutrient.ENERC_KCAL': {
+    text: 'Energy',
+    note: 'Name of the energy row (calories) in the expandable nutrient list of a meal or a food item on the meal screen. The amount follows in kcal. One word, max 18 characters.',
+  },
+  'nutrient.CHORL': {
+    text: 'Cholesterol',
+    note: 'Name of a nutrient in the expandable nutrient list of a meal or a food item on the meal screen. Max 18 characters.',
+  },
+  'nutrients.toggle': {
+    text: 'Nutrients',
+    note: 'Label of the small button on a food item card on the meal screen that expands or collapses that item\'s nutrient list (vitamins, minerals, fats). A triangle is added before it. One word, max 20 characters.',
+  },
+  'nutrients.meal': {
+    text: 'Nutrients of the meal',
+    note: 'Label of the button on the meal screen that expands or collapses the nutrient list for the whole meal, summed over all its items. A triangle is added before it. Max 28 characters.',
+  },
+  'nutrients.lowerBound': {
+    text: '≥ means at least: some foods in it have no value for that nutrient. A dash means no food has one.',
+    note: 'Small note under an expanded nutrient list of a meal or food item. "≥" is the mathematical sign for "at least" shown before an amount that is a lower bound because some foods lack a value for that nutrient; keep the sign. A dash (–) is shown instead of an amount when no value is known. Two short sentences.',
+  },
+  'week.status.soFar': {
+    text: 'So far',
+    note: 'Neutral status word next to a nutrient in the week-so-far list on the home screen, shown instead of "Too little" or "A little low" while the days logged may not yet include all the food eaten. Calm, not a verdict. Max 12 characters.',
+  },
+  'weekSoFar.title': {
+    text: 'This week so far',
+    note: 'Heading of a card on the home screen that tallies the current week\'s nutrients against the recommendations before the week has ended. Max 24 characters.',
+  },
+  'weekSoFar.days': {
+    text: 'Days logged this week: {{logged}}',
+    note: 'Line in the this-week-so-far card on the home screen: the number of days of the current week that have anything logged. {{logged}} is a whole number (at least 1); phrase it so it reads right for 1 as well as for more. Neutral, one line.',
+  },
+  'weekSoFar.notRepresentative': {
+    text: 'Not representative yet: it takes at least {{count}} days logged for the averages to mean much.',
+    note: 'Clearly visible warning in the this-week-so-far card on the home screen, shown while fewer than {{count}} days of the week have anything logged. {{count}} is a whole number (3). Calm and factual. One sentence.',
+  },
+  'weekSoFar.incomplete': {
+    text: 'Only food you have logged is counted, and some days are not marked complete, so a shortfall may just be food not logged yet.',
+    note: 'Note in the this-week-so-far card on the home screen, shown when some logged day of the week is not marked as complete (all food of the day logged). Explains that low figures may only mean unlogged food. Calm, one or two sentences.',
+  },
+  'weekSoFar.show': {
+    text: 'Show nutrients',
+    note: 'Label of the button in the this-week-so-far card on the home screen that expands the list of nutrients against the recommendations. Max 24 characters.',
+  },
+  'weekSoFar.hide': {
+    text: 'Hide nutrients',
+    note: 'Label of the button in the this-week-so-far card on the home screen that collapses the list of nutrients. Max 24 characters.',
+  },
+  'weekSoFar.averaged': {
+    text: 'Averaged over {{days}} days with food logged. Compared with the Nordic Nutrition Recommendations 2023.',
+    note: 'Small note under the nutrient list in the this-week-so-far card on the home screen. {{days}} is a whole number (at least 1). The Nordic Nutrition Recommendations 2023 is the name of an official publication; use its established name in the target language. Two short sentences.',
+  },
 } as const satisfies Record<string, { text: string; note: string }>;
 
 export type SourceKey = keyof typeof source;
