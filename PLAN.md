@@ -6,6 +6,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
+1. #18 Paste a recipe page's URL when scanning a plate, so the dish is broken down from that recipe (Rasmus, 2026-12-19, "killer feature"). Needs: fetching the page without a server of ours, reading its structured recipe data, and a decision on how the pasted recipe meets the photo's portion (Rasmus).
+
 ## Waiting on
 
 
