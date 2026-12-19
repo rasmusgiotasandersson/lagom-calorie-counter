@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #17 A vertical pace line on the weekly calorie bar, where the week's intake should stand at the end of today to stay on budget, like the usage indicator in the Claude app (Rasmus, 2026-12-19). Scope: project. Pace is the past days' own targets plus today's plain target over the week's budget, so it moves by whole days and is not judged by time of day (agent) (agent). → [plan](plans/17-weekly-bar-pace-line.md)
-
 ## Next
 
 ## Waiting on
