@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #22 Learn from corrections that are far off: a 100 g Bregott corrected to 10-20 g is ignored by the amount learning (ratio under 0.25 is dropped as a typo), so the suggestion never improves (Rasmus, 2026-12-20). → [plan](plans/21-learn-from-large-corrections.md)
+
 ## Next
 
 ## Waiting on
