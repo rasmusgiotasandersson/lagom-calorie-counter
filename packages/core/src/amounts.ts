@@ -26,8 +26,11 @@ export interface PastAmount {
 
 /** The newest this many items of a food count; older habits may have changed. */
 const RECENT = 5;
-/** Ratios beyond these are typos or a different thing altogether, not a misjudged weight. */
-const MIN_RATIO = 0.25;
+/**
+ * A ratio beyond these is clamped to them, not dropped: a suggestion ten times too large that the user corrects every
+ * time (100 g of butter for 10 g) is a misjudged weight too, and dropping it meant the correction was never learned.
+ */
+const MIN_RATIO = 0.1;
 const MAX_RATIO = 4;
 
 /** The words of a name in any order, so that "kokt potatis" is "Potatis, kokt". */
@@ -70,8 +73,7 @@ export function learnedFactor(past: readonly PastAmount[], item: MealItem, model
   const words = nameWords(item.label);
   const same = byFood.length ? byFood : mine.filter((p) => p.words === words);
   const ratios = same
-    .map((p) => p.logged / p.raw)
-    .filter((r) => r >= MIN_RATIO && r <= MAX_RATIO)
+    .map((p) => Math.min(MAX_RATIO, Math.max(MIN_RATIO, p.logged / p.raw)))
     .slice(0, RECENT);
   if (!ratios.length) return undefined;
   const n = ratios.length;

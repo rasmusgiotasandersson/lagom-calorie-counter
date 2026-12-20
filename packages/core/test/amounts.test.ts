@@ -23,15 +23,23 @@ describe('learnedFactor', () => {
     expect(learnedFactor(five, newPalt, 'v', 1.12)).toBeCloseTo(Math.exp((5 * Math.log(0.5) + Math.log(1.12)) / 6), 5);
   });
 
-  it('counts only the same model, the newest five, served grams over eaten, and no wild ratios', () => {
+  it('counts only the same model, the newest five, served grams over eaten', () => {
     const past = pastAmounts([
       meal(1, [palt(300, 600)]), // oldest: outside the five
       ...[2, 3, 4, 5].map((t) => meal(t, [palt(300, 150)])),
       meal(6, [palt(300, 75, { servedGrams: 150 })]), // half left: the plate held 150
-      meal(7, [palt(300, 3000)]), // a typo
       meal(8, [palt(300, 900)], 'other-model'),
     ]);
     expect(learnedFactor(past, newPalt, 'v', 1.12)).toBeCloseTo(Math.exp((5 * Math.log(0.5) + Math.log(1.12)) / 6), 5);
+  });
+
+  it('learns from a suggestion ten times too large, and clamps a wilder ratio instead of ignoring it', () => {
+    const butter = (raw: number, grams: number): MealItem => palt(raw, grams, { label: 'Bregott', ref: { kind: 'food', foodId: 'lmv:5' } });
+    const next: MealItem = { ...newPalt, label: 'Bregott', ref: { kind: 'food', foodId: 'lmv:5' }, suggested: { label: 'Bregott', grams: 100, confidence: 0.8 } };
+    const five = pastAmounts([1, 2, 3, 4, 5].map((t) => meal(t, [butter(100, 10)])));
+    expect(learnedFactor(five, next, 'v', 1.12)).toBeCloseTo(Math.exp((5 * Math.log(0.1) + Math.log(1.12)) / 6), 5);
+    // a hundredfold is learned as the limit, a tenth
+    expect(learnedFactor(pastAmounts([meal(1, [butter(100, 1)])]), next, 'v', 1)).toBeCloseTo(Math.sqrt(0.1), 5);
   });
 
   it('knows a dish without a food by the words of its name, and nothing new by nothing', () => {
