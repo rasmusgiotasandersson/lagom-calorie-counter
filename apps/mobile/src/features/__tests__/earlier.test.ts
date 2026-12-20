@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Meal } from '@scc/core';
-import { earlierOf, loadEarlier, usualOf } from '../earlier';
+import type { Meal, Recipe } from '@scc/core';
+import { earlierOf, loadEarlier, savedOf, usualOf } from '../earlier';
 
 const meal = (id: string, eatenAt: number, labels: string[], over: Partial<Meal> = {}): Meal => ({
   id, eatenAt, day: '2026-11-27', createdAt: 1, updatedAt: 1,
@@ -90,13 +90,40 @@ describe('what the person usually has', () => {
       { ...m('a', 20, [linked('a1', 'Gröt', 200)]), day: '2026-11-07' },
       { ...m('b', 21, [linked('b1', 'Gröt', 200)]), day: '2026-11-06' },
     ];
-    const data = { mealsInDays: async (from: string, to: string) => (asked.push(from, to), meals), getRecipes: async () => new Map() } as never;
+    const data = { mealsInDays: async (from: string, to: string) => (asked.push(from, to), meals), getRecipes: async () => new Map(), recentRecipes: async () => [] } as never;
     const e = await loadEarlier(data, now);
     expect(asked).toEqual(['2026-09-28', '2026-11-28']);
     expect(e!.meals).toEqual([]);
     expect(e!.usual!.map((u) => u.item.label)).toEqual(['Gröt']);
-    const recent = await loadEarlier({ mealsInDays: async () => [{ ...meals[0]!, day: today }, { ...meals[1]!, day: today }], getRecipes: async () => new Map() } as never, now);
+    const recent = await loadEarlier({ mealsInDays: async () => [{ ...meals[0]!, day: today }, { ...meals[1]!, day: today }], getRecipes: async () => new Map(), recentRecipes: async () => [] } as never, now);
     expect(recent!.meals).toHaveLength(2);
-    expect(await loadEarlier({ mealsInDays: async () => [], getRecipes: async () => new Map() } as never, now)).toBeUndefined();
+    expect(await loadEarlier({ mealsInDays: async () => [], getRecipes: async () => new Map(), recentRecipes: async () => [] } as never, now)).toBeUndefined();
+  });
+});
+
+describe('the dishes the person has saved', () => {
+  const now = new Date(2026, 10, 27, 12, 0).getTime();
+  const rec = (id: string, name: string, over: Partial<Recipe> = {}): Recipe => ({ id, name, ingredients: [{ foodId: 'f1', grams: 100.4 }, { foodId: 'f2', grams: 50 }], createdAt: 1, updatedAt: 7, ...over });
+
+  it('offers one dish per name, the first given winning, as an item pointing at its recipe with the total weight', () => {
+    const saved = savedOf([rec('new', 'Julmustfrallor'), rec('old', ' julmustfrallor '), rec('b', 'Gröt')], new Set());
+    expect(saved.map((s) => s.item.label)).toEqual(['Julmustfrallor', 'Gröt']);
+    expect(saved[0]).toMatchObject({ item: { id: 'saved:new', grams: 150, via: 'manual', loggedAt: 7, ref: { kind: 'recipe', recipeId: 'new' } }, recipe: { id: 'new' } });
+  });
+  it('leaves out what is already listed, blank names and recipes without ingredients, and caps', () => {
+    const recipes = [rec('a', 'Gröt'), rec('b', ' '), rec('c', 'Tom', { ingredients: [] }), rec('d', 'Soppa'), rec('e', 'Pasta')];
+    expect(savedOf(recipes, new Set(['gröt'])).map((s) => s.item.label)).toEqual(['Soppa', 'Pasta']);
+    expect(savedOf(recipes, new Set(), 2).map((s) => s.item.label)).toEqual(['Gröt', 'Soppa']);
+  });
+  it('gives an Earlier from saved recipes alone, without those already among the usual items, and survives a failing read', async () => {
+    const data = { mealsInDays: async () => [], getRecipes: async () => new Map(), recentRecipes: async () => [rec('a', 'Julmustfrallor')] } as never;
+    const e = await loadEarlier(data, now);
+    expect(e!.meals).toEqual([]);
+    expect(e!.saved!.map((s) => s.item.label)).toEqual(['Julmustfrallor']);
+    expect(await loadEarlier({ mealsInDays: async () => [], getRecipes: async () => new Map(), recentRecipes: async () => Promise.reject(new Error('x')) } as never, now)).toBeUndefined();
+    const meal = { id: 'm', eatenAt: now - 1000, day: '2026-11-27', createdAt: 1, updatedAt: 1, items: [{ id: 'i', label: 'julmustfrallor', grams: 60, via: 'live' as const, loggedAt: 1 }] } as Meal;
+    const withMeal = await loadEarlier({ mealsInDays: async () => [meal], getRecipes: async () => new Map(), recentRecipes: async () => [rec('a', 'Julmustfrallor')] } as never, now);
+    // A dish in a recent meal is still offered as saved: for a photo alone the meals are dropped.
+    expect(withMeal!.saved!.map((x) => x.item.label)).toEqual(['Julmustfrallor']);
   });
 });

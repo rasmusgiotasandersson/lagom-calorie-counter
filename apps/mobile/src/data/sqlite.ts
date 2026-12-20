@@ -282,6 +282,12 @@ export class SqlAppData implements AppData {
     return row ? (await this.getRecipes([row.id])).get(row.id) : undefined;
   }
 
+  async recentRecipes(limit: number): Promise<readonly Recipe[]> {
+    const rows = await this.db.all<{ id: string }>('SELECT id FROM recipes WHERE deleted_at IS NULL ORDER BY updated_at DESC, id LIMIT ?', [limit]);
+    const recipes = await this.getRecipes(rows.map((r) => r.id));
+    return rows.flatMap((r) => recipes.get(r.id) ?? []);
+  }
+
   async saveFoods(foods: readonly Food[]): Promise<void> {
     await saveUserFoods(this.db, foods, this.now());
   }

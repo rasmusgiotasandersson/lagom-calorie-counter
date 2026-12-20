@@ -63,7 +63,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
 const quoted = (s: string) => `"${s.replace(/"/g, "'")}"`;
 
 /** Whether `earlier` has anything to show: recent meals count only when the person's words may refer back to them. */
-export const hasEarlier = (earlier: Earlier | undefined, withWords: boolean): earlier is Earlier => !!earlier && ((withWords && earlier.meals.length > 0) || (earlier.usual?.length ?? 0) > 0);
+export const hasEarlier = (earlier: Earlier | undefined, withWords: boolean): earlier is Earlier => !!earlier && ((withWords && earlier.meals.length > 0) || (earlier.usual?.length ?? 0) > 0 || (earlier.saved?.length ?? 0) > 0);
 
 const pieceWord = (n: number) => (n === 1 ? 'piece' : 'pieces');
 
@@ -89,7 +89,7 @@ function usualAmount(item: Parameters<typeof piecesOf>[0]): string {
 /**
  * What the person's words and photos are read against, every item numbered: their recent meals, so that words
  * referring back to one ("en till skorpa") can be answered with the item itself (only with words), and what they usually
- * have, so that "pepparkaka" means the gingerbread they always log, and a photo of it is named the same. Empty without any.
+ * have and the dishes they have saved as recipes, so that "pepparkaka" means the gingerbread they always log, and a photo of it is named the same. Empty without any.
  */
 export function earlierText(earlier: Earlier | undefined, withWords: boolean): string[] {
   if (!hasEarlier(earlier, withWords)) return [];
@@ -119,6 +119,14 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
       );
     }
     out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, but judge the weight from the photo.');
+  }
+  const saved = earlier.saved ?? [];
+  if (saved.length) {
+    out.push(
+      'Dishes the person has made before, saved as recipes:',
+      ...saved.map((s, i) => `R${i + 1} ${s.item.label}, ${Math.round(s.item.grams)} g in all`),
+      'When the words or the photo show one of these dishes, it is that dish, whatever the differences of singular and plural, spelling or capital letters ("julmustfralla" is "Julmustfrallor"): list it once, with its name exactly as listed, repeats set to its label (such as R2), and grams for the amount, judged from the photo or given by the words, not the recipe\'s total. But words naming another dish, brand or kind ("från Ikea", "köpt") say it is not that dish, and repeats is "".',
+    );
   }
   out.push('For every other item, repeats is "".');
   return out;

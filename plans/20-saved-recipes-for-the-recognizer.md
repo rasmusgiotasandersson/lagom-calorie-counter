@@ -21,3 +21,7 @@ Rasmus, 2026-12-20: a photo of julmustfrallor he had logged against a recipe bef
 ## Open
 
 - A recipe only reaches the model by its name; two recipes with the same name are one dish (the newest version).
+
+## Outcome
+
+Built as planned. `recentRecipes(100)` feeds `savedOf` (one dish per name, newest wins, at most 40), whose entries are numbered R1, R2 … and offered to the recognizer with and without words; a repeat of one copies the recipe as a new recipe with the model's amount. One deviation: a dish that is also in a recent meal is still offered as saved, because for a photo alone the recent meals are dropped. Checked with the real model (about $0.002, cap $0.01): "julmustfralla med bregott" against a saved "Julmustfrallor" gave the recipe copy plus Bregott. A more generic phrase, "en fralla med smör", also picked the only saved bun recipe; accepted, since the person can change it with "Byt".

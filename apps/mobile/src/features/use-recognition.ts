@@ -75,7 +75,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       // failing read just leaves them out.
       const loaded = await loadEarlier(data, Date.now(), editing).catch(() => undefined);
       const earlier = loaded && (note.trim() ? loaded : { ...loaded, meals: [] });
-      const more = earlier && (earlier.meals.length || earlier.usual?.length) ? { earlier } : {};
+      const more = earlier && (earlier.meals.length || earlier.usual?.length || earlier.saved?.length) ? { earlier } : {};
       // What they usually have supersedes the bare names they used to be hinted with.
       const hints: readonly string[] = [];
       const images = source.photos.map((p) => ({ base64: p.base64, mimeType: p.mimeType }));

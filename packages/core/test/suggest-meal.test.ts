@@ -308,6 +308,19 @@ describe('words that refer back to an earlier meal', () => {
     expect(s.items[1]!.item).toMatchObject({ label: 'kokt potatis', ref: { kind: 'food', foodId: 'lmv:1' } });
   });
 
+  describe('saved dishes', () => {
+    it('copies a saved dish as a new recipe of its own, under the name as listed, with the model\'s amount', async () => {
+      const saved = { id: 'r9', name: 'Julmustfrallor', ingredients: [{ foodId: 'lmv:1', grams: 60 }, { foodId: 'lmv:5', grams: 20 }], createdAt: 1, updatedAt: 5 };
+      const withSaved = { now: '2026-11-27 10:00', meals: [], saved: [{ item: { id: 'saved:r9', label: 'Julmustfrallor', grams: 80, via: 'manual' as const, loggedAt: 5, ref: { kind: 'recipe' as const, recipeId: 'r9' } }, recipe: saved }] };
+      const s = await suggestFromRecall(said([{ name: 'julmustfralla', grams: 45, repeats: 1 }]), { text: 'julmustfralla', images: [], locale: 'sv', hints: [], earlier: withSaved });
+      expect(s.items[0]!.item).toMatchObject({ label: 'Julmustfrallor', grams: 45, ref: { kind: 'recipe' } });
+      expect(s.recipes).toHaveLength(1);
+      expect(s.recipes[0]).toMatchObject({ name: 'Julmustfrallor', ingredients: saved.ingredients });
+      expect(s.recipes[0]!.id).not.toBe('r9');
+      expect(s.items[0]!.item.ref).toEqual({ kind: 'recipe', recipeId: s.recipes[0]!.id });
+    });
+  });
+
   describe('usual items', () => {
     const usualEarlier = { now: '2026-11-27 10:00', meals: [], usual: [{ item: { id: 'u', label: 'Annas Pepparkakor', grams: 9, ref: { kind: 'food' as const, foodId: 'product:42' }, ...at }, count: 14, words: ['pepparkaka'] }] };
     const run = (amountFrom: 'photo' | 'words', grams: number, profile?: Partial<SuggestDeps['profile']>) =>

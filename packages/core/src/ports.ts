@@ -49,6 +49,8 @@ export interface Earlier {
   readonly meals: readonly { readonly when: string; readonly text?: string; readonly items: readonly EarlierItem[] }[];
   /** What the person has logged often over the last weeks, most often first: what their words and photos usually mean. */
   readonly usual?: readonly UsualItem[];
+  /** Dishes the person has made before, from their saved recipes: each an item pointing at its recipe, its amount the recipe's total weight. */
+  readonly saved?: readonly EarlierItem[];
 }
 
 /** An item the person logs often. `item` is its latest instance, with the grams they typically have. */
@@ -59,17 +61,18 @@ export interface UsualItem extends EarlierItem {
   readonly words: readonly string[];
 }
 
-/** Earlier items in the order they are numbered for the model: the recent meals' items, then the usual ones. */
-export const earlierItems = (earlier: Earlier | undefined): readonly EarlierItem[] => [...(earlier?.meals.flatMap((m) => m.items) ?? []), ...(earlier?.usual ?? [])];
+/** Earlier items in the order they are numbered for the model: the recent meals' items, then the usual ones, then the saved dishes. */
+export const earlierItems = (earlier: Earlier | undefined): readonly EarlierItem[] => [...(earlier?.meals.flatMap((m) => m.items) ?? []), ...(earlier?.usual ?? []), ...(earlier?.saved ?? [])];
 
 /**
  * What the model calls an earlier item: the meal's letter and the item's place in it, "B2"; usual items "U1", "U2"
- * and so on. Short labels tied to the meal, since with one running count it pointed at the wrong item (2026-11-27).
+ * and so on; saved dishes "R1", "R2" and so on. Short labels tied to the meal, since with one running count it pointed at the wrong item (2026-11-27).
  * Up to 20 meals, so that no letter reaches U.
  */
 export const earlierLabels = (earlier: Earlier | undefined): readonly string[] => [
   ...(earlier?.meals.flatMap((m, i) => m.items.map((_, k) => `${String.fromCharCode(65 + i)}${k + 1}`)) ?? []),
   ...(earlier?.usual ?? []).map((_, i) => `U${i + 1}`),
+  ...(earlier?.saved ?? []).map((_, i) => `R${i + 1}`),
 ];
 
 export interface TokenUsage {

@@ -55,6 +55,8 @@ export interface AppData {
   getRecipes(ids: readonly string[]): Promise<ReadonlyMap<string, Recipe>>;
   /** The user's latest edited version of a dish, by its title or the title the model gave it. */
   ownRecipe(dishName: string): Promise<Recipe | undefined>;
+  /** The user's saved recipes, not deleted, newest first by when they were last saved, with their ingredients. */
+  recentRecipes(limit: number): Promise<readonly Recipe[]>;
 
   /**
    * Keep foods made for the user's data (a model's estimates), as soon as they are made: meals and recipes being edited

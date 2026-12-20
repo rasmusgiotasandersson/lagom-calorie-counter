@@ -16,6 +16,9 @@ const USUAL_ITEMS = 50;
 const TYPICAL_OF = 5;
 const WORDS = 3;
 const WORDS_LENGTH = 80;
+/** Saved dishes offered: names and weights only, a few hundred tokens. */
+const SAVED_DISHES = 40;
+const SAVED_READ = 100;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 // In English whatever the app's language: the prompt is English, and these words need no working out.
@@ -90,6 +93,25 @@ export function usualOf(meals: readonly Meal[], recipes: ReadonlyMap<string, Rec
     .map((g) => ({ ...entry({ ...g.item, grams: Math.round(median(g.grams)) }, recipes), count: g.meals, words: g.words }));
 }
 
+/**
+ * The dishes the person has saved as recipes, given newest first: one per name (the newest version), leaving out
+ * those already offered from meals or usual items (`listed`, lower-cased labels), and recipes with no name or no
+ * ingredients. Each is an item pointing at its recipe, its amount the recipe's total weight.
+ */
+export function savedOf(recipes: readonly Recipe[], listed: ReadonlySet<string>, cap = SAVED_DISHES): EarlierItem[] {
+  const seen = new Set(listed);
+  const out: EarlierItem[] = [];
+  for (const recipe of recipes) {
+    const key = recipe.name.trim().toLowerCase();
+    if (out.length >= cap) break;
+    if (!key || seen.has(key) || recipe.ingredients.length === 0) continue;
+    seen.add(key);
+    const grams = Math.round(recipe.ingredients.reduce((sum, i) => sum + i.grams, 0));
+    out.push({ item: { id: `saved:${recipe.id}`, label: recipe.name, grams, via: 'manual', loggedAt: recipe.updatedAt, ref: { kind: 'recipe', recipeId: recipe.id } }, recipe });
+  }
+  return out;
+}
+
 export async function loadEarlier(data: AppData, now: number, exclude?: string): Promise<Earlier | undefined> {
   // Calendar days are enough for a window; which day a meal counts toward does not matter here.
   const today = dayOf(now, 0);
@@ -103,6 +125,10 @@ export async function loadEarlier(data: AppData, now: number, exclude?: string):
     exclude,
   );
   const usual = usualOf(meals, recipes, now, exclude);
-  if (!recent && usual.length === 0) return undefined;
-  return { now: nowText(now), meals: recent?.meals ?? [], ...(usual.length ? { usual } : {}) };
+  // Only the usual items are left out: the recent meals are dropped again for a photo alone, and a dish made this week must still be offered then.
+  const listed = new Set(usual.map((e) => e.item.label.trim().toLowerCase()));
+  // A failing read just leaves the saved dishes out.
+  const saved = savedOf(await data.recentRecipes(SAVED_READ).catch(() => []), listed);
+  if (!recent && usual.length === 0 && saved.length === 0) return undefined;
+  return { now: nowText(now), meals: recent?.meals ?? [], ...(usual.length ? { usual } : {}), ...(saved.length ? { saved } : {}) };
 }

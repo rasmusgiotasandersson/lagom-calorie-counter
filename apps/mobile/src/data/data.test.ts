@@ -81,6 +81,15 @@ describe('meals', () => {
     expect(await ctx.data.getRecipes(['r1', 'nope'])).toEqual(new Map([['r1', recipe]]));
   });
 
+  it('lists saved recipes newest first, without deleted ones, up to a limit, with their ingredients', async () => {
+    const mk = (id: string, updatedAt: number, over: Partial<Recipe> = {}): Recipe => ({ ...recipe, id, updatedAt, ...over });
+    await ctx.data.saveMeal(meal({ items: [] }), [mk('a', 10), mk('b', 30), mk('c', 20), mk('d', 40, { deletedAt: 50 }), mk('e', 30)]);
+    expect((await ctx.data.recentRecipes(10)).map((r) => r.id)).toEqual(['b', 'e', 'c', 'a']);
+    const two = await ctx.data.recentRecipes(2);
+    expect(two.map((r) => r.id)).toEqual(['b', 'e']);
+    expect(two[0]!.ingredients).toEqual(recipe.ingredients);
+  });
+
   it('replaces the items when an existing meal is saved again, keeping createdAt', async () => {
     await ctx.data.saveMeal(meal(), [recipe]);
     const edited = meal({ updatedAt: 20_000, eatenAt: 11_000, day: '2026-11-21', items: [{ id: 'i9', label: 'Ris', grams: 150, via: 'manual', loggedAt: 20_000, ref: { kind: 'food', foodId: 'lmv:7' } }] });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseLeftovers, parseLinks, parseRecipeReading, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
+import { earlierItems, earlierLabels } from '@scc/core';
+import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -126,6 +127,24 @@ describe('prompts', () => {
     expect(recallUserText('pepparkaka', [], earlier)).toContain('Read their words');
     const items = [{ name: 'a', grams: 1, kind: 'primitive', repeats: 'u2' }, { name: 'b', grams: 1, kind: 'primitive', repeats: 'U3' }];
     expect(parseRecognition({ items }, earlier).map((i) => i.repeats)).toEqual([3, undefined]);
+  });
+  it('numbers saved dishes R1, R2 after the meals and usual items, lists them with and without words, and maps their label', async () => {
+    const item = (label: string, grams: number) => ({ id: label, label, grams, via: 'live' as const, loggedAt: 1 });
+    const saved = [{ item: item('Julmustfrallor', 80.4) }, { item: item('Gröt', 300) }];
+    const earlier = { now: 'now', meals: [{ when: 'today 08:00', items: [{ item: item('Skorpa', 20) }] }], usual: [{ item: item('Kaffe', 200), count: 3, words: [] }], saved };
+    expect(earlierLabels(earlier)).toEqual(['A1', 'U1', 'R1', 'R2']);
+    expect(earlierItems(earlier).map((e) => e.item.label)).toEqual(['Skorpa', 'Kaffe', 'Julmustfrallor', 'Gröt']);
+    for (const text of [recognitionUserText([], 'julmustfralla', earlier), recognitionUserText([], undefined, { ...earlier, meals: [] })]) {
+      expect(text).toContain('Dishes the person has made before, saved as recipes:\nR1 Julmustfrallor, 80 g in all\nR2 Gröt, 300 g in all');
+      expect(text).toContain('("julmustfralla" is "Julmustfrallor")');
+      expect(text).toContain('For every other item, repeats is "".');
+    }
+    const only = { now: 'now', meals: [], saved };
+    expect(hasEarlier(only, false)).toBe(true);
+    expect(recallUserText('', [], only)).toContain('R2 Gröt');
+    const items = [{ name: 'a', grams: 1, kind: 'primitive', repeats: 'R2' }, { name: 'b', grams: 1, kind: 'primitive', repeats: 'R3' }];
+    expect(parseRecognition({ items }, only).map((i) => i.repeats)).toEqual([2, undefined]);
+    expect(parseRecognition({ items }, earlier).map((i) => i.repeats)).toEqual([4, undefined]);
   });
   it('asks for repeats from a photo alone when there are usual items', async () => {
     const seen: { body?: any } = {};
