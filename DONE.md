@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-21** · Done · #35 A product read from screenshots is named so it is found again (Claude). → [plan](plans/35-a-product-read-from-screenshots-is-found-again.md)
 - **2026-12-21** · Done · #34 A food named with its chain or brand is not taken for the usual one of another (Claude). → [plan](plans/34-named-chain-beats-usual-food.md)
 - **2026-12-21** · Done · #33 A backup picked for restore can be read in Expo Go (Claude). → [plan](plans/33-read-the-picked-backup.md)
 - **2026-12-21** · Done · #32 A failed restore says why (Claude). → [plan](plans/32-say-why-a-restore-failed.md)
