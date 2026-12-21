@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #35 A product read from screenshots is named so it is found again (Claude). → [plan](plans/35-a-product-read-from-screenshots-is-found-again.md)
+
 ## Next
 
 ## Waiting on
