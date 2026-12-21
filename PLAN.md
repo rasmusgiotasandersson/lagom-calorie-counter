@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #29 Nutrition values the person gives (typed or pasted text, or a screenshot) are logged as they stand (Claude). → [plan](plans/29-log-stated-nutrition-values.md)
+
 ## Next
 
 ## Waiting on
