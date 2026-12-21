@@ -2,7 +2,7 @@
 
 **Calories, close enough.**
 
-Take a photo of your plate, or type a few words. That is all you do. Lagom works out what is on it and how much, and the meal is logged in seconds; change anything it got wrong with a tap. No weighing, no searching long lists of foods, no account.
+Lagom aims to be the simplest possible way to log what you eat, so that you actually keep doing it. Take a photo of your plate, type a few words, scan a barcode or paste a recipe link: use whichever is quickest in the moment. Lagom works out what is on it and how much, and the meal is logged in seconds; change anything it got wrong with a tap. No weighing, no searching long lists of foods, no account.
 
 It is free and open source, and it uses AI to read your meals. The AI is not free to run, so you pay only what it actually costs, to the AI service directly and with no markup from us: well under a cent for a photo (about $0.55 per thousand photos in our tests), so a few cents a month for most people. There is no subscription and no ads.
 
