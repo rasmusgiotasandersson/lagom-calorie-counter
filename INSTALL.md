@@ -37,6 +37,31 @@ The terminal shows a QR code.
 2. Make sure the phone is on the same Wi-Fi as the computer.
 3. Android: open Expo Go and scan the QR code. iPhone: scan it with the Camera app and tap the link that appears.
 
+## On an iPhone, without paying Apple
+
+You do not need Apple's $99-a-year developer programme to run Lagom on your own iPhone. There are three ways, easiest first. None has been tried on an iPhone yet, so tell us where it goes wrong.
+
+**A. Expo Go (no Mac needed).** The steps above already do this: install Expo Go, scan the QR code with the Camera app. It works only while the computer is running the app, and only if the Expo Go in the App Store supports the version of Expo that Lagom uses (check on the Expo Go page; if it does not, use B or C).
+
+**B. Build it yourself with a free Apple ID (needs a Mac).**
+1. Install Xcode from the Mac App Store, and open it once so it finishes installing its tools.
+2. In Xcode, open Settings, then Accounts, and add your Apple ID. A free one is enough.
+3. On the iPhone, turn on Developer Mode: Settings, Privacy & Security, Developer Mode. It restarts the phone.
+4. Plug the iPhone into the Mac with a cable and tap Trust on both.
+5. In the terminal, in the Lagom folder, run:
+
+```bash
+cd apps/mobile
+npx expo run:ios --device
+```
+
+   If it asks you to choose a signing team, choose your own (Personal Team).
+6. On the iPhone, open Settings, General, VPN & Device Management, tap your Apple ID and choose Trust.
+
+The catch: with a free Apple ID the app stops opening after 7 days and has to be installed again by repeating step 5, and you can have only a few such apps at a time. Your data in the app stays between installs.
+
+**C. Install a ready-made file with AltStore or Sideloadly (no building).** Tools such as [AltStore](https://altstore.io) and [Sideloadly](https://sideloadly.io) put an app file (an `.ipa`) on your iPhone, signed with your own free Apple ID, and AltStore refreshes it for you before the 7 days run out. This needs someone to build and publish the `.ipa` file first; when there is one, it will be on the project's [releases page](https://github.com/rasmusgiotasandersson/simple-calorie-counter/releases), and these steps will say how to use it.
+
 ## 5. Add your key
 
 Lagom estimates a meal by sending your photo or description to an AI model, using a key of your own. In the app, open **Settings** and paste the key. How to get one is below.
