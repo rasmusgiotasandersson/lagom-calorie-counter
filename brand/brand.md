@@ -92,6 +92,8 @@ Screening, December 2026: GitHub names and npm packages looked up by script, the
 
 Not yet changed anywhere in the product: the app is still called Calorie Counter in `apps/mobile/app.json`.
 
+**How the name is used** (Rasmus, 2026-12-21): the logo and the app's own screens say only *Lagom*; the app store listing and the GitHub title say *Lagom Calorie Counter*, so a newcomer sees what it is and people who know it can still find it.
+
 ## Decisions for Rasmus
 
 1. Does the brief read true? (The agent wrote it from the documents.)
