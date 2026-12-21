@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #26 Apply the Notebook identity to the app (palette, fonts, name, icon) for a trial build. → [plan](plans/26-apply-the-notebook-identity-to-the-app.md)
-
 ## Next
 
 ## Waiting on

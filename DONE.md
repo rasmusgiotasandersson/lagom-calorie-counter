@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-21** · Done · #26 Apply the Notebook identity to the app (palette, fonts, name, icon) for a trial build. → [plan](plans/26-apply-the-notebook-identity-to-the-app.md)
 - **2026-12-21** · Done · #25 Design run: a pitch for the README, a brand identity and a name, drafted for Rasmus to react to (agent). → [plan](plans/25-design-run-and-readme-pitch.md)
 - **2026-12-21** · Done · #23 Prepare this project to be made public: conversations out of its history, a licence, Working together and a privacy read-through (agent). → [plan](plans/23-prepare-to-publish.md)
 - **2026-12-20** · Done · #22 Learn from corrections that are far off: a 100 g Bregott corrected to 10-20 g is ignored by the amount learning (ratio under 0.25 is dropped as a typo), so the suggestion never improves (Rasmus, 2026-12-20). → [plan](plans/22-learn-from-large-corrections.md)
