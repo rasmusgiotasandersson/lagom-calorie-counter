@@ -31,6 +31,8 @@ The terminal shows a QR code.
 
 ## 4. Open it on your phone
 
+*Android is the tested route. On an iPhone this goes through Expo Go too, but it has not been tried on one yet, and Expo Go supports only some phone features, so the camera or barcode scanner may not work.*
+
 1. Install **Expo Go** from the App Store (iPhone) or Google Play (Android).
 2. Make sure the phone is on the same Wi-Fi as the computer.
 3. Android: open Expo Go and scan the QR code. iPhone: scan it with the Camera app and tap the link that appears.
