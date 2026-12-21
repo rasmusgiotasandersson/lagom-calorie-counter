@@ -62,4 +62,8 @@ Lagom Calorie Counter is built by one person and an AI agent working together in
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The MIT licence covers the code in this repository. The data it carries comes from other sources and keeps their licences:
+
+- **Food database** (`apps/mobile/assets/data/foods.db`): foods from the [Swedish Food Agency's food database](https://www.livsmedelsverket.se/en/about-us/open-data/food-composition-data/) (Livsmedelsverket), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and foods from the US Department of Agriculture's [FoodData Central](https://fdc.nal.usda.gov/) (the Foundation and SR Legacy sets), which is public domain (CC0). The Swedish names of the USDA foods were machine-translated, and some foods were left out or merged, so the database is an adaptation of the originals, not a copy. The app credits the Swedish Food Agency in its settings.
+- **Benchmark photos** (`tools/model-bench/bench/report/photos/`): a few downscaled photos, and values derived from them, from the [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) dataset by Google Research (Thames et al., CVPR 2021), licensed CC BY 4.0. The photos were reduced in size.
+- **Open Food Facts** is not bundled: packaged products are looked up online one at a time, and only the ones you scan are stored on your phone.
