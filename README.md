@@ -26,7 +26,7 @@ Your meals and weigh-ins are stored on the phone, with no account and no server 
 
 ## Get it running
 
-Step by step, for people who have never done this: [INSTALL.md](INSTALL.md). It includes how to get the AI key the app needs. Lagom is free and open source.
+**Closed beta, Android phones for now.** The easiest way in is to ask: [open an issue](https://github.com/rasmusgiotasandersson/simple-calorie-counter/issues/new) saying you would like to try it, and you will get an install link and a key for the AI service the app uses, set up for you. Access is handed out a few people at a time, in the order people ask. If you would rather not wait, or want to set up the key yourself, the step-by-step guide for building and running it on your own is [INSTALL.md](INSTALL.md), including how to get your own key.
 
 ## Where it stands
 

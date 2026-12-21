@@ -1,5 +1,7 @@
 # Install Lagom Calorie Counter
 
+**The easier way:** [open an issue](https://github.com/rasmusgiotasandersson/simple-calorie-counter/issues/new) and ask for access to the beta; you get an install link and a key, and can skip this whole guide. The rest of this page is for building and running it yourself.
+
 There is no app-store release yet, so for now you run Lagom from its source code on your computer and open it on your phone through a free app called Expo Go. It takes about twenty minutes the first time. (If you would rather not do it yourself, open an AI agent such as Claude Code or Codex in the downloaded folder and ask it to follow this guide for you.)
 
 ## 1. Install Node.js and pnpm
