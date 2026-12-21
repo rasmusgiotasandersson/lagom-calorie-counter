@@ -1,10 +1,32 @@
-# Simple calorie counter
+# Lagom
 
-A phone app for calorie and nutrition tracking with as little effort as possible: take a photo of what you are about to eat, correct the model's suggestion if needed, and the app estimates the nutrients. Absolute accuracy is not the goal. The app calibrates your calorie target against your weight trend, so a consistent estimate is enough, for goals from keeping your weight to losing or gaining it at a chosen rate.
+**Calories, close enough.**
 
-It is built with React Native, Expo and TypeScript, Android first. Your data is stored on the phone, photos are kept there only briefly, and the vision models can be swapped, with the option of using your own API key (a personal key for the model provider's service), so nobody's token spend runs up unexpectedly.
+A calorie counter for people who have quit calorie counters. Take a photo of your plate, or write what you had. Lagom guesses what is on it and how much, you nudge whatever is off, and the meal is logged. Then it does the part other apps skip: it watches your weight, learns how your own body responds, and keeps a weekly calorie budget honest. Your estimates can be a fifth off and it still works, because they are off the same way every day.
 
-A hobby project, built by Rasmus Andersson with an AI agent, and its first user. It is worked on with [Hemvist](https://github.com/rasmusgiotasandersson/hemvist-app): what it is for and what has been decided are in [PROJECT.md](PROJECT.md), the full specification in [spec.md](spec.md), how the code is organised in [architecture.md](architecture.md), and the work ahead in [PLAN.md](PLAN.md).
+*Lagom* is Swedish for "just the right amount". (A working name, and so is this look; see [brand/brand.md](brand/brand.md).)
+
+## What it is like to use
+
+- **A photo, a few words, or both.** "Two gingerbread biscuits and a glass of milk" works as well as a picture of lasagne. The suggestion comes back in a couple of seconds, and everything in it can be changed: rename it, step the amount up or down (by pieces, portions or grams), or pick another food.
+- **Packaged food is looked up, not guessed.** Scan the barcode or photograph the label. A product you have eaten before is found at once, and a scanned one counts as a portion, not the whole box.
+- **Cooked from a recipe?** Paste the link. Lagom reads the recipe and counts the dish from its ingredients, scaled to the servings you ate.
+- **Left some on the plate?** Photograph what remains, and only what you ate is counted.
+- **A week, not a day.** You steer by a weekly budget. A big Friday does not break anything: the days after it ease off a little, and Lagom tells you so calmly. It has no streaks and no scores.
+- **Your own scale has the last word.** Weigh in when you like. Lagom fits a trend line, works out how many calories your body actually needs from what you log and how your weight moves, and sets your target from that, for keeping your weight, losing it or gaining it at a pace you choose. It has a calorie floor and a cap on how fast it will help you lose, and it is not a medical app.
+- **The whole nutrient picture when you want it.** Open any meal for vitamins, minerals and fats, and see the week's totals against the Nordic Nutrition Recommendations. Foods come from Livsmedelsverket's food database (Swedish) and the US USDA's, in Swedish or English.
+
+## Why rough is fine
+
+Every calorie counter is wrong by some amount. What breaks them is inconsistency: a number you cannot trust on Monday and cannot compare on Friday. Lagom does not chase exact grams. It keeps one consistent estimator and checks it against the one number you can measure, your weight, so the error cancels out. The longer you use it, the better its picture of you gets.
+
+## Yours, on your phone
+
+Your meals and weigh-ins are stored on the phone, with no account and no server of ours. A meal's photos are deleted after 48 hours. The vision models can be swapped, and you can use your own key from the model provider's service, so nobody's usage bill grows behind your back; a photo costs well under a cent with a small model (about $0.55 per thousand photos in our tests).
+
+## Where it stands
+
+A hobby project, built by Rasmus Andersson with an AI agent, and its maker is its first user. It is built for Android first with React Native and Expo; there is no app-store release yet, so today you run it from this repository (below). Not everything is finished, and it is honest about being an estimate: how the vision models compare is measured in [the benchmark report](tools/model-bench/bench/report/report.md).
 
 ## Run it
 
@@ -17,7 +39,9 @@ pnpm --filter @scc/mobile start
 
 `pnpm test` runs the tests and `pnpm typecheck` checks the types, in every package.
 
-## What is where
+## For people working on it
+
+It is worked on with [Hemvist](https://github.com/rasmusgiotasandersson/hemvist-app): what it is for and what has been decided are in [PROJECT.md](PROJECT.md), the full specification in [spec.md](spec.md), how the code is organised in [architecture.md](architecture.md), the work ahead in [PLAN.md](PLAN.md), and the identity in [brand/brand.md](brand/brand.md).
 
 - `apps/mobile/`: the app.
 - `packages/core/`: the logic that does not depend on the phone (nutrients, the calorie budget, the weight trend and its calibration).
