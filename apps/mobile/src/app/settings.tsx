@@ -110,6 +110,12 @@ export default function Settings() {
     }
   };
 
+  /** An unexpected failure keeps its technical reason on screen, the only place it can be read off a phone. */
+  const restoreFailed = (step: 'read' | 'restore', e: unknown) => {
+    console.warn(`Restore failed (${step}):`, e);
+    Alert.alert(t('settings.restore.failed'), `${step}: ${e instanceof Error ? e.message : String(e)}`);
+  };
+
   const replaceWith = async (image: Uint8Array) => {
     setRestoring(true);
     try {
@@ -118,7 +124,8 @@ export default function Settings() {
     } catch (e) {
       setRestoring(false);
       const problem = e instanceof BackupError ? e.problem : undefined;
-      toast({ message: t(problem === 'newer' ? 'settings.restore.newer' : problem === 'notBackup' ? 'settings.restore.notBackup' : 'settings.restore.failed') });
+      if (problem) return toast({ message: t(problem === 'newer' ? 'settings.restore.newer' : 'settings.restore.notBackup') });
+      restoreFailed('restore', e);
     }
   };
 
@@ -126,8 +133,8 @@ export default function Settings() {
     let image: Uint8Array | undefined;
     try {
       image = await pickBackup();
-    } catch {
-      toast({ message: t('settings.restore.failed') });
+    } catch (e) {
+      restoreFailed('read', e);
       return;
     }
     if (!image) return;

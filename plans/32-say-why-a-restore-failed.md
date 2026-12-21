@@ -11,3 +11,7 @@ The restore failure message also shows the technical reason, and which of the tw
 ## How it is checked
 
 Tests and typecheck; Rasmus tries again in Expo Go.
+
+## Outcome
+
+Done on 2026-12-21: an unexpected failure shows an alert with the step and the reason. The cause of the failure itself is still open.
