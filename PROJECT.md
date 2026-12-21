@@ -2,7 +2,7 @@
 
 ## What this repo is
 
-A calorie counter for people who have quit calorie counters (proposed name Lagom Calorie Counter, see [brand/brand.md](brand/brand.md); the working name is simple-calorie-counter). Photograph your plate or write what you had, correct the guess if it is off, and the meal is logged. Absolute accuracy is not the goal: the app learns from your weight trend what your estimates are worth and sets the calorie target from that, so a consistent estimator is enough. It is a phone app built by the owner (product manager and architect) together with an agent, who is its first user; a hobby with a business path kept open but not built toward.
+A calorie counter for people who have quit calorie counters. Photograph your plate or write what you had, correct the guess if it is off, and the meal is logged. Absolute accuracy is not the goal: the app learns from your weight trend what your estimates are worth and sets the calorie target from that, so a consistent estimator is enough. It is a phone app built by the owner (product manager and architect) together with an agent, who is its first user; a hobby with a business path kept open but not built toward.
 
 The idea: snap a photo of what you are about to eat, correct the model's suggestion if needed, and the app estimates the nutrients. Absolute calorie accuracy is not the goal. The app calibrates the calorie target against the owner's weight trend, so a consistent estimator is enough, and it supports goals from maintaining to losing or gaining at a chosen rate.
 
