@@ -24,6 +24,10 @@ Every calorie counter is wrong by some amount. What breaks them is inconsistency
 
 Your meals and weigh-ins are stored on the phone, with no account and no server of ours. A meal's photos are deleted after 48 hours. The vision models can be swapped, and you can use your own key from the model provider's service, so nobody's usage bill grows behind your back; a photo costs well under a cent with a small model (about $0.55 per thousand photos in our tests).
 
+## Get it running
+
+Step by step, for people who have never done this: [INSTALL.md](INSTALL.md). It includes how to get the AI key the app needs. Lagom is free and open source.
+
 ## Where it stands
 
 A hobby project, built by Rasmus Andersson with an AI agent, and its maker is its first user. It is built for Android first with React Native and Expo; there is no app-store release yet, so today you run it from this repository (below). Not everything is finished, and it is honest about being an estimate: how the vision models compare is measured in [the benchmark report](tools/model-bench/bench/report/report.md).
@@ -47,6 +51,10 @@ It is worked on with [Hemvist](https://github.com/rasmusgiotasandersson/hemvist-
 - `packages/core/`: the logic that does not depend on the phone (nutrients, the calorie budget, the weight trend and its calibration).
 - `packages/providers/`: the outside services the app calls: vision models through OpenRouter, and Open Food Facts for packaged products.
 - `tools/`: the food database import and the benchmark that compares vision models on recognising meals.
+
+## Built with Hemvist
+
+Lagom Calorie Counter is built by one person and an AI agent working together in [Hemvist](https://github.com/rasmusgiotasandersson/hemvist-app), a free, open-source desktop app that keeps a long-running project as plain files (markdown in git), so that you and any AI agent can pick up exactly where the last session left off. What this app is for, every decision made and the plan ahead are in this repository for anyone to read. If you would like to work on something of your own this way, Hemvist is free to download.
 
 ## Licence
 
