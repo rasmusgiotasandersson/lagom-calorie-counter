@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #36 Nutrition values with no basis are read as one serving (Claude). → [plan](plans/36-values-with-no-basis-are-per-serving.md)
+
 ## Next
 
 ## Waiting on
