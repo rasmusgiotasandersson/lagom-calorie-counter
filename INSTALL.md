@@ -1,6 +1,6 @@
 # Install Lagom Calorie Counter
 
-**The easier way:** [open an issue](https://github.com/rasmusgiotasandersson/simple-calorie-counter/issues/new) and ask for access to the beta; you get an install link and a key, and can skip this whole guide. The rest of this page is for building and running it yourself.
+**The easier way:** [open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) and ask for access to the beta; you get an install link and a key, and can skip this whole guide. The rest of this page is for building and running it yourself.
 
 There is no app-store release yet, so for now you run Lagom from its source code on your computer and open it on your phone through a free app called Expo Go. It takes about twenty minutes the first time. (If you would rather not do it yourself, open an AI agent such as Claude Code or Codex in the downloaded folder and ask it to follow this guide for you.)
 
@@ -16,11 +16,11 @@ npm install -g pnpm
 
 ## 2. Download Lagom
 
-Open [github.com/rasmusgiotasandersson/simple-calorie-counter](https://github.com/rasmusgiotasandersson/simple-calorie-counter), choose the green **Code** button, then **Download ZIP**, and unzip it. You get a folder called `simple-calorie-counter-main`.
+Open [github.com/rasmusgiotasandersson/lagom-calorie-counter](https://github.com/rasmusgiotasandersson/lagom-calorie-counter), choose the green **Code** button, then **Download ZIP**, and unzip it. You get a folder called `lagom-calorie-counter-main`.
 
 ## 3. Start it
 
-In the terminal, type `cd ` (with a space after it), drag the `simple-calorie-counter-main` folder into the window and press Enter. Then run:
+In the terminal, type `cd ` (with a space after it), drag the `lagom-calorie-counter-main` folder into the window and press Enter. Then run:
 
 ```bash
 pnpm install
@@ -60,7 +60,7 @@ npx expo run:ios --device
 
 The catch: with a free Apple ID the app stops opening after 7 days and has to be installed again by repeating step 5, and you can have only a few such apps at a time. Your data in the app stays between installs.
 
-**C. Install a ready-made file with AltStore or Sideloadly (no building).** Tools such as [AltStore](https://altstore.io) and [Sideloadly](https://sideloadly.io) put an app file (an `.ipa`) on your iPhone, signed with your own free Apple ID, and AltStore refreshes it for you before the 7 days run out. This needs someone to build and publish the `.ipa` file first; when there is one, it will be on the project's [releases page](https://github.com/rasmusgiotasandersson/simple-calorie-counter/releases), and these steps will say how to use it.
+**C. Install a ready-made file with AltStore or Sideloadly (no building).** Tools such as [AltStore](https://altstore.io) and [Sideloadly](https://sideloadly.io) put an app file (an `.ipa`) on your iPhone, signed with your own free Apple ID, and AltStore refreshes it for you before the 7 days run out. This needs someone to build and publish the `.ipa` file first; when there is one, it will be on the project's [releases page](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/releases), and these steps will say how to use it.
 
 ## 5. Add your key
 
@@ -86,4 +86,4 @@ Your meals, weight and key stay on your phone. Photos are used for the estimate 
 - The phone cannot find the app: check that both are on the same Wi-Fi, and that a firewall is not blocking it.
 - Estimates fail: check that the key is pasted without spaces and that your OpenRouter account has credit.
 
-If you are stuck, [open an issue](https://github.com/rasmusgiotasandersson/simple-calorie-counter/issues) and say which step.
+If you are stuck, [open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues) and say which step.
