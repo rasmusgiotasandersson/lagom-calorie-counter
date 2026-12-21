@@ -17,6 +17,16 @@ description = "The recommended identity (Notebook) on one page: wordmark, colour
 open = "brand/board.html"
 
 [[report]]
-name = "Design directions"
-description = "Three directions for the look and feel, each a rendered board: Notebook, Instrument and Glaze."
+name = "Design direction: Notebook (recommended)"
+description = "One of three directions for the look and feel, as a rendered board."
 open = "brand/directions/notebook.html"
+
+[[report]]
+name = "Design direction: Instrument"
+description = "One of three directions for the look and feel, as a rendered board."
+open = "brand/directions/instrument.html"
+
+[[report]]
+name = "Design direction: Glaze"
+description = "One of three directions for the look and feel, as a rendered board."
+open = "brand/directions/glaze.html"

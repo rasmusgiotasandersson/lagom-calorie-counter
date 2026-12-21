@@ -1,4 +1,4 @@
-# Brand: Lagom (working name: simple-calorie-counter)
+# Brand: Lagom Calorie Counter (working name: simple-calorie-counter)
 
 Drafted 2026-12-21 by an agent following [the design module](../modules/design/design.md), from the project's own documents and Rasmus's description of the app, for him to react to. It was not worked out in conversation: the brief and the feel below are the agent's reading, and nothing here is settled until Rasmus has said yes to it. Plan item [#25](../plans/25-design-run-and-readme-pitch.md).
 
@@ -81,14 +81,14 @@ The working name is the folder's, *simple-calorie-counter*, which is a descripti
 
 | Candidate | Kind | In favour | Against |
 |---|---|---|---|
-| **Lagom** | borrowed (Swedish) | Means "just the right amount", the product's whole idea, and a Swedish word for a Swedish maker; short; known abroad | Common word: a Java and Scala microservices framework (lagom/lagom on GitHub, 2.6k stars) and other products carry it; a loved cliché in Swedish design |
+| **Lagom Calorie Counter** | borrowed (Swedish) | Means "just the right amount", the product's whole idea, and a Swedish word for a Swedish maker; short; known abroad | Common word: a Java and Scala microservices framework (lagom/lagom on GitHub, 2.6k stars) and other products carry it; a loved cliché in Swedish design |
 | Ballpark | idiom | Says "roughly right" in one word | An English-only idiom; many apps with the word; `ballpark.com` and `.app` are taken |
 | Roughly | evocative | Honest about being an estimate | Reads as apologetic; `roughly.com` taken; Android library `RoughlyEnoughItems` owns the search |
 | Tally | descriptive | Counting, plain | Hugely overloaded (an accounting app, a Go tool, many more) |
 
 Screening, December 2026: GitHub names and npm packages looked up by script, the App Store searched through the web for each, domains through DNS. No calorie or nutrition app named Lagom, Ballpark or Roughly turned up in the searches; *lagom.com* showed no name servers at the time (`.app` and `.io` taken). This is not legal clearance and not a trademark search: the registers (USPTO, EUIPO, WIPO) have not been searched and a lawyer should do that before money is spent on the name.
 
-**Recommendation: Lagom.** It is the product's idea in a word Rasmus already owns, and it has a built-in pronunciation for Swedes and a one-line explanation for everyone else. The risk to weigh: it is a popular word, so the name will not be unique on its own; the identity (the ring-and-dot icon, the beetroot, the serif) has to do that work.
+**Recommendation: Lagom Calorie Counter** (Rasmus, 2026-12-21: the descriptive tail tells a newcomer what it is and keeps it findable, while "Lagom" stays the short name for those who know it). It is the product's idea in a word Rasmus already owns, and it has a built-in pronunciation for Swedes and a one-line explanation for everyone else. The risk to weigh: it is a popular word, so the name will not be unique on its own; the identity (the ring-and-dot icon, the beetroot, the serif) has to do that work.
 
 Not yet changed anywhere in the product: the app is still called Calorie Counter in `apps/mobile/app.json`.
 
@@ -96,5 +96,5 @@ Not yet changed anywhere in the product: the app is still called Calorie Counter
 
 1. Does the brief read true? (The agent wrote it from the documents.)
 2. Which direction, or which parts of which? (Recommended: A.)
-3. The name: Lagom, another, or keep the descriptive one for now.
+3. The name: Lagom Calorie Counter (Rasmus's proposal), another, or keep the descriptive one for now.
 4. Whether to apply the identity to the app once chosen (colour tokens, fonts, icon, splash, name in `app.json`): not started.

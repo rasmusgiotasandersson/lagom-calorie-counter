@@ -1,10 +1,10 @@
-# Lagom
+# Lagom Calorie Counter
 
 **Calories, close enough.**
 
 A calorie counter for people who have quit calorie counters. Take a photo of your plate, or write what you had. Lagom guesses what is on it and how much, you nudge whatever is off, and the meal is logged. Then it does the part other apps skip: it watches your weight, learns how your own body responds, and keeps a weekly calorie budget honest. Your estimates can be a fifth off and it still works, because they are off the same way every day.
 
-*Lagom* is Swedish for "just the right amount". (A working name, and so is this look; see [brand/brand.md](brand/brand.md).)
+*Lagom* (the short name, for friends) is Swedish for "just the right amount". (A working name, and so is this look; see [brand/brand.md](brand/brand.md).)
 
 ## What it is like to use
 
