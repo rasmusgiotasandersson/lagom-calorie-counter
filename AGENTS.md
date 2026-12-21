@@ -14,6 +14,7 @@ Rules that apply to this project only and add to the kit's. Keep process in `.he
 - Publish every finished package of app changes to the `preview` channel without asking, once the tests and the typecheck pass: `npx eas-cli update --channel preview --environment preview --platform android --message "<what changed>"` in `apps/mobile`, and report the update's id. A package is a piece of work that is done, not every commit. Rasmus decided this on 2026-12-14, knowing the channel also reaches his family's phones: fast feedback beats caution here. A change to native code needs a new build instead, which is still asked first.
 - A finished task is merged to the main branch without asking, once its tests and typecheck pass and it is published as above: `uv run .hemvist/scripts/task.py finish --merge`, then drop its working copy. Rasmus decided this on 2026-12-18; it replaces the kit's rule that merging waits for his word, for this project. Report what was merged.
 - Paid model test runs (OpenRouter) each get a spend cap, stated before the run, and the actual spend is reported after. Going over the cap by up to a factor of two is acceptable; beyond that, stop and ask. Save results as a run goes, so a stop at the cap keeps what was paid for.
+- Design work, the name and the look of the app included, follows the design module, [modules/design/design.md](modules/design/design.md). Its record is [brand/brand.md](brand/brand.md).
 
 ## Working together
 
