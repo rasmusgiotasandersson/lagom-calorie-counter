@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #31 Restaurant products in Open Food Facts are found by search (Claude). → [plan](plans/31-restaurant-products-from-open-food-facts.md)
+
 ## Next
 
 ## Waiting on
