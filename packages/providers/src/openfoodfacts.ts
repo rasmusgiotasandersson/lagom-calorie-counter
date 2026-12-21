@@ -37,11 +37,19 @@ const firstBrand = (v: unknown): string | undefined => {
   return b?.replace(/^[a-z]{2}:/, '') || undefined;
 };
 
+/** The number Open Food Facts files a product under. It is theirs, so no check digit is asked of it. */
+const offCode = (v: unknown): string | undefined => {
+  const t = text(v);
+  return t && /^\d{6,32}$/.test(t) ? t : undefined;
+};
+
 export function parseOffProduct(p: unknown, locale: Locale, now: number): Product | undefined {
   if (!isObj(p)) return undefined;
-  const barcode = text(p.code) ? normalizeBarcode(String(p.code)) : undefined;
+  const code = offCode(p.code);
+  // Restaurant items are filed under made-up numbers that are no barcodes: the product is kept, without one.
+  const barcode = code ? normalizeBarcode(code) : undefined;
   const name = text(p[`product_name_${locale}`]) ?? text(p.product_name);
-  if (!barcode || !name || !isObj(p.nutriments)) return undefined;
+  if (!code || !name || !isObj(p.nutriments)) return undefined;
   const n: Record<string, number> = {};
   for (const [key, id] of NUTRIENTS) {
     const v = p.nutriments[key];
@@ -66,10 +74,10 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
   const countries = Array.isArray(p.countries_tags) ? p.countries_tags.filter((c): c is string => typeof c === 'string') : [];
   const american = countries.length > 0 && countries.every((c) => NORTH_AMERICA.has(c));
   return {
-    id: `product:${barcode}`,
+    id: `product:${barcode ?? code}`,
     name,
     ...(brand ? { brand } : {}),
-    barcode,
+    ...(barcode ? { barcode } : {}),
     basis: size?.basis ?? 'g',
     ...(size ? { packageAmount: size.amount } : {}),
     ...(serving && serving.basis === (size?.basis ?? 'g') ? { servingAmount: serving.amount } : {}),
@@ -127,9 +135,9 @@ export class OpenFoodFacts implements ProductSource {
     if (!isObj(body) || !Array.isArray(body.hits)) return [];
     return body.hits.flatMap((h: unknown) => {
       if (!isObj(h)) return [];
-      const code = text(h.code);
+      const code = offCode(h.code);
       const name = text(h[`product_name_${lang}`]) ?? text(h.product_name);
-      return code && name && normalizeBarcode(code) ? [{ code, name: packageLabel({ brand: firstBrand(h.brands), product: name }) }] : [];
+      return code && name ? [{ code, name: packageLabel({ brand: firstBrand(h.brands), product: name }) }] : [];
     });
   }
 

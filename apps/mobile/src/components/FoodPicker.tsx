@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { findFoods, pickText, productName, type Food, type FoodDatabase, type FoodMatch, type Product } from '@scc/core';
+import { findFoods, pickText, productName, type Food, type FoodDatabase, type FoodMatch, type Product, AUTO_MATCH_THRESHOLD } from '@scc/core';
 import { useData } from '../data';
 import { currentLocale, formatNumber } from '../i18n';
 import { matchingProducts } from '../features/products';
@@ -149,6 +149,33 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, readPackage, o
   const results = found && found.query === query.trim() ? found.results : [];
   const searched = found !== null && found.query === query.trim();
 
+  // With no database food that is clearly it (a restaurant's or a brand's item), the products would sit unseen under
+  // a screenful of loose matches, so they come first.
+  const productsFirst = searched && !((results[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD);
+  const productSection =
+              q.length >= 2 ? (
+                <View style={{ gap: spacing.sm, [productsFirst ? 'marginBottom' : 'marginTop']: results.length > 0 ? spacing.md : 0 }}>
+                  <View style={styles.sectionHead}>
+                    <Text style={[styles.section, { color: c.text }]}>{t('picker.products')}</Text>
+                    {loading ? <ActivityIndicator color={c.primary} /> : null}
+                  </View>
+                  {productRows.map((p) => (
+                    <Pressable
+                      key={p.id}
+                      accessibilityRole="button"
+                      onPress={() => onPickProduct(p)}
+                      style={({ pressed }) => [styles.row, { backgroundColor: c.card, borderColor: c.border }, pressed && { opacity: 0.7 }]}
+                    >
+                      <Text style={[styles.name, { color: c.text }]}>{productName(p)}</Text>
+                      <Text style={{ color: c.muted }}>
+                        {p.per100g.ENERC_KCAL === undefined ? t('picker.noKcal') : t('product.option', { kcal: formatNumber(p.per100g.ENERC_KCAL, { maximumFractionDigits: 0 }), unit: p.basis })}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  {asked && online.failed ? <Text style={{ color: c.muted }}>{t('picker.products.offline')}</Text> : null}
+                </View>
+              ) : undefined;
+
   if (scanning) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
@@ -203,30 +230,8 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, readPackage, o
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
             ListEmptyComponent={searched && productRows.length === 0 ? <Text style={{ color: c.muted }}>{t('picker.empty')}</Text> : undefined}
-            ListFooterComponent={
-              q.length >= 2 ? (
-                <View style={{ gap: spacing.sm, marginTop: results.length > 0 ? spacing.md : 0 }}>
-                  <View style={styles.sectionHead}>
-                    <Text style={[styles.section, { color: c.text }]}>{t('picker.products')}</Text>
-                    {loading ? <ActivityIndicator color={c.primary} /> : null}
-                  </View>
-                  {productRows.map((p) => (
-                    <Pressable
-                      key={p.id}
-                      accessibilityRole="button"
-                      onPress={() => onPickProduct(p)}
-                      style={({ pressed }) => [styles.row, { backgroundColor: c.card, borderColor: c.border }, pressed && { opacity: 0.7 }]}
-                    >
-                      <Text style={[styles.name, { color: c.text }]}>{productName(p)}</Text>
-                      <Text style={{ color: c.muted }}>
-                        {p.per100g.ENERC_KCAL === undefined ? t('picker.noKcal') : t('product.option', { kcal: formatNumber(p.per100g.ENERC_KCAL, { maximumFractionDigits: 0 }), unit: p.basis })}
-                      </Text>
-                    </Pressable>
-                  ))}
-                  {asked && online.failed ? <Text style={{ color: c.muted }}>{t('picker.products.offline')}</Text> : null}
-                </View>
-              ) : undefined
-            }
+            ListHeaderComponent={productsFirst ? productSection : undefined}
+            ListFooterComponent={productsFirst ? undefined : productSection}
             renderItem={({ item: m }) => {
               const kcal = m.food.per100g.ENERC_KCAL;
               return (

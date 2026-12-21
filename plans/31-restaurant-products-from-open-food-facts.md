@@ -16,3 +16,7 @@ The check digit is for numbers read off a photo or by the camera; a code Open Fo
 ## How it is checked
 
 A provider test, and the same search run against Open Food Facts (free).
+
+## Outcome
+
+Fixed on 2026-12-21 as planned. Against Open Food Facts, "McDonald's medium fries" went from no hits to the UK entry (296 kcal per 100 g, 114 g a serving) first, followed by US entries. Those give 100 g as a serving, which looks wrong. The picker's new order has not been seen on a phone.

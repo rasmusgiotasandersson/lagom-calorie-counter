@@ -106,3 +106,11 @@ describe('estimated nutrients', () => {
     expect(e).toMatchObject({ ENERC_KCAL: 200, PROT: 10, FAT: 5, NACL: 1, FIBT: 3, VITC: 40, CA: 133.333, ID: 0 });
   });
 });
+
+describe('restaurant items', () => {
+  it('are kept although their number is no barcode', () => {
+    const p = parseOffProduct({ code: '2000000148096', product_name: 'Fries, Medium', brands: "McDonald's", nutriments: { 'energy-kcal_100g': 296 }, serving_quantity: 114 }, 'sv', 1);
+    expect(p).toMatchObject({ id: 'product:2000000148096', servingAmount: 114 });
+    expect(p).not.toHaveProperty('barcode');
+  });
+});
