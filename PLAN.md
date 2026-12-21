@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #27 Change the accent colour from beetroot to ink blue. → [plan](plans/27-change-the-accent-colour-to-ink-blue.md)
+
 ## Next
 
 ## Waiting on
