@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #34 A food named with its chain or brand is not taken for the usual one of another (Claude). → [plan](plans/34-named-chain-beats-usual-food.md)
-
 ## Next
 
 ## Waiting on
