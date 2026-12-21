@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-21** · Done · #27 Change the accent colour from beetroot to ink blue. → [plan](plans/27-change-the-accent-colour-to-ink-blue.md)
 - **2026-12-21** · Done · #26 Apply the Notebook identity to the app (palette, fonts, name, icon) for a trial build. → [plan](plans/26-apply-the-notebook-identity-to-the-app.md)
 - **2026-12-21** · Done · #25 Design run: a pitch for the README, a brand identity and a name, drafted for Rasmus to react to (agent). → [plan](plans/25-design-run-and-readme-pitch.md)
 - **2026-12-21** · Done · #23 Prepare this project to be made public: conversations out of its history, a licence, Working together and a privacy read-through (agent). → [plan](plans/23-prepare-to-publish.md)
