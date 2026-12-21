@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-21** · Done · #33 A backup picked for restore can be read in Expo Go (Claude). → [plan](plans/33-read-the-picked-backup.md)
 - **2026-12-21** · Done · #32 A failed restore says why (Claude). → [plan](plans/32-say-why-a-restore-failed.md)
 - **2026-12-21** · Done · #31 Restaurant products in Open Food Facts are found by search (Claude). → [plan](plans/31-restaurant-products-from-open-food-facts.md)
 - **2026-12-21** · Done · #30 Screenshots of a nutrition table and an ingredient list are used together, and several pictures can be picked at once (Claude). → [plan](plans/30-screenshots-of-tables-and-ingredient-lists.md)
