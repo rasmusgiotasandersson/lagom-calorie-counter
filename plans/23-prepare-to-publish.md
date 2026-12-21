@@ -21,3 +21,9 @@ No commit holds `transcripts/`; the working folder's files are unchanged; the pr
 ## What needs deciding
 
 What the read-through finds, if anything.
+
+## Outcome
+
+Done as planned. `transcripts/` was removed from every commit with git-filter-repo, after a copy of the folder to `~/hemvist-transcripts-2026-12-21/simple-calorie-counter/` and a backup bundle, `~/hemvist-backup-2026-12-21-before-transcripts-simple-calorie-counter.bundle`; the folder is back on disk unchanged (checked by checksum), ignored by `.gitignore`, and no commit holds it. Commit hashes changed, so saved links to older commits no longer resolve. The private GitHub repository was force-pushed. An MIT `LICENSE`, a `README.md` and a `Working together` section were added. The side repository for the conversations is made separately, with the core's `transcripts.py backup --create`. Rasmus's decision is in `DECISIONS.md`.
+
+**Privacy read-through** of the tracked files (the conversations no longer among them), for Rasmus to decide on: (1) plan pages hold aggregate figures from Rasmus's own weigh-ins: `plans/1-calibration-by-maximum-likelihood.md` (a short export, the fitted morning scatter, maintenance close to the old filter's), and `PLAN.md`, `DONE.md` and plans 5 and 6 mention his data export; the figures are health data about him, small and aggregate, and are in the history too, so keeping or generalising them is his call. (2) Bundled third-party data: the benchmark's Nutrition5k photos (CC BY 4.0, credited in `tools/model-bench/README.md`) and the food database in `apps/mobile/assets/data/foods.db` (Livsmedelsverket, credited in the app's settings, and USDA); worth checking their terms allow redistributing them before publishing. (3) `deliverables.toml`'s first comment still calls the app Soredia.
