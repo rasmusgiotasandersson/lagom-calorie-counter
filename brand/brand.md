@@ -23,7 +23,7 @@ Drafted 2026-12-21 by an agent following [the design module](../modules/design/d
 
 Three boards, rendered and checked, kept so the reasoning stays visible:
 
-- [A, Notebook](directions/notebook.html): cream paper, ink, one beetroot colour, a marker highlight; Fraunces and Hanken Grotesk.
+- [A, Notebook](directions/notebook.html): cream paper, ink, one ink-blue colour, a marker highlight; Fraunces and Hanken Grotesk.
 - [B, Instrument](directions/instrument.html): a kitchen scale; cool graphite, tabular mono figures, one signal-orange; IBM Plex Sans and Mono.
 - [C, Glaze](directions/glaze.html): flat ceramic colour fields, a heavy grotesque, yolk yellow; Bricolage Grotesque and Hanken Grotesk.
 
@@ -32,12 +32,12 @@ Three boards, rendered and checked, kept so the reasoning stays visible:
 ## The chosen system (A, pending Rasmus)
 
 - **Type.** Fraunces for headings and every figure (tabular figures, never the sans), in the plain weight-axis version the fonts folder holds, Hanken Grotesk for text. Scale in [tokens.css](tokens.css): 13, 16, 20, 24, 32, 44, 56 px. Both SIL OFL, files and licences in [fonts/](fonts/).
-- **Colour.** Paper `#F5EFE3`, page `#FBF7EE`, ink `#2B2723`, muted `#6A6153`, rule `#DDD3C0`, beetroot `#8A2F4A` (actions and the one bar), marker `#F2D27A` (one highlight per screen, never text). Over budget is shown in ink and words, never red; red is reserved for errors. An evening (dark) set is in the tokens, since the app follows the phone's setting.
+- **Colour.** Paper `#F5EFE3`, page `#FBF7EE`, ink `#2B2723`, muted `#6A6153`, rule `#DDD3C0`, ink blue `#27496D` (actions and the one bar), marker `#F2D27A` (one highlight per screen, never text). Over budget is shown in ink and words, never red; red is reserved for errors. An evening (dark) set is in the tokens, since the app follows the phone's setting.
 - **Shape and space.** Small radii (8 and 10 px), hairline rules instead of shadows, generous line height. No glass, no gradients.
 - **Imagery.** The user's own food photos, nothing else. No stock illustration, no fruit icons.
 - **Motion.** Short, easing out (120 and 240 ms), none under the reduced-motion setting.
 - **Voice.** Plain and a little dry. We say *roughly 650*, not *Great choice!*. Friday running over is *the week has room for it*. Never: streak, crush, unlock, journey, guilt-free, cheat day, budget blown.
-- **Logo.** The wordmark is *lagom* in Fraunces SemiBold with the o in beetroot. The icon is a ring with a dot (a plate seen from above, and a target hit), in beetroot with cream and marker; it holds at 16 px. All on [board.html](board.html).
+- **Logo.** The wordmark is *lagom* in Fraunces SemiBold with the o in ink blue. The icon is a ring with a dot (a plate seen from above, and a target hit), in ink blue with cream and marker; it holds at 16 px. All on [board.html](board.html).
 
 ### Contrast, computed with `modules/design/contrast.py`
 
@@ -49,8 +49,8 @@ Three boards, rendered and checked, kept so the reasoning stays visible:
 | text on surface | `#2B2723` on `#FBF7EE` | 13.9:1 | AAA |
 | muted text on background | `#6A6153` on `#F5EFE3` | 5.3:1 | AA |
 | muted text on surface | `#6A6153` on `#FBF7EE` | 5.7:1 | AA |
-| label on brand | `#FFF8EC` on `#8A2F4A` | 7.7:1 | AAA |
-| brand-coloured text on background | `#8A2F4A` on `#F5EFE3` | 7.1:1 | AAA |
+| label on brand | `#FFF8EC` on `#27496D` | 8.8:1 | AAA |
+| brand-coloured text on background | `#27496D` on `#F5EFE3` | 8.1:1 | AAA |
 | danger text on background | `#A3261B` on `#F5EFE3` | 6.4:1 | AA |
 | success text on background | `#36633A` on `#F5EFE3` | 6.1:1 | AA |
 | warning text on background | `#8A5A00` on `#F5EFE3` | 5.2:1 | AA |
@@ -66,8 +66,8 @@ Three boards, rendered and checked, kept so the reasoning stays visible:
 | text on surface | `#F1E9DB` on `#28231F` | 12.9:1 | AAA |
 | muted text on background | `#B3A690` on `#1E1A17` | 7.2:1 | AAA |
 | muted text on surface | `#B3A690` on `#28231F` | 6.5:1 | AA |
-| label on brand | `#2A0F18` on `#D9788F` | 6.0:1 | AA |
-| brand-coloured text on background | `#E8A1B3` on `#1E1A17` | 8.4:1 | AAA |
+| label on brand | `#0E1A28` on `#8FB1D6` | 7.9:1 | AAA |
+| brand-coloured text on background | `#AEC6E3` on `#1E1A17` | 9.9:1 | AAA |
 | danger text on background | `#F08A7C` on `#1E1A17` | 7.1:1 | AAA |
 | success text on background | `#8FC48F` on `#1E1A17` | 8.6:1 | AAA |
 | warning text on background | `#E0B050` on `#1E1A17` | 8.6:1 | AAA |
@@ -88,7 +88,7 @@ The working name is the folder's, *simple-calorie-counter*, which is a descripti
 
 Screening, December 2026: GitHub names and npm packages looked up by script, the App Store searched through the web for each, domains through DNS. No calorie or nutrition app named Lagom, Ballpark or Roughly turned up in the searches; *lagom.com* showed no name servers at the time (`.app` and `.io` taken). This is not legal clearance and not a trademark search: the registers (USPTO, EUIPO, WIPO) have not been searched and a lawyer should do that before money is spent on the name.
 
-**Recommendation: Lagom Calorie Counter** (Rasmus, 2026-12-21: the descriptive tail tells a newcomer what it is and keeps it findable, while "Lagom" stays the short name for those who know it). It is the product's idea in a word Rasmus already owns, and it has a built-in pronunciation for Swedes and a one-line explanation for everyone else. The risk to weigh: it is a popular word, so the name will not be unique on its own; the identity (the ring-and-dot icon, the beetroot, the serif) has to do that work.
+**Recommendation: Lagom Calorie Counter** (Rasmus, 2026-12-21: the descriptive tail tells a newcomer what it is and keeps it findable, while "Lagom" stays the short name for those who know it). It is the product's idea in a word Rasmus already owns, and it has a built-in pronunciation for Swedes and a one-line explanation for everyone else. The risk to weigh: it is a popular word, so the name will not be unique on its own; the identity (the ring-and-dot icon, the ink blue, the serif) has to do that work.
 
 Not yet changed anywhere in the product: the app is still called Calorie Counter in `apps/mobile/app.json`.
 
