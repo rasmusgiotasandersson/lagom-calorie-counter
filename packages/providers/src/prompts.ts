@@ -30,6 +30,14 @@ const PACKAGE_RULES = [
   'Several photos show the same meal or the same package from different sides: never count anything twice. If the photos show only a label, list the product it belongs to.',
 ];
 
+/** Values the person gives are data to keep, not something to estimate over. */
+export const STATED_RULES = [
+  '- nutrition: the nutrition values the person gives for a food they ate, typed or pasted in their words, or shown in a screenshot of a web page, menu or app. One entry per such food; an empty list when none are given, which is usual. Copy the numbers; never estimate, calculate or recall one, and null for any not given.',
+  '  item: the number of the food in items, from 1. per: "portion" when the numbers are for one piece or serving (one burger), which is what a product page or menu gives, also when several were eaten: pasted table and "two of these" is "portion", with pieces 2 on the item. "total" only when the person says or it is plain that they cover everything eaten. "100g" when they are per 100 g or 100 ml.',
+  '  Text pasted from a product page is about the food it names: list that food once, not its ingredients, with grams your estimate of the weight actually eaten.',
+  '  A photo of the nutrition table printed on a package is not listed here; it is read separately.',
+];
+
 export const PIECES_RULE =
   '- pieces: how many separate pieces the amount is when the food is naturally counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.';
 
@@ -56,6 +64,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
       : []),
     ...(withNote || withPackages ? [PIECES_RULE] : []),
     ...(withPackages ? PACKAGE_RULES : []),
+    ...(withNote || withPackages ? STATED_RULES : []),
     'Answer with JSON only, matching the schema.',
   ].join('\n');
 }
@@ -188,6 +197,7 @@ export function recallSystemPrompt(locale: Locale): string {
     'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
     PIECES_RULE,
     ...PACKAGE_RULES,
+    ...STATED_RULES,
     'Answer with JSON only, matching the schema.',
   ].join('\n');
 }
@@ -209,6 +219,18 @@ const PACKAGE_FIELDS = {
   packageCount: { type: 'number' },
 };
 
+export const STATED_FIELDS = ['kcal', 'kj', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG'] as const;
+
+const STATED = {
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['item', 'per', ...STATED_FIELDS],
+    properties: { item: { type: 'integer' }, per: { type: 'string', enum: ['portion', 'total', '100g'] }, ...Object.fromEntries(STATED_FIELDS.map((k) => [k, { type: ['number', 'null'] }])) },
+  },
+};
+
 /** A list of items with more fields per item than the plain recognition. */
 export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean }) {
   const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
@@ -225,8 +247,8 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['items'],
-      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } },
+      required: ['items', 'nutrition'],
+      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED },
     },
   };
 }

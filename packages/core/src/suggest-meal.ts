@@ -23,7 +23,7 @@ import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
 import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
-import { labelPer100, packageAmount, packageLabel, productFromLabel, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
+import { labelPer100, packageAmount, packageLabel, productFromLabel, productFromStated, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
 
@@ -173,7 +173,8 @@ interface ReadPackage {
 
 /** Only for a single package: with several, it is unknown which one the label belongs to. */
 async function readPackage(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, help: PackageHelp, calls: ModelCall[]): Promise<ReadPackage | undefined> {
-  const packs = recognition.items.flatMap((i) => (i.pack ? [i.pack] : []));
+  // An item with values given needs no label read.
+  const packs = recognition.items.flatMap((i) => (i.pack && !i.stated ? [i.pack] : []));
   const pack = packs[0];
   if (!deps.labels || !pack || packs.length !== 1 || !help.details?.length || !(pack.showsLabel || help.barcode)) return undefined;
   try {
@@ -459,6 +460,7 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const past = deps.pastAmounts ? await deps.pastAmounts().catch(() => []) : [];
   const learn = (item: MealItem, i: number): MealItem => {
     const r = recognition.items[i]!;
+    if (r.stated) return item;
     const sized = r.pack !== undefined && item.grams !== base[i]!.grams;
     if (!past.length || r.amountFrom === 'stated' || sized || (r.repeats !== undefined && (r.amountFrom ?? 'photo') !== 'photo') || item.suggested === undefined) return item;
     const prior = (r.amountFrom ?? 'photo') === 'photo' ? deps.profile.gramsFactor : 1;
@@ -470,11 +472,28 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const recipeTitle = recipe?.title.trim().toLowerCase();
   let recipeAt: number | undefined;
 
+  // The user's own products made from labels and given values: found again by name, packaged or not.
+  const labelled = (await deps.products?.own().catch(() => undefined))?.filter((p) => p.source === 'label') ?? [];
+  const namedAs = (name: string) => labelled.find((p) => nameWords(productName(p)) === nameWords(name));
+  const stated = new Map<number, number>();
+
   // First what each item is made of, then all names are linked to foods at once, in a single call for the whole meal.
   const drafts = await Promise.all(
     base.map(async (item, i): Promise<Draft> => {
       const { kind, pack, repeats } = recognition.items[i]!;
+      const r = recognition.items[i]!;
+      const count = r.pieces ?? pack?.count ?? 1;
+      const own = namedAs(item.label);
+      const given = r.stated && productFromStated(item.label, r.stated, r.grams, count, own, deps.newId, deps.now());
+      if (given) {
+        stated.set(i, given.product.pieceGrams!);
+        return { done: { item: { ...item, grams: given.grams, ref: { kind: 'food', foodId: given.product.id } }, kind: 'primitive', candidates: [], pack: { product: item.label, count }, products: [given.product] } };
+      }
       const from = repeats !== undefined ? before[repeats - 1] : undefined;
+      if (!from && !pack && own) {
+        const grams = r.amountFrom !== 'stated' && own.pieceGrams !== undefined ? Math.round(count * own.pieceGrams) : item.grams;
+        return { done: { item: { ...item, grams, ref: { kind: 'food', foodId: own.id } }, kind: 'primitive', candidates: [], products: [own] } };
+      }
       if (from) {
         // Judged from the photo: the weight gets the same corrections as any food. Stated or from words: the model's own.
         const grams = (recognition.items[i]!.amountFrom ?? 'photo') === 'photo' ? learn(item, i).grams : recognition.items[i]!.grams;
@@ -576,6 +595,8 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const withUnits = learned.map((s, i) => {
     const r = recognition.items[i]!;
     const { unit: _, ...item } = s.item;
+    const givenPiece = stated.get(i);
+    if (givenPiece !== undefined) return { ...s, item: { ...item, unit: { kind: 'piece' as const, grams: givenPiece } } };
     const repeatedUnit = r.repeats !== undefined ? before[r.repeats - 1]?.item.unit : undefined;
     const ref = item.ref;
     const known = repeatedUnit?.kind === 'piece' ? repeatedUnit.grams : ref?.kind === 'food' ? productById.get(ref.foodId)?.pieceGrams : undefined;

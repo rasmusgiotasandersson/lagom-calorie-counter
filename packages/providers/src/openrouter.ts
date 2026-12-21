@@ -36,6 +36,7 @@ import type {
   RecognitionRequest,
   RecognitionResult,
   RecognizedItem,
+  StatedNutrition,
   TokenUsage,
   VisionModel,
   ReviewMeasure,
@@ -323,7 +324,8 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
   if (!isObj(json) || !Array.isArray(json.items)) throw new ProviderError('Recognition output has no items array');
   const labels = earlierLabels(earlier);
   const out: RecognizedItem[] = [];
-  for (const it of json.items) {
+  const stated = parseStated(json.nutrition);
+  for (const [i, it] of json.items.entries()) {
     if (!isObj(it) || typeof it.name !== 'string' || it.name.trim() === '' || !finite(it.grams) || it.grams <= 0) continue;
     out.push({
       name: it.name.trim(),
@@ -334,6 +336,7 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
       ...(finite(it.pieces) && it.pieces > 0 ? { pieces: it.pieces } : {}),
       ...repeatOf(it.repeats, labels),
       ...parsePackage(it),
+      ...(stated.has(i + 1) ? { stated: stated.get(i + 1)! } : {}),
     });
   }
   return out;
@@ -357,6 +360,25 @@ function withStatedSize(item: RecognizedItem, text: string): RecognizedItem {
   if (!item.pack?.size || stated) return item;
   const { size: _, ...pack } = item.pack;
   return { ...item, pack };
+}
+
+const STATED_IDS = [['kcal', 'ENERC_KCAL'], ['proteinG', 'PROT'], ['fatG', 'FAT'], ['saturatedFatG', 'FASAT'], ['carbohydrateG', 'CHO'], ['sugarsG', 'SUGAR'], ['fibreG', 'FIBT'], ['saltG', 'NACL']] as const;
+
+/** The values the user gave, by item number. An entry without energy is left out: the food is then estimated as usual. */
+function parseStated(json: unknown): ReadonlyMap<number, StatedNutrition> {
+  const out = new Map<number, StatedNutrition>();
+  for (const e of Array.isArray(json) ? json : []) {
+    if (!isObj(e) || !finite(e.item)) continue;
+    const n: Record<string, number> = {};
+    for (const [key, id] of STATED_IDS) {
+      const v = e[key];
+      if (finite(v) && v >= 0) n[id] = v;
+    }
+    if (n.ENERC_KCAL === undefined && finite(e.kj) && e.kj >= 0) n.ENERC_KCAL = Math.round(e.kj / 4.184);
+    if (n.ENERC_KCAL === undefined) continue;
+    out.set(e.item, { per: e.per === '100g' || e.per === 'total' ? e.per : 'portion', nutrients: n as NutrientVector });
+  }
+  return out;
 }
 
 function parsePackage(it: Record<string, unknown>): { pack: PackageReading } | object {

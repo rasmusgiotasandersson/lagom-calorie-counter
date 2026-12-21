@@ -9,7 +9,7 @@
 import { nameMatchScore } from './match';
 import type { Food, Locale, RecordMeta } from './model';
 import type { NutrientId, NutrientVector } from './nutrients';
-import type { NutrientEstimator, PortionEstimator, TokenUsage } from './ports';
+import type { NutrientEstimator, PortionEstimator, StatedNutrition, TokenUsage } from './ports';
 
 export type ProductBasis = 'g' | 'ml';
 
@@ -249,6 +249,37 @@ export function labelPer100(r: LabelReading): { per100g: NutrientVector; basis: 
   // Alcohol by volume gives grams per 100 ml (0.789 g per ml) even when the table is per portion.
   const per100g = basis === 'ml' && scaled.ALC === undefined && r.alcoholPercent !== undefined && r.alcoholPercent > 0 ? { ...scaled, ALC: Math.round(r.alcoholPercent * 0.789 * 1000) / 1000 } : scaled;
   return labelIsPlausible(per100g) ? { per100g: withSodium(per100g), basis } : undefined;
+}
+
+/**
+ * A product from the values the user gave for something they ate `grams` of, in `count` pieces. Values per piece or for
+ * the whole amount are turned into values per 100 g, so the amount logged shows exactly what was given even when its
+ * weight is a guess. A guess too small for its calories (nothing holds over 9 kcal a gram) is raised. `known` is an
+ * earlier product of the same name, whose values these replace.
+ */
+export function productFromStated(name: string, stated: StatedNutrition, grams: number, count: number, known: Product | undefined, newId: () => string, now: number): { product: Product; grams: number } | undefined {
+  const given = stated.nutrients.ENERC_KCAL;
+  if (given === undefined) return undefined;
+  const times = stated.per === 'portion' ? count : 1;
+  const weight = Math.max(1, Math.round(grams), stated.per === '100g' ? 0 : Math.ceil((given * times) / 9));
+  const scale = stated.per === '100g' ? 1 : (times * 100) / weight;
+  const per100g = Object.fromEntries(Object.entries(stated.nutrients).map(([k, v]) => [k, Math.round(v! * scale * 1000) / 1000])) as NutrientVector;
+  const piece = Math.round((weight / count) * 10) / 10;
+  return {
+    grams: weight,
+    product: {
+      id: known?.id ?? `product:${newId()}`,
+      name,
+      basis: 'g',
+      pieceGrams: piece,
+      servingAmount: piece,
+      per100g: withSodium({ ENERC_KJ: Math.round(per100g.ENERC_KCAL! * 41.84) / 10, ...per100g }),
+      source: 'label',
+      aliases: known?.aliases ?? [],
+      createdAt: known?.createdAt ?? now,
+      updatedAt: now,
+    },
+  };
 }
 
 /**

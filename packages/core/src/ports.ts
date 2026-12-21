@@ -30,6 +30,14 @@ export interface RecognizedItem {
   readonly pieces?: number;
   /** The user's words refer back to this earlier item ("en till skorpa"): its number in the request's `earlier`, from 1. */
   readonly repeats?: number;
+  /** Nutrition values the user gave for it. They are logged as they stand, in place of any database food or estimate. */
+  readonly stated?: StatedNutrition;
+}
+
+/** Values the user typed, pasted or showed: for one piece or serving, for all that was eaten, or per 100 g. */
+export interface StatedNutrition {
+  readonly per: 'portion' | 'total' | '100g';
+  readonly nutrients: NutrientVector;
 }
 
 /** Something logged before, with its dish when it is one, so that a repeat is a copy rather than a new guess. */

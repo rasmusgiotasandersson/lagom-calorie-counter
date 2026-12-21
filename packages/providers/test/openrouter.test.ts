@@ -278,3 +278,17 @@ describe('recipe reading', () => {
     expect(seen.body.response_format.json_schema.name).toBe('food_recognition');
   });
 });
+
+describe('stated nutrition', () => {
+  it('attaches values to the item they are about, converting kJ, and leaves out entries without energy', () => {
+    const items = parseRecognition({
+      items: [{ name: 'Big Arch', grams: 400, kind: 'primitive', confidence: 1 }, { name: 'Pommes', grams: 100, kind: 'primitive', confidence: 1 }],
+      nutrition: [
+        { item: 1, per: 'portion', kcal: null, kj: 4540, proteinG: 57, fatG: null },
+        { item: 2, per: 'total', kcal: null, kj: null, proteinG: 3 },
+      ],
+    });
+    expect(items[0]!.stated).toEqual({ per: 'portion', nutrients: { ENERC_KCAL: 1085, PROT: 57 } });
+    expect(items[1]!.stated).toBeUndefined();
+  });
+});

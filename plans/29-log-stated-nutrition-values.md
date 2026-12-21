@@ -17,3 +17,9 @@ The model that reads words and photos also reports nutrition values the person g
 ## How it is checked
 
 Core and provider tests; a paid run against the real model (cap $0.05) with the pasted McDonald's table, a screenshot of it, and ordinary words and photo to see nothing else changes.
+
+## Outcome
+
+Built on 2026-12-21 as planned. A first paid run showed that "two of these" with a pasted table was read as a total for both, so the prompt now says product pages and menus give values per piece. Second run: pasted text (one and two burgers), typed values, a sign's value for a lunch and a screenshot all read right; a meal without values returned none. Spend $0.0104 (cap $0.05), no plate photo run. Not tried on the phone. Pieces' weights are the model's guess when none is given (260-350 g for a Big Arch).
+
+Where the 246 g of Rasmus's hamburger came from is not known: no such number is in the code or the food database. A likely source is an earlier logged or saved hamburger offered back to the model, which only his data would show.

@@ -451,3 +451,40 @@ describe('a dish from a recipe', () => {
     expect(s.items[0]!.missing).toEqual([{ name: 'parmesan', grams: 20 }]);
   });
 });
+
+describe('values the user gave', () => {
+  const nutrients = { ENERC_KCAL: 1089, PROT: 57, FAT: 71, CHO: 53, FIBT: 4.19, NACL: 4.16 };
+  const recall = (item: object) => ({
+    modelId: 'r',
+    recall: { async recall() { return { modelId: 'r', usage, items: [{ name: 'Big Arch', grams: 400, confidence: 1, kind: 'composite' as const, amountFrom: 'words' as const, ...item }] }; } },
+  });
+  const run = (item: object, own: Product[] = []) => {
+    const d = deps({ products: { own: async () => own, source: { byBarcode: async () => undefined, search: async () => [] } } });
+    const { modelId: _, ...r } = recall(item);
+    return suggestFromRecall({ ...d, ...r }, { text: 'en big arch', images: [], locale: 'sv', hints: [] });
+  };
+
+  it('logs exactly what was given for one piece, whatever the guessed weight, as a product of their own', async () => {
+    const s = await run({ pieces: 2, grams: 800, stated: { per: 'portion', nutrients } });
+    const { item, products } = s.items[0]!;
+    const p = products![0]!;
+    expect(item).toMatchObject({ grams: 800, unit: { kind: 'piece', grams: 400 }, ref: { kind: 'food', foodId: p.id } });
+    expect((p.per100g.ENERC_KCAL! * item.grams) / 100).toBeCloseTo(2178, 1);
+    expect(p.source).toBe('label');
+    expect(s.recipes).toEqual([]);
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recall']); // no breakdown, no linking
+  });
+
+  it('takes a total as it is, and raises a weight too small for its calories', async () => {
+    const s = await run({ pieces: 2, grams: 50, stated: { per: 'total', nutrients } });
+    const { item, products } = s.items[0]!;
+    expect(item.grams).toBe(121);
+    expect((products![0]!.per100g.ENERC_KCAL! * item.grams) / 100).toBeCloseTo(1089, 1);
+  });
+
+  it('finds the food again by its name, with the same values and weight a piece', async () => {
+    const first = (await run({ pieces: 1, stated: { per: 'portion', nutrients } })).items[0]!.products![0]!;
+    const s = await run({ pieces: 1, grams: 246 }, [first]);
+    expect(s.items[0]!.item).toMatchObject({ grams: 400, ref: { kind: 'food', foodId: first.id } });
+  });
+});
