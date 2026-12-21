@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #28 Change the accent colour from ink blue to petrol. → [plan](plans/28-change-the-accent-colour-to-petrol.md)
+
 ## Next
 
 ## Waiting on
