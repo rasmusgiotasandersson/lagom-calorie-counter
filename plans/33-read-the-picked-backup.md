@@ -11,3 +11,7 @@ The backup is picked with expo-file-system's own picker, which gives a file the 
 ## How it is checked
 
 Typecheck and tests; Rasmus restores in Expo Go.
+
+## Outcome
+
+Done on 2026-12-21 as planned. expo-document-picker stays installed, unused: removing it is a native change. Not yet tried on the phone.
