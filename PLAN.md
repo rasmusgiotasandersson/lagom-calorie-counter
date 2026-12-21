@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #25 Design run: a pitch for the README, a brand identity and a name, drafted for Rasmus to react to (agent). → [plan](plans/25-design-run-and-readme-pitch.md)
+
 ## Next
 
 ## Waiting on
