@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #30 Screenshots of a nutrition table and an ingredient list are used together, and several pictures can be picked at once (Claude). → [plan](plans/30-screenshots-of-tables-and-ingredient-lists.md)
+
 ## Next
 
 ## Waiting on
