@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-21** · Done · #30 Screenshots of a nutrition table and an ingredient list are used together, and several pictures can be picked at once (Claude). → [plan](plans/30-screenshots-of-tables-and-ingredient-lists.md)
 - **2026-12-21** · Done · #29 Nutrition values the person gives (typed or pasted text, or a screenshot) are logged as they stand (Claude). → [plan](plans/29-log-stated-nutrition-values.md)
 - **2026-12-21** · Done · #28 Change the accent colour from ink blue to petrol. → [plan](plans/28-change-the-accent-colour-to-petrol.md)
 - **2026-12-21** · Done · #27 Change the accent colour from beetroot to ink blue. → [plan](plans/27-change-the-accent-colour-to-ink-blue.md)
