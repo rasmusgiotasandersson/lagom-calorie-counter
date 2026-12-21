@@ -121,6 +121,8 @@ export const recipeTotalGrams = (recipe: RecipeReading): number => recipe.ingred
 
 /** What one serving of the recipe weighs, rounded to a tenth; the whole recipe when it states no servings. */
 export function recipeServingGrams(recipe: RecipeReading): number {
+  // A product known only by its values has no ingredients to add up.
+  if (!recipe.ingredients.length) return recipe.servingGrams ?? 300;
   const total = recipeTotalGrams(recipe);
   return Math.round((recipe.servings !== undefined && recipe.servings > 0 ? total / recipe.servings : total) * 10) / 10;
 }
@@ -484,6 +486,22 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       const r = recognition.items[i]!;
       const count = r.pieces ?? pack?.count ?? 1;
       const own = namedAs(item.label);
+      // A recipe that is a finished product, or comes with its values: one serving each, whatever the photo suggests.
+      const title = recipe?.title.trim().toLowerCase();
+      const isRecipeItem = recipe !== undefined && (recipe.readyMade || recipe.nutrition !== undefined) && recipeAt === undefined && (item.label.trim().toLowerCase() === title || base.length === 1);
+      if (isRecipeItem) {
+        recipeAt = i;
+        const grams = Math.round(count * recipeServingGrams(recipe));
+        const values = r.stated ?? recipe.nutrition;
+        const made = values && productFromStated(recipe.title, values, grams, count, namedAs(recipe.title), deps.newId, deps.now());
+        if (made) {
+          stated.set(i, made.product.pieceGrams!);
+          return { done: { item: { ...item, label: recipe.title, grams: made.grams, ref: { kind: 'food', foodId: made.product.id } }, kind: 'primitive', candidates: [], pack: { product: recipe.title, count }, products: [made.product] } };
+        }
+        stated.set(i, Math.round((grams / count) * 10) / 10);
+        const whole = { ...item, label: recipe.title, grams };
+        return { item: whole, extra: { kind: 'composite' }, ingredients: recipe.ingredients.map((x) => ({ name: x.name, grams: x.grams })), candidates: await findFoods(deps.foods, recipe.title, locale) };
+      }
       const given = r.stated && productFromStated(item.label, r.stated, r.grams, count, own, deps.newId, deps.now());
       if (given) {
         stated.set(i, given.product.pieceGrams!);
@@ -583,7 +601,7 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   });
 
   // A food is known only once linked; a dish was scaled before its breakdown, so its recipe has the same weight.
-  const learned = items.map((s, i) => (s.item.ref?.kind === 'recipe' ? s : { ...s, item: learn(s.item, i) }));
+  const learned = items.map((s, i) => (s.item.ref?.kind === 'recipe' || stated.has(i) ? s : { ...s, item: learn(s.item, i) }));
 
   // The unit last, from the final grams: whatever adjusted an amount, one step stays one piece or one plate of it. A
   // weight of one piece that is known (the earlier item repeated, else the product's own) wins over the model's guess

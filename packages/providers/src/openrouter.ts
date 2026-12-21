@@ -423,8 +423,16 @@ export function parseRecipeReading(json: unknown): RecipeReading | undefined {
   if (!isObj(json) || json.found !== true || !Array.isArray(json.ingredients)) return undefined;
   const title = str(json.title);
   const ingredients = json.ingredients.flatMap((i: unknown) => (isObj(i) && str(i.name) && finite(i.grams) && i.grams > 0 ? [{ name: str(i.name)!, grams: i.grams }] : []));
-  if (!title || !ingredients.length) return undefined;
-  return { title, ...(finite(json.servings) && json.servings > 0 ? { servings: Math.min(100, json.servings) } : {}), ingredients };
+  const nutrition = parseStated(json.nutrition).get(1);
+  if (!title || (!ingredients.length && !nutrition)) return undefined;
+  return {
+    title,
+    ...(finite(json.servings) && json.servings > 0 ? { servings: Math.min(100, json.servings) } : {}),
+    ingredients,
+    ...(json.readyMade === true ? { readyMade: true } : {}),
+    ...(finite(json.servingGrams) && json.servingGrams > 0 && json.servingGrams <= 3000 ? { servingGrams: json.servingGrams } : {}),
+    ...(nutrition ? { nutrition } : {}),
+  };
 }
 
 /** Estimates by position; a food without a usable energy figure gives nothing, and a negative or odd value is left out. */

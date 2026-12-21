@@ -488,3 +488,24 @@ describe('values the user gave', () => {
     expect(s.items[0]!.item).toMatchObject({ grams: 400, ref: { kind: 'food', foodId: first.id } });
   });
 });
+
+describe('a ready-made product from a link or screenshot', () => {
+  const run = (recipe: RecipeReading) => {
+    const d = deps({ profile: { modelId: 'v', gramsFactor: 1.12 } });
+    const vision = { modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ name: 'Big Arch', grams: 220, confidence: 0.9, kind: 'composite' as const }] }; } };
+    const decomposer = { async decompose(): Promise<never> { throw new Error('not asked'); } };
+    return suggestMeal({ ...d, vision, decomposer }, request, {}, recipe);
+  };
+
+  it('is one serving as the page has it, not what the photo guesses', async () => {
+    const s = await run({ title: 'Big Arch', servings: 1, readyMade: true, ingredients: [{ name: 'pasta kokt', grams: 300 }, { name: 'köttfärssås', grams: 106 }] });
+    expect(s.items[0]!.item).toMatchObject({ grams: 406, unit: { kind: 'piece', grams: 406 }, ref: { kind: 'recipe' } });
+  });
+
+  it('takes the values a screenshot gives, with no ingredients', async () => {
+    const s = await run({ title: 'Big Arch', ingredients: [], servingGrams: 400, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 1089 } } });
+    const { item, products } = s.items[0]!;
+    expect(item.grams).toBe(400);
+    expect((products![0]!.per100g.ENERC_KCAL! * item.grams) / 100).toBeCloseTo(1089, 1);
+  });
+});

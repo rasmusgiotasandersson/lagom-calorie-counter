@@ -219,18 +219,6 @@ const PACKAGE_FIELDS = {
   packageCount: { type: 'number' },
 };
 
-export const STATED_FIELDS = ['kcal', 'kj', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG'] as const;
-
-const STATED = {
-  type: 'array',
-  items: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['item', 'per', ...STATED_FIELDS],
-    properties: { item: { type: 'integer' }, per: { type: 'string', enum: ['portion', 'total', '100g'] }, ...Object.fromEntries(STATED_FIELDS.map((k) => [k, { type: ['number', 'null'] }])) },
-  },
-};
-
 /** A list of items with more fields per item than the plain recognition. */
 export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean }) {
   const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
@@ -406,7 +394,10 @@ export function recipeReaderSystemPrompt(locale: Locale): string {
   const language = languageName(locale);
   return [
     'You read a recipe for a nutrition-tracking app, from the text of a web page and/or screenshots of a recipe. The text may contain navigation, comments and advertising around the recipe; read only the recipe.',
-    '- found: false, with an empty title, servings 0 and no ingredients, when there is no recipe to read. Otherwise true.',
+    '- found: false, with an empty title, servings 0 and no ingredients, when there is no recipe, dish or food product to read. Otherwise true.',
+    '- readyMade: true when it is a finished product sold by the serving (a restaurant\'s burger, a shop\'s sandwich, a product or nutrition page) rather than a recipe to cook. Then title is its name, servings 1, and ingredients are your breakdown of one serving as served, or empty when the page or screenshot shows only its nutrition values.',
+    '- servingGrams: your estimate of the total weight of one serving as served.',
+    '- nutrition: the nutrition values shown for the dish or product, as one entry with item 1; empty when none are shown. Copy the numbers; never estimate or calculate one, and null for any not shown. per: "portion" when they are for one serving or piece, "100g" per 100 g or 100 ml, "total" for the whole recipe or package.',
     `- title: the dish's short everyday name in ${language}, without the site name and without adjectives like "best" or "easy".`,
     '- servings: the number of servings the recipe makes, as the recipe states it (for "makes 4 portions", 4). A range takes its lower number. 0 when it does not say; never invent one.',
     `- ingredients: for the WHOLE recipe, each with a name in ${language} as a food composition database would list it (e.g. "pasta, cooked", "olive oil", "cream 13% fat") and its weight in grams. Convert every unit (dl, msk, tsk, cups, pieces, cloves) to grams using the usual density or size of that food. Use exactly the quantities the recipe gives and never adjust them.`,
@@ -419,17 +410,32 @@ export function recipeReaderUserText(text?: string): string {
   return text?.trim() ? `Read the recipe from this page text:\n\n${text.trim()}` : 'Read the recipe in the screenshots.';
 }
 
+export const STATED_FIELDS = ['kcal', 'kj', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG'] as const;
+
+const STATED = {
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['item', 'per', ...STATED_FIELDS],
+    properties: { item: { type: 'integer' }, per: { type: 'string', enum: ['portion', 'total', '100g'] }, ...Object.fromEntries(STATED_FIELDS.map((k) => [k, { type: ['number', 'null'] }])) },
+  },
+};
+
 export const RECIPE_SCHEMA = {
   name: 'recipe_reading',
   strict: true,
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['found', 'title', 'servings', 'ingredients'],
+    required: ['found', 'title', 'servings', 'ingredients', 'readyMade', 'servingGrams', 'nutrition'],
     properties: {
       found: { type: 'boolean' },
       title: { type: 'string' },
       servings: { type: 'number' },
+      readyMade: { type: 'boolean' },
+      servingGrams: { type: 'number' },
+      nutrition: STATED,
       ingredients: {
         type: 'array',
         items: {

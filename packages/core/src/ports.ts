@@ -232,6 +232,12 @@ export interface RecipeReading {
   /** How many servings the recipe makes, when it says so. */
   readonly servings?: number;
   readonly ingredients: readonly { readonly name: string; readonly grams: number }[];
+  /** A finished product sold by the serving (a restaurant's burger), not something cooked: eaten by the whole, so a photo does not set its amount. */
+  readonly readyMade?: boolean;
+  /** The reader's estimate of what one serving weighs, for when there are no ingredients to add up. */
+  readonly servingGrams?: number;
+  /** Values the page or screenshot gives for it. */
+  readonly nutrition?: StatedNutrition;
 }
 
 /** What a reader is given: text taken from a page, or screenshots of the recipe, or both. */
