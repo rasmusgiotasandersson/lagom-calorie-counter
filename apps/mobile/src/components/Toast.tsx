@@ -45,7 +45,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   notice.action!.onPress();
                 }}
               >
-                <Text style={{ color: c.isDark ? '#27496D' : '#8FB1D6', fontWeight: '700' }}>{notice.action.label}</Text>
+                <Text style={{ color: c.isDark ? '#1F5B5E' : '#7FC0C0', fontWeight: '700' }}>{notice.action.label}</Text>
               </Pressable>
             ) : null}
           </View>

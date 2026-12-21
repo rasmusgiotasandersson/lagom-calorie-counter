@@ -31,15 +31,15 @@
   [
    "label on brand",
    "#FFF8EC",
-   "#27496D",
-   8.8,
+   "#1F5B5E",
+   7.3,
    "AAA"
   ],
   [
    "brand-coloured text on background",
-   "#27496D",
+   "#1F5B5E",
    "#F5EFE3",
-   8.1,
+   6.8,
    "AAA"
   ],
   [
@@ -116,14 +116,14 @@
   ],
   [
    "label on brand",
-   "#0E1A28",
-   "#8FB1D6",
+   "#0A1E1F",
+   "#7FC0C0",
    6.0,
    "AA"
   ],
   [
    "brand-coloured text on background",
-   "#AEC6E3",
+   "#9AD0D0",
    "#1E1A17",
    8.4,
    "AAA"
