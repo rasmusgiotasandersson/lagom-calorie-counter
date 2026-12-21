@@ -4,7 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #23 Prepare this project to be made public: conversations out of its history, a licence, Working together and a privacy read-through (agent). → [plan](plans/prepare-to-publish.md)
+- #23 Prepare this project to be made public: conversations out of its history, a licence, Working together and a privacy read-through (agent). → [plan](plans/23-prepare-to-publish.md)
 
 ## Next
 
