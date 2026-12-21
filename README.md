@@ -4,7 +4,7 @@
 
 Lagom aims to be the simplest possible way to log what you eat, so that you actually keep doing it. Take a photo of your plate, type a few words, scan a barcode or paste a recipe link: use whichever is quickest in the moment. Lagom works out what is on it and how much, and the meal is logged in seconds; change anything it got wrong with a tap. No weighing, no searching long lists of foods, no account.
 
-It is free and open source, and it uses AI to read your meals. The AI is not free to run, so you pay only what it actually costs, to the AI service directly and with no markup from us: well under a cent for a photo (about $0.55 per thousand photos in our tests), so a few cents a month for most people. There is no subscription and no ads.
+It is free and open source, and it uses AI to read your meals. The AI is not free to run, so you pay only what it actually costs, to the AI service directly and with no markup from us. For its maker, logging about ten meals a day for a month on a small, cheap model, that came to roughly 50 cents a month, or about a fifth of a cent per meal. There is no subscription and no ads.
 
 And it does the part other apps skip: it watches your weight, learns how your own body responds, and keeps a weekly calorie budget honest. Your estimates can be a fifth off and it still works, because they are off the same way every day.
 
@@ -26,7 +26,7 @@ Every calorie counter is wrong by some amount. What breaks them is inconsistency
 
 ## Yours, on your phone
 
-Your meals and weigh-ins are stored on the phone, with no account and no server of ours. A meal's photos are deleted after 48 hours. The vision models can be swapped, and you can use your own key from the model provider's service, so nobody's usage bill grows behind your back; a photo costs well under a cent with a small model (about $0.55 per thousand photos in our tests).
+Your meals and weigh-ins are stored on the phone, with no account and no server of ours. A meal's photos are deleted after 48 hours. The vision models can be swapped, and you can use your own key from the model provider's service, so nobody's usage bill grows behind your back; a meal costs about a fifth of a cent with a small model, in the maker's own use.
 
 ## Get it running
 
