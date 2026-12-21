@@ -15,32 +15,33 @@ export interface Palette {
   readonly inputBg: string;
 }
 
+/** The Notebook identity: values from brand/tokens.ts (paper, ink, one beetroot colour). */
 export const light: Palette = {
-  bg: '#f4f5f4',
-  card: '#ffffff',
-  text: '#16201a',
-  muted: '#5f6b64',
-  placeholder: '#9aa39e',
-  border: '#d9ded9',
-  primary: '#1f7a4d',
-  onPrimary: '#ffffff',
-  danger: '#b3261e',
-  warn: '#8a5a00',
-  inputBg: '#f4f5f4',
+  bg: '#F5EFE3',
+  card: '#FBF7EE',
+  text: '#2B2723',
+  muted: '#6A6153',
+  placeholder: '#A59B88',
+  border: '#DDD3C0',
+  primary: '#8A2F4A',
+  onPrimary: '#FFF8EC',
+  danger: '#A3261B',
+  warn: '#8A5A00',
+  inputBg: '#F5EFE3',
 };
 
 export const dark: Palette = {
-  bg: '#101412',
-  card: '#1a201c',
-  text: '#e9eee9',
-  muted: '#9aa59e',
-  placeholder: '#58625c',
-  border: '#2f3832',
-  primary: '#4cc38a',
-  onPrimary: '#06210f',
-  danger: '#f2b8b5',
-  warn: '#f0c36d',
-  inputBg: '#101412',
+  bg: '#1E1A17',
+  card: '#28231F',
+  text: '#F1E9DB',
+  muted: '#B3A690',
+  placeholder: '#6E6455',
+  border: '#3C342C',
+  primary: '#D9788F',
+  onPrimary: '#2A0F18',
+  danger: '#F08A7C',
+  warn: '#E0B050',
+  inputBg: '#1E1A17',
 };
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;

@@ -2,10 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { useTranslation } from 'react-i18next';
 import { DataProvider, useData } from '../data';
 import { setLanguage, supportedLocales } from '../i18n';
 import { useTheme } from '../components/theme';
+import { applyBrandFonts, fontFiles } from '../components/fonts';
 import { ToastProvider } from '../components/Toast';
 import { purgeSources } from '../features/photo-cache';
 
@@ -65,6 +67,7 @@ function Screens() {
         screenOptions={{
           headerStyle: { backgroundColor: c.card },
           headerTintColor: c.text,
+          headerTitleStyle: { fontFamily: 'Fraunces_600SemiBold', fontSize: 20 },
           contentStyle: { backgroundColor: c.bg },
         }}
       >
@@ -92,7 +95,11 @@ function Screens() {
   );
 }
 
+applyBrandFonts();
+
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  if (!fontsLoaded && !fontError) return <Loading />;
   return (
     <DataProvider fallback={<Loading />} renderError={(e) => <StartupError error={e} />}>
       <LocaleGate>

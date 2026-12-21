@@ -8,7 +8,7 @@
  */
 export const source = {
   'app.title': {
-    text: 'Simple Calorie Counter',
+    text: 'Lagom',
     note: 'The app name, shown as the title at the top of the home screen. A product name: keep short and recognisable; translating it is optional. Max about 25 characters.',
   },
   'app.startupFailed': {
