@@ -275,6 +275,7 @@ export function productFromStated(name: string, stated: StatedNutrition, grams: 
       servingAmount: piece,
       per100g: withSodium({ ENERC_KJ: Math.round(per100g.ENERC_KCAL! * 41.84) / 10, ...per100g }),
       source: 'label',
+      ...((stated.ingredients ?? known?.ingredients) ? { ingredients: (stated.ingredients ?? known?.ingredients)! } : {}),
       aliases: known?.aliases ?? [],
       createdAt: known?.createdAt ?? now,
       updatedAt: now,

@@ -35,6 +35,7 @@ export const STATED_RULES = [
   '- nutrition: the nutrition values the person gives for a food they ate, typed or pasted in their words, or shown in a screenshot of a web page, menu or app. One entry per such food; an empty list when none are given, which is usual. Copy the numbers; never estimate, calculate or recall one, and null for any not given.',
   '  item: the number of the food in items, from 1. per: "portion" when the numbers are for one piece or serving (one burger), which is what a product page or menu gives, also when several were eaten: pasted table and "two of these" is "portion", with pieces 2 on the item. "total" only when the person says or it is plain that they cover everything eaten. "100g" when they are per 100 g or 100 ml.',
   '  Text pasted from a product page is about the food it names: list that food once, not its ingredients, with grams your estimate of the weight actually eaten.',
+  '  ingredients: the ingredient list shown or pasted for that food, copied as written; "" when there is none. It may be in another screenshot than the table.',
   '  A photo of the nutrition table printed on a package is not listed here; it is read separately.',
 ];
 
@@ -397,7 +398,7 @@ export function recipeReaderSystemPrompt(locale: Locale): string {
     '- found: false, with an empty title, servings 0 and no ingredients, when there is no recipe, dish or food product to read. Otherwise true.',
     '- readyMade: true when it is a finished product sold by the serving (a restaurant\'s burger, a shop\'s sandwich, a product or nutrition page) rather than a recipe to cook. Then title is its name, servings 1, and ingredients are your breakdown of one serving as served, or empty when the page or screenshot shows only its nutrition values.',
     '- servingGrams: your estimate of the total weight of one serving as served.',
-    '- nutrition: the nutrition values shown for the dish or product, as one entry with item 1; empty when none are shown. Copy the numbers; never estimate or calculate one, and null for any not shown. per: "portion" when they are for one serving or piece, "100g" per 100 g or 100 ml, "total" for the whole recipe or package.',
+    '- nutrition: the nutrition values shown for the dish or product, as one entry with item 1; empty when none are shown. Copy the numbers; never estimate or calculate one, and null for any not shown; ingredients is the ingredient list shown for it, copied as written, "" when there is none. per: "portion" when they are for one serving or piece, "100g" per 100 g or 100 ml, "total" for the whole recipe or package.',
     `- title: the dish's short everyday name in ${language}, without the site name and without adjectives like "best" or "easy".`,
     '- servings: the number of servings the recipe makes, as the recipe states it (for "makes 4 portions", 4). A range takes its lower number. 0 when it does not say; never invent one.',
     `- ingredients: for the WHOLE recipe, each with a name in ${language} as a food composition database would list it (e.g. "pasta, cooked", "olive oil", "cream 13% fat") and its weight in grams. Convert every unit (dl, msk, tsk, cups, pieces, cloves) to grams using the usual density or size of that food. Use exactly the quantities the recipe gives and never adjust them.`,
@@ -417,8 +418,8 @@ const STATED = {
   items: {
     type: 'object',
     additionalProperties: false,
-    required: ['item', 'per', ...STATED_FIELDS],
-    properties: { item: { type: 'integer' }, per: { type: 'string', enum: ['portion', 'total', '100g'] }, ...Object.fromEntries(STATED_FIELDS.map((k) => [k, { type: ['number', 'null'] }])) },
+    required: ['item', 'per', 'ingredients', ...STATED_FIELDS],
+    properties: { item: { type: 'integer' }, ingredients: { type: 'string' }, per: { type: 'string', enum: ['portion', 'total', '100g'] }, ...Object.fromEntries(STATED_FIELDS.map((k) => [k, { type: ['number', 'null'] }])) },
   },
 };
 

@@ -6,7 +6,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
-import { detailsOf, setPendingPhoto, type PendingPhoto } from './pending-photo';
+import { MAX_PHOTOS, detailsOf, setPendingPhotos, type PendingPhoto } from './pending-photo';
 
 export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
 
@@ -20,6 +20,12 @@ const MAX_SIDE = 640;
 /** Small print on a label needs more pixels than a plate does. */
 const LABEL_MAX_SIDE = 1600;
 const JPEG_QUALITY = 0.7;
+/**
+ * A picture at least this much longer than wide is a phone screenshot (a camera's are 4:3 or 16:9). It holds text, which
+ * the plate size would make unreadable: a tall screenshot at 640 px is under 300 px wide.
+ */
+const SCREENSHOT_SHAPE = 1.9;
+const sizeFor = (a: ImagePicker.ImagePickerAsset): number => (Math.max(a.width, a.height) >= SCREENSHOT_SHAPE * Math.min(a.width, a.height) ? LABEL_MAX_SIDE : MAX_SIDE);
 
 function discard(uri: string | undefined): void {
   if (!uri) return;
@@ -57,7 +63,7 @@ async function shrink(asset: ImagePicker.ImagePickerAsset, deleteSource: boolean
 }
 
 /** One or several photos, in memory only. Several are possible from the library. */
-export async function captureImages(source: 'camera' | 'library', multiple = false, limit = 4): Promise<ImagesResult> {
+export async function captureImages(source: 'camera' | 'library', multiple = false, limit = MAX_PHOTOS): Promise<ImagesResult> {
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return { status: 'denied' };
@@ -70,7 +76,7 @@ export async function captureImages(source: 'camera' | 'library', multiple = fal
   const images: PendingPhoto[] = [];
   for (const asset of picked.assets.slice(0, limit)) {
     const detail = await shrink(asset, false, LABEL_MAX_SIDE);
-    const img = await shrink(asset, source === 'camera' || asset.uri.includes('/cache/'), MAX_SIDE);
+    const img = await shrink(asset, source === 'camera' || asset.uri.includes('/cache/'), sizeFor(asset));
     if (img) images.push({ ...img, ...(detail ? { detail: detail.base64 } : {}) });
   }
   return images.length ? { status: 'ok', images } : { status: 'failed' };
@@ -79,8 +85,8 @@ export async function captureImages(source: 'camera' | 'library', multiple = fal
 export { detailsOf };
 
 export async function capturePhoto(source: 'camera' | 'library'): Promise<CaptureResult> {
-  const r = await captureImages(source);
+  const r = await captureImages(source, true);
   if (r.status !== 'ok') return r.status;
-  setPendingPhoto(r.images[0]!);
+  setPendingPhotos(r.images);
   return 'ok';
 }

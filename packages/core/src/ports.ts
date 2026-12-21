@@ -38,6 +38,8 @@ export interface RecognizedItem {
 export interface StatedNutrition {
   readonly per: 'portion' | 'total' | '100g';
   readonly nutrients: NutrientVector;
+  /** The ingredient list shown with them. */
+  readonly ingredients?: string;
 }
 
 /** Something logged before, with its dish when it is one, so that a repeat is a copy rather than a new guess. */

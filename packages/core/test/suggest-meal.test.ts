@@ -503,7 +503,8 @@ describe('a ready-made product from a link or screenshot', () => {
   });
 
   it('takes the values a screenshot gives, with no ingredients', async () => {
-    const s = await run({ title: 'Big Arch', ingredients: [], servingGrams: 400, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 1089 } } });
+    const s = await run({ title: 'Big Arch', ingredients: [], servingGrams: 400, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 1089 }, ingredients: 'vetemjöl, nötkött' } });
+    expect(s.items[0]!.products![0]!.ingredients).toBe('vetemjöl, nötkött');
     const { item, products } = s.items[0]!;
     expect(item.grams).toBe(400);
     expect((products![0]!.per100g.ENERC_KCAL! * item.grams) / 100).toBeCloseTo(1089, 1);

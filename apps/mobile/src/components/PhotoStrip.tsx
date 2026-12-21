@@ -2,11 +2,9 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { PhotoThumb } from './PhotoThumb';
 import { useTranslation } from 'react-i18next';
 import { captureImages } from '../features/capture';
-import type { PendingPhoto } from '../features/pending-photo';
+import { MAX_PHOTOS, type PendingPhoto } from '../features/pending-photo';
 import { Button } from './Button';
 import { spacing, useTheme } from './theme';
-
-export const MAX_PHOTOS = 4;
 
 interface Props {
   photos: readonly PendingPhoto[];

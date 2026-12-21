@@ -376,7 +376,7 @@ function parseStated(json: unknown): ReadonlyMap<number, StatedNutrition> {
     }
     if (n.ENERC_KCAL === undefined && finite(e.kj) && e.kj >= 0) n.ENERC_KCAL = Math.round(e.kj / 4.184);
     if (n.ENERC_KCAL === undefined) continue;
-    out.set(e.item, { per: e.per === '100g' || e.per === 'total' ? e.per : 'portion', nutrients: n as NutrientVector });
+    out.set(e.item, { per: e.per === '100g' || e.per === 'total' ? e.per : 'portion', nutrients: n as NutrientVector, ...(str(e.ingredients) ? { ingredients: str(e.ingredients)! } : {}) });
   }
   return out;
 }

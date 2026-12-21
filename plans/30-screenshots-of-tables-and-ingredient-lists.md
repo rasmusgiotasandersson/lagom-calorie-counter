@@ -15,3 +15,9 @@ Rasmus, 2026-12-21: screenshots of an ingredient list and a nutrition table shou
 Tests, and a paid run (cap $0.05) with two screenshots, a table and an ingredient list, at phone screenshot size.
 
 The web search of the same request is tested in [#29](29-log-stated-nutrition-values.md) and waits on Rasmus's choice.
+
+## Outcome
+
+Built on 2026-12-21 as planned. Paid run with two screenshots, a table and an ingredient list ($0.0057, cap $0.05): the plate path and the recipe path both gave the exact values and the list, 2 of 2 each. The list feeds the vitamin and mineral estimate rather than a gram-by-gram breakdown, which tested worse on 2026-12-18 (spec: Nutrition data). Not tried on the phone, the picker included.
+
+On the web search: Firecrawl found 1 of 3 (Whopper), neither McDonald's burger, at $0.055-0.068 and 7-24 s a search ($0.19, cap $0.30). Exa the same day: 2 of 5, about $0.008 each, both matching the chain's page.

@@ -23,7 +23,7 @@ import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipe
 import { clearPendingPackage, getPendingPackage } from '../features/pending-package';
 import { classifyError, isRetryable, type SuggestErrorKind } from '../features/errors';
 import { loadLookup, mergeLookup } from '../features/lookup';
-import { clearPendingPhoto, getPendingPhoto, type PendingPhoto } from '../features/pending-photo';
+import { clearPendingPhotos, getPendingPhotos, type PendingPhoto } from '../features/pending-photo';
 import { allOptions, choicesOf } from '../features/products';
 import { keepSource } from '../features/photo-cache';
 import { newSource, withWords } from '../features/rerecognize';
@@ -55,10 +55,7 @@ export default function Review() {
   const [phase, setPhase] = useState<Phase>(() => ({ name: getPendingPackage()?.product ? 'loading' : 'compose' }));
   const [note, setNote] = useState('');
   // Handed over from the in-memory store. Leaving without saving drops them; a saved meal keeps them for a short while.
-  const [photos, setPhotos] = useState<readonly PendingPhoto[]>(() => {
-    const photo = getPendingPhoto();
-    return photo ? [photo] : [];
-  });
+  const [photos, setPhotos] = useState<readonly PendingPhoto[]>(getPendingPhotos);
   const [scanned] = useState(getPendingPackage);
   // The recipe's link and screenshots, and the reading made from exactly them; changing either drops the reading.
   const [recipeUrl, setRecipeUrlState] = useState('');
@@ -154,7 +151,7 @@ export default function Review() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    clearPendingPhoto();
+    clearPendingPhotos();
     clearPendingPackage();
     const product = scanned?.product;
     if (!product) return;
