@@ -6,6 +6,7 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-21** · Rasmus · Conversations leave this repository and its history and stay on this computer, backed up to a private repository of their own on GitHub; the repository is prepared to be made public, which stays his switch. Why: everything that matters from a conversation goes into the files, and conversations are where private matters slip out. The rule is Hemvist core's (#53 there). → `.gitignore`, `transcripts/`
 - **2026-12-14** · Rasmus · Each finished package of app changes is published over the air to the `preview` channel without asking, once tests and typecheck pass. Why: fast feedback and iteration beat caution, also for the family members on that channel. → AGENTS.md, project-specific rules
 
 - **2026-12-14** · Rasmus, on Claude's proposal · A meal's error in calibration depends on where its amounts came from: photo 0.40, words 0.30, a weight given for a food from the tables 0.10, a packaged product 0.05; a typed weight counts as weighed. Why: a weighed amount or a package is nearly exact, and the label's own deviation is a steady bias that maintenance absorbs, so giving such meals the photo's error made calibration learn more slowly than the data allows. → [plans/8-calibration-meal-error-by-amount-source.md](plans/8-calibration-meal-error-by-amount-source.md); architecture.md, Calibration
