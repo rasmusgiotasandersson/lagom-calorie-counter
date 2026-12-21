@@ -15,3 +15,7 @@ The prompts say that a chain's menu item is a product, named as the person wrote
 ## How it is checked
 
 A paid run with his history (cap $0.05): the words with McDonald's, and plain "pommes", which should still be the usual one.
+
+## Outcome
+
+Done on 2026-12-21. With his history, "McDonald's medium fries" gave McDonald's Fries, 114 g, 4 of 4 (before: Aviko or oven fries), and "pommes" still gave Aviko. Spend $0.013 in all. The Swedish "mellan pommes från McDonalds" still ends at a database food, since Open Food Facts has these items under English names only.
