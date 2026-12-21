@@ -2,7 +2,11 @@
 
 **Calories, close enough.**
 
-A calorie counter for people who have quit calorie counters. Take a photo of your plate, or write what you had. Lagom guesses what is on it and how much, you nudge whatever is off, and the meal is logged. Then it does the part other apps skip: it watches your weight, learns how your own body responds, and keeps a weekly calorie budget honest. Your estimates can be a fifth off and it still works, because they are off the same way every day.
+Take a photo of your plate, or type a few words. That is all you do. Lagom works out what is on it and how much, and the meal is logged in seconds; change anything it got wrong with a tap. No weighing, no searching long lists of foods, no account.
+
+It is free and open source, and it uses AI to read your meals. The AI is not free to run, so you pay only what it actually costs, to the AI service directly and with no markup from us: well under a cent for a photo (about $0.55 per thousand photos in our tests), so a few cents a month for most people. There is no subscription and no ads.
+
+And it does the part other apps skip: it watches your weight, learns how your own body responds, and keeps a weekly calorie budget honest. Your estimates can be a fifth off and it still works, because they are off the same way every day.
 
 *Lagom* (the short name, for friends) is Swedish for "just the right amount".
 
