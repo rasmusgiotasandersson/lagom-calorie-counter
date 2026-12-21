@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #33 A backup picked for restore can be read in Expo Go (Claude). → [plan](plans/33-read-the-picked-backup.md)
+
 ## Next
 
 ## Waiting on
