@@ -214,9 +214,16 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
         <View style={[styles.rowTop, { flexWrap: 'wrap' }]}>
           <PortionStepper count={shown / edit.baseGrams} piece={piece} onChange={(factor) => dispatch({ type: 'multiply', id: item.id, factor })} />
           <Text style={{ color: c.muted }}>{t(piece ? 'portion.count.pieces' : 'portion.count')}</Text>
-          {summary && piece ? <Text style={{ color: c.muted }}>{t('portion.summary.piece.prefix')}</Text> : null}
-          {summary && piece ? <GramsField small grams={edit.baseGrams} label={t('portion.piece.weight.field')} onChange={(g) => dispatch({ type: 'setPiece', id: item.id, grams: g })} /> : null}
-          {summary ? <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text> : null}
+          {summary && piece ? (
+            // "à [25] g = …" moves to the next line as one group, so the unit never leaves its field.
+            <View style={[styles.rowTop, { flexShrink: 1 }]}>
+              <Text style={{ color: c.muted }}>{t('portion.summary.piece.prefix')}</Text>
+              <GramsField small grams={edit.baseGrams} label={t('portion.piece.weight.field')} onChange={(g) => dispatch({ type: 'setPiece', id: item.id, grams: g })} />
+              <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text>
+            </View>
+          ) : summary ? (
+            <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text>
+          ) : null}
         </View>
       ) : null}
 
