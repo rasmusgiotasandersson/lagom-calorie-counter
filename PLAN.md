@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #32 A failed restore says why (Claude). → [plan](plans/32-say-why-a-restore-failed.md)
+
 ## Next
 
 ## Waiting on
