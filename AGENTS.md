@@ -15,6 +15,15 @@ Rules that apply to this project only and add to the kit's. Keep process in `.he
 - A finished task is merged to the main branch without asking, once its tests and typecheck pass and it is published as above: `uv run .hemvist/scripts/task.py finish --merge`, then drop its working copy. Rasmus decided this on 2026-12-18; it replaces the kit's rule that merging waits for his word, for this project. Report what was merged.
 - Paid model test runs (OpenRouter) each get a spend cap, stated before the run, and the actual spend is reported after. Going over the cap by up to a factor of two is acceptable; beyond that, stop and ask. Save results as a run goes, so a stop at the cap keeps what was paid for.
 
+## Working together
+
+How the people on this repository add work and who reads what first. To change any of it, edit the lines below or ask an agent to.
+
+- `Visibility:` private for now; public once Rasmus publishes it
+- `Decides:` maintainer: Rasmus
+- `Approval:` none
+- `Also read before it goes out:` anything about Rasmus's own health, body or intake data, or his personal circumstances (Rasmus, in chat)
+
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
 ### .hemvist/AGENTS.md
