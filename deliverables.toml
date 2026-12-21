@@ -1,4 +1,4 @@
-# What this project produces. The Soredia app lists these on the project's overview.
+# What this project produces. The Hemvist app lists these on the project's overview.
 # The app itself is a mobile (Expo) app, run on a phone or simulator with `pnpm --filter @scc/mobile start`; it has no web build.
 
 [[report]]
@@ -10,3 +10,13 @@ open = "tools/model-bench/bench/report/report.md"
 name = "Model benchmark results"
 description = "The scored summary of the latest benchmark run."
 open = "tools/model-bench/bench/results.md"
+
+[[report]]
+name = "Brand identity board"
+description = "The recommended identity (Notebook) on one page: wordmark, colour, type, components, dark mode."
+open = "brand/board.html"
+
+[[report]]
+name = "Design directions"
+description = "Three directions for the look and feel, each a rendered board: Notebook, Instrument and Glaze."
+open = "brand/directions/notebook.html"

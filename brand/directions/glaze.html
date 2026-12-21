@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Direction C — Glaze</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+@font-face{font-family:'Bricolage Grotesque';font-weight:100 900;font-style:normal;font-display:swap;src:url(../fonts/bricolage-grotesque/bricolage-grotesque-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Hanken Grotesk';font-weight:100 900;font-style:normal;font-display:swap;src:url(../fonts/hanken-grotesk/hanken-grotesk-latin-wght-normal.woff2) format('woff2')}
+
+*{box-sizing:border-box}
+body{margin:0;background:#ecebe8;color:#222;font:14px/1.5 -apple-system,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 32px 48px}
+.top{display:flex;gap:24px;align-items:baseline;justify-content:space-between;border-bottom:1px solid #bbb;padding-bottom:12px;margin-bottom:20px}
+.top h1{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#555;font-weight:600}
+.top .idea{font-size:16px;max-width:760px;color:#111}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.tags span{font-size:12px;background:#fff;border:1px solid #ccc;border-radius:99px;padding:1px 10px;color:#444}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:#fff;border:1px solid #d2d0cb;border-radius:6px;padding:16px 18px}
+.card h2{margin:0 0 10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#777;font-weight:600}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sw div{border:1px solid rgba(0,0,0,.12);border-radius:4px;padding:8px;font-size:12px;line-height:1.35}
+.sw b{display:block;font-size:12px}
+table.c{border-collapse:collapse;width:100%;font-size:12px;margin-top:10px}
+table.c td{padding:3px 6px;border-top:1px solid #eee}
+table.c .chip{display:inline-block;width:42px;text-align:center;border-radius:3px;border:1px solid rgba(0,0,0,.15);font-weight:600}
+.ok{color:#14663a}.warn{color:#9a5b00}.bad{color:#a11}
+.risk{background:#fbf4e6;border-color:#e3d1a4}.risk p{margin:0}
+.full{grid-column:1/-1}
+.stage{background:#d9d7d1;border-radius:6px;padding:28px;display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+
+
+.d{--bg:#FFF3D6;--surface:#FFFFFF;--ink:#16224A;--muted:#4C5578;--line:#E8D9AE;--track:#F0DFB0;--brand:#2D43B5;--onbrand:#FFFFFF;--photo:#F5C13B;
+--head:'Bricolage Grotesque',system-ui,sans-serif;--body:'Hanken Grotesk',system-ui,sans-serif;--num:'Bricolage Grotesque',system-ui,sans-serif;--hw:800;--nw:800;--hls:-.025em;--bigsize:62px;--bigls:-.04em;
+--rphone:34px;--rcard:18px;--rbar:99px;--barh:12px;--rbtn:99px;--shadow:0 4px 0 var(--line)}
+
+.d .phone{width:350px;border-radius:var(--rphone);overflow:hidden;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 18px 40px rgba(0,0,0,.18);padding:18px 18px 16px;font-family:var(--body);font-size:14px;line-height:1.35}
+.d .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.d .app{font-family:var(--head);font-size:20px;font-weight:var(--hw)}
+.d .date{color:var(--muted);font-size:12px}
+.d .today .big{font-family:var(--num);font-size:var(--bigsize);font-weight:var(--nw);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:var(--bigls)}
+.d .today .of{color:var(--muted);margin:2px 0 8px}
+.d .bar{height:var(--barh);background:var(--track);border-radius:var(--rbar);overflow:hidden}.d .bar i{display:block;height:100%;background:var(--brand)}
+.d .wk{color:var(--muted);font-size:12px;margin-top:6px}
+.d .photo{margin:14px 0 6px;height:150px;border-radius:var(--rcard);background:var(--photo);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.d .plate{width:118px;height:118px;border-radius:50%;background:#f7f4ee;box-shadow:0 0 0 7px rgba(255,255,255,.55),0 6px 10px rgba(0,0,0,.18);position:relative}
+.d .plate i{position:absolute;border-radius:48% 52% 55% 45%}.d .plate .a{width:52px;height:40px;left:22px;top:30px;background:#c9863e}.d .plate .b{width:34px;height:26px;left:66px;top:44px;background:#6f8f4a}.d .plate .c{width:26px;height:18px;left:40px;top:68px;background:#a85a3a}
+.d .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+.d .items{list-style:none;margin:0;padding:0}.d .items li{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.d .items .n{font-weight:500}.d .items small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.d .items b{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:var(--nw)}
+.d .foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--ink)}
+.d .foot button{font:inherit;font-weight:600;background:var(--brand);color:var(--onbrand);border:0;border-radius:var(--rbtn);padding:9px 22px}
+.d .trend{margin-top:12px;color:var(--muted);font-size:12px}.d .trend b{color:var(--ink)}
+.d .notice{width:300px;background:var(--surface);border:1px solid var(--line);border-radius:var(--rcard);padding:12px 14px;color:var(--ink);font-family:var(--body);font-size:13.5px;line-height:1.4;box-shadow:var(--shadow)}
+.d .spec .h1{font-family:var(--head);font-weight:var(--hw);font-size:40px;line-height:1.05;margin:0 0 10px;letter-spacing:var(--hls)}
+.d .spec p{margin:0 0 10px;font-family:var(--body);font-size:16px;line-height:1.5}
+.d .spec .nums{font-family:var(--num);font-size:30px;font-weight:var(--nw);font-variant-numeric:tabular-nums}
+.d .spec small{display:block;font-family:var(--body);color:var(--muted);font-size:12px;margin-top:6px}
+.d .copy p{margin:0 0 10px;font-family:var(--body);font-size:15px}.d .copy .no{color:#888;text-decoration:line-through}
+.d .today{background:var(--brand);color:#fff;border-radius:22px;padding:16px 16px 14px;margin:0 -4px}.d .today .of,.d .today .wk{color:#D4DBFF}.d .today .bar{background:rgba(255,255,255,.25)}.d .today .bar i{background:#F5C13B}
+
+</style></head><body><div class="wrap">
+<div class="top"><div><h1>Direction C — Glaze</h1><div class="idea">Glazed ceramics: big flat fields of colour, a heavy characterful grotesque and an unashamed yolk yellow. Confident and a little playful, so logging food feels like a small ordinary pleasure and not a chore or a confession.</div><div class="tags"><span>playful, not silly</span><span>confident, not loud</span><span>for everyone</span><span>era: contemporary · volume: louder · tone: lighthearted</span></div></div></div>
+<div class="grid">
+<div class="card"><h2>Type</h2><div class="d"><div class="spec"><div class="h1">Close enough is the whole idea.</div>
+<p>Snap what you are about to eat. Lagom makes a good guess, you fix what's off, and over a few weeks it learns how your own scale responds. Plain estimates, honestly kept.</p>
+<div class="nums">1 640 · 2 050 · 650 · −0.3</div><small>Bricolage Grotesque (headings and figures) with Hanken Grotesk (text). Both SIL OFL.</small></div></div></div>
+<div class="card"><h2>Colour and contrast</h2><div class="sw"><div style="background:#FFF3D6;color:#111"><b>Custard</b>#FFF3D6<br>background</div><div style="background:#FFFFFF;color:#111"><b>White</b>#FFFFFF<br>surface</div><div style="background:#16224A;color:#fff"><b>Navy ink</b>#16224A<br>text</div><div style="background:#4C5578;color:#fff"><b>Dusk</b>#4C5578<br>muted text</div><div style="background:#2D43B5;color:#fff"><b>Cobalt glaze</b>#2D43B5<br>brand, big fields</div><div style="background:#F5C13B;color:#111"><b>Yolk</b>#F5C13B<br>the one accent</div></div><table class="c"><tr><td><span class="chip" style="background:#FFF3D6;color:#16224A">Aa</span></td><td>text on custard</td><td>#16224A on #FFF3D6</td><td class="ok">14.0:1 AAA</td></tr><tr><td><span class="chip" style="background:#FFF3D6;color:#4C5578">Aa</span></td><td>muted text on custard</td><td>#4C5578 on #FFF3D6</td><td class="ok">6.6:1 AA</td></tr><tr><td><span class="chip" style="background:#2D43B5;color:#FFFFFF">Aa</span></td><td>text on cobalt</td><td>#FFFFFF on #2D43B5</td><td class="ok">8.1:1 AAA</td></tr><tr><td><span class="chip" style="background:#2D43B5;color:#D4DBFF">Aa</span></td><td>muted text on cobalt</td><td>#D4DBFF on #2D43B5</td><td class="ok">6.0:1 AA</td></tr><tr><td><span class="chip" style="background:#F5C13B;color:#16224A">Aa</span></td><td>text on yolk</td><td>#16224A on #F5C13B</td><td class="ok">9.2:1 AAA</td></tr></table></div>
+<div class="card full"><h2>The product, in this direction</h2><div class="stage"><div class="d"><div class="phone">
+ <div class="hd"><span class="app">Lagom</span><span class="date">Tue 22 Dec</span></div>
+ <div class="today"><div class="big">1 640</div><div class="of">of 2 050 kcal today</div><div class="bar"><i style="width:80%"></i></div>
+  <div class="wk">This week 9 840 of 14 350 · on pace</div></div>
+ <div class="photo"><div class="plate"><i class="a"></i><i class="b"></i><i class="c"></i></div></div>
+ <div class="lbl">Lunch · what the app thinks it sees</div>
+ <ul class="items">
+  <li><span class="n">Lasagne<small>1 portion · 320 g</small></span><b>520</b></li>
+  <li><span class="n">Green salad<small>80 g</small></span><b>25</b></li>
+  <li><span class="n">Rye bread<small>2 slices · 60 g</small></span><b>105</b></li></ul>
+ <div class="foot"><span>Total <b>650</b> kcal</span><button>Save</button></div>
+ <div class="trend">Weight trend <b>−0.3 kg</b> a week</div>
+</div></div><div class="d"><div class="notice"><b>Friday ran over by 210 kcal.</b> The week has room for it. Monday's target eases by 40.</div></div></div></div>
+<div class="card"><h2>Voice</h2><div class="d"><div class="copy"><p><b>About 650.</b> Good enough? Good.</p><p>Friday went big. Monday gives a little back, 40 kcal. That's all.</p><p>Down 0.3 kg a week. Three weeks running.</p><p class="no">You've blown your budget!</p></div></div></div>
+<div class="card risk"><h2>What it risks</h2><p>Could tip into <i>childish</i> or into the loud-and-cheerful of habit and diet apps; the heavy weight and saturated blue need space and calm copy to stay adult. Cobalt and yolk sit close to a few well-known consumer brands, so the combination has to be kept distinctive (custard ground, navy ink).</p></div>
+</div></div></body></html>

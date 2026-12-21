@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Direction B — Instrument</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/ibm-plex-sans/ibm-plex-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;font-style:normal;font-display:swap;src:url(../fonts/ibm-plex-sans/ibm-plex-sans-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;font-style:normal;font-display:swap;src:url(../fonts/ibm-plex-sans/ibm-plex-sans-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;font-style:normal;font-display:swap;src:url(../fonts/ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2) format('woff2')}
+
+*{box-sizing:border-box}
+body{margin:0;background:#ecebe8;color:#222;font:14px/1.5 -apple-system,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 32px 48px}
+.top{display:flex;gap:24px;align-items:baseline;justify-content:space-between;border-bottom:1px solid #bbb;padding-bottom:12px;margin-bottom:20px}
+.top h1{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#555;font-weight:600}
+.top .idea{font-size:16px;max-width:760px;color:#111}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.tags span{font-size:12px;background:#fff;border:1px solid #ccc;border-radius:99px;padding:1px 10px;color:#444}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:#fff;border:1px solid #d2d0cb;border-radius:6px;padding:16px 18px}
+.card h2{margin:0 0 10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#777;font-weight:600}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sw div{border:1px solid rgba(0,0,0,.12);border-radius:4px;padding:8px;font-size:12px;line-height:1.35}
+.sw b{display:block;font-size:12px}
+table.c{border-collapse:collapse;width:100%;font-size:12px;margin-top:10px}
+table.c td{padding:3px 6px;border-top:1px solid #eee}
+table.c .chip{display:inline-block;width:42px;text-align:center;border-radius:3px;border:1px solid rgba(0,0,0,.15);font-weight:600}
+.ok{color:#14663a}.warn{color:#9a5b00}.bad{color:#a11}
+.risk{background:#fbf4e6;border-color:#e3d1a4}.risk p{margin:0}
+.full{grid-column:1/-1}
+.stage{background:#d9d7d1;border-radius:6px;padding:28px;display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+
+
+.d{--bg:#EDF0F1;--surface:#F7F9F9;--ink:#1A2024;--muted:#566067;--line:#CCD3D6;--track:#D5DBDE;--brand:#BD3B0A;--onbrand:#FFFFFF;--photo:#C5CED2;
+--head:'IBM Plex Sans',system-ui,sans-serif;--body:'IBM Plex Sans',system-ui,sans-serif;--num:'IBM Plex Mono',ui-monospace,monospace;--hw:600;--nw:500;--hls:-.015em;--bigsize:50px;--bigls:-.04em;
+--rphone:22px;--rcard:3px;--rbar:0;--barh:4px;--rbtn:3px;--shadow:none}
+.d .lbl,.d .date,.d .wk{font-family:'IBM Plex Mono',monospace;font-size:11px}
+.d .foot{border-top:2px solid var(--ink)}
+
+.d .phone{width:350px;border-radius:var(--rphone);overflow:hidden;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 18px 40px rgba(0,0,0,.18);padding:18px 18px 16px;font-family:var(--body);font-size:14px;line-height:1.35}
+.d .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.d .app{font-family:var(--head);font-size:20px;font-weight:var(--hw)}
+.d .date{color:var(--muted);font-size:12px}
+.d .today .big{font-family:var(--num);font-size:var(--bigsize);font-weight:var(--nw);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:var(--bigls)}
+.d .today .of{color:var(--muted);margin:2px 0 8px}
+.d .bar{height:var(--barh);background:var(--track);border-radius:var(--rbar);overflow:hidden}.d .bar i{display:block;height:100%;background:var(--brand)}
+.d .wk{color:var(--muted);font-size:12px;margin-top:6px}
+.d .photo{margin:14px 0 6px;height:150px;border-radius:var(--rcard);background:var(--photo);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.d .plate{width:118px;height:118px;border-radius:50%;background:#f7f4ee;box-shadow:0 0 0 7px rgba(255,255,255,.55),0 6px 10px rgba(0,0,0,.18);position:relative}
+.d .plate i{position:absolute;border-radius:48% 52% 55% 45%}.d .plate .a{width:52px;height:40px;left:22px;top:30px;background:#c9863e}.d .plate .b{width:34px;height:26px;left:66px;top:44px;background:#6f8f4a}.d .plate .c{width:26px;height:18px;left:40px;top:68px;background:#a85a3a}
+.d .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+.d .items{list-style:none;margin:0;padding:0}.d .items li{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.d .items .n{font-weight:500}.d .items small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.d .items b{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:var(--nw)}
+.d .foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--ink)}
+.d .foot button{font:inherit;font-weight:600;background:var(--brand);color:var(--onbrand);border:0;border-radius:var(--rbtn);padding:9px 22px}
+.d .trend{margin-top:12px;color:var(--muted);font-size:12px}.d .trend b{color:var(--ink)}
+.d .notice{width:300px;background:var(--surface);border:1px solid var(--line);border-radius:var(--rcard);padding:12px 14px;color:var(--ink);font-family:var(--body);font-size:13.5px;line-height:1.4;box-shadow:var(--shadow)}
+.d .spec .h1{font-family:var(--head);font-weight:var(--hw);font-size:40px;line-height:1.05;margin:0 0 10px;letter-spacing:var(--hls)}
+.d .spec p{margin:0 0 10px;font-family:var(--body);font-size:16px;line-height:1.5}
+.d .spec .nums{font-family:var(--num);font-size:30px;font-weight:var(--nw);font-variant-numeric:tabular-nums}
+.d .spec small{display:block;font-family:var(--body);color:var(--muted);font-size:12px;margin-top:6px}
+.d .copy p{margin:0 0 10px;font-family:var(--body);font-size:15px}.d .copy .no{color:#888;text-decoration:line-through}
+
+</style></head><body><div class="wrap">
+<div class="top"><div><h1>Direction B — Instrument</h1><div class="idea">A kitchen scale rather than a diary: cool graphite and pale steel, tabular monospaced figures, one signal-orange needle. The app that is honest about being an estimate, showing the trend as the thing to trust.</div><div class="tags"><span>precise, not cold</span><span>honest, not harsh</span><span>engineered</span><span>era: contemporary · hand: precise · role: expert who guides</span></div></div></div>
+<div class="grid">
+<div class="card"><h2>Type</h2><div class="d"><div class="spec"><div class="h1">Close enough is the whole idea.</div>
+<p>Snap what you are about to eat. Lagom makes a good guess, you fix what's off, and over a few weeks it learns how your own scale responds. Plain estimates, honestly kept.</p>
+<div class="nums">1 640 · 2 050 · 650 · −0.3</div><small>IBM Plex Sans (text and headings) with IBM Plex Mono (every figure). Both SIL OFL.</small></div></div></div>
+<div class="card"><h2>Colour and contrast</h2><div class="sw"><div style="background:#EDF0F1;color:#111"><b>Steel</b>#EDF0F1<br>background</div><div style="background:#F7F9F9;color:#111"><b>Plate</b>#F7F9F9<br>surface</div><div style="background:#1A2024;color:#fff"><b>Graphite</b>#1A2024<br>text</div><div style="background:#566067;color:#fff"><b>Slate</b>#566067<br>muted text</div><div style="background:#BD3B0A;color:#fff"><b>Needle</b>#BD3B0A<br>brand, the one signal</div><div style="background:#CCD3D6;color:#111"><b>Rule</b>#CCD3D6<br>lines</div></div><table class="c"><tr><td><span class="chip" style="background:#EDF0F1;color:#1A2024">Aa</span></td><td>text on steel</td><td>#1A2024 on #EDF0F1</td><td class="ok">14.4:1 AAA</td></tr><tr><td><span class="chip" style="background:#EDF0F1;color:#566067">Aa</span></td><td>muted text on steel</td><td>#566067 on #EDF0F1</td><td class="ok">5.6:1 AA</td></tr><tr><td><span class="chip" style="background:#BD3B0A;color:#FFFFFF">Aa</span></td><td>button label on needle</td><td>#FFFFFF on #BD3B0A</td><td class="ok">5.5:1 AA</td></tr><tr><td><span class="chip" style="background:#EDF0F1;color:#BD3B0A">Aa</span></td><td>needle text on steel</td><td>#BD3B0A on #EDF0F1</td><td class="ok">4.8:1 AA</td></tr></table></div>
+<div class="card full"><h2>The product, in this direction</h2><div class="stage"><div class="d"><div class="phone">
+ <div class="hd"><span class="app">Lagom</span><span class="date">Tue 22 Dec</span></div>
+ <div class="today"><div class="big">1 640</div><div class="of">of 2 050 kcal today</div><div class="bar"><i style="width:80%"></i></div>
+  <div class="wk">This week 9 840 of 14 350 · on pace</div></div>
+ <div class="photo"><div class="plate"><i class="a"></i><i class="b"></i><i class="c"></i></div></div>
+ <div class="lbl">Lunch · what the app thinks it sees</div>
+ <ul class="items">
+  <li><span class="n">Lasagne<small>1 portion · 320 g</small></span><b>520</b></li>
+  <li><span class="n">Green salad<small>80 g</small></span><b>25</b></li>
+  <li><span class="n">Rye bread<small>2 slices · 60 g</small></span><b>105</b></li></ul>
+ <div class="foot"><span>Total <b>650</b> kcal</span><button>Save</button></div>
+ <div class="trend">Weight trend <b>−0.3 kg</b> a week</div>
+</div></div><div class="d"><div class="notice"><b>Friday ran over by 210 kcal.</b> The week has room for it. Monday's target eases by 40.</div></div></div></div>
+<div class="card"><h2>Voice</h2><div class="d"><div class="copy"><p><b>650 kcal</b>, give or take 15 %.</p><p>Friday: +210 kcal. Week: 9 840 / 14 350. Monday: −40.</p><p>Trend −0.3 kg/week, steady for 3 weeks (±0.1).</p><p class="no">Awesome! You're crushing it!</p></div></div></div>
+<div class="card risk"><h2>What it risks</h2><p>Could tip into <i>cold</i> and into the look of a fitness-tracker or a finance dashboard, the exact thing a person trying not to obsess over food does not want. Monospaced figures everywhere can read as clinical; they need warmth from copy and space.</p></div>
+</div></div></body></html>

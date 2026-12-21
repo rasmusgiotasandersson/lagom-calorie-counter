@@ -1,0 +1,160 @@
+{
+ "light": [
+  [
+   "text on background",
+   "#2B2723",
+   "#F5EFE3",
+   12.9,
+   "AAA"
+  ],
+  [
+   "text on surface",
+   "#2B2723",
+   "#FBF7EE",
+   13.9,
+   "AAA"
+  ],
+  [
+   "muted text on background",
+   "#6A6153",
+   "#F5EFE3",
+   5.3,
+   "AA"
+  ],
+  [
+   "muted text on surface",
+   "#6A6153",
+   "#FBF7EE",
+   5.7,
+   "AA"
+  ],
+  [
+   "label on brand",
+   "#FFF8EC",
+   "#8A2F4A",
+   7.7,
+   "AAA"
+  ],
+  [
+   "brand-coloured text on background",
+   "#8A2F4A",
+   "#F5EFE3",
+   7.1,
+   "AAA"
+  ],
+  [
+   "danger text on background",
+   "#A3261B",
+   "#F5EFE3",
+   6.4,
+   "AA"
+  ],
+  [
+   "success text on background",
+   "#36633A",
+   "#F5EFE3",
+   6.1,
+   "AA"
+  ],
+  [
+   "warning text on background",
+   "#8A5A00",
+   "#F5EFE3",
+   5.2,
+   "AA"
+  ],
+  [
+   "text on marker highlight",
+   "#2B2723",
+   "#F2D27A",
+   10.1,
+   "AAA"
+  ],
+  [
+   "label on success",
+   "#FFF8EC",
+   "#36633A",
+   6.6,
+   "AA"
+  ],
+  [
+   "label on danger",
+   "#FFF8EC",
+   "#A3261B",
+   7.0,
+   "AA"
+  ]
+ ],
+ "dark": [
+  [
+   "text on background",
+   "#F1E9DB",
+   "#1E1A17",
+   14.3,
+   "AAA"
+  ],
+  [
+   "text on surface",
+   "#F1E9DB",
+   "#28231F",
+   12.9,
+   "AAA"
+  ],
+  [
+   "muted text on background",
+   "#B3A690",
+   "#1E1A17",
+   7.2,
+   "AAA"
+  ],
+  [
+   "muted text on surface",
+   "#B3A690",
+   "#28231F",
+   6.5,
+   "AA"
+  ],
+  [
+   "label on brand",
+   "#2A0F18",
+   "#D9788F",
+   6.0,
+   "AA"
+  ],
+  [
+   "brand-coloured text on background",
+   "#E8A1B3",
+   "#1E1A17",
+   8.4,
+   "AAA"
+  ],
+  [
+   "danger text on background",
+   "#F08A7C",
+   "#1E1A17",
+   7.1,
+   "AAA"
+  ],
+  [
+   "success text on background",
+   "#8FC48F",
+   "#1E1A17",
+   8.6,
+   "AAA"
+  ],
+  [
+   "warning text on background",
+   "#E0B050",
+   "#1E1A17",
+   8.6,
+   "AAA"
+  ],
+  [
+   "text on marker highlight",
+   "#F1E9DB",
+   "#6A561A",
+   5.9,
+   "AA"
+  ]
+ ]
+}
