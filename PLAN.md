@@ -10,7 +10,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
-- #24 Before publishing: decide whether the aggregate figures from Rasmus's own weigh-ins stay in the plan pages, and check that the bundled Nutrition5k photos and food database may be redistributed (Rasmus).
+- #24 Before publishing: decide whether the aggregate figures from Rasmus's own weigh-ins stay in the plan pages, and check that the bundled Nutrition5k photos and food database may be redistributed (Rasmus). → [plan](plans/24-before-publishing-decide-whether-the-aggregate.md)
 
 ## Later
 
