@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #37 A backup can be saved on the phone (Claude). → [plan](plans/37-save-a-backup-on-the-phone.md)
+
 ## Next
 
 ## Waiting on
