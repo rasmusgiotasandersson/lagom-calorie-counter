@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-22** · Rasmus, on Claude's report · A photo taken with the camera in the app is kept for 48 hours even when no meal is saved. Why: the point of the row of recent photos is to get back a picture already taken, and it is gone after the same short time as other photos. → spec.md, Core user flow
+
 - **2026-12-22** · Rasmus, on Claude's proposal · Logging is one screen whose parts are all optional and always there, and the app offers its own recent camera photos instead of saving them to the gallery. Why: controls came and went with how a meal had been entered, and the gallery would have kept the photos for good. → spec.md, Core user flow; architecture.md, How a meal flows through the code
 
 - **2026-12-22** · Rasmus, on Claude's proposal · Feedback from the app goes through a small relay of our own on Cloudflare into issues in a private GitHub repository. Why: it needs no account of the sender and keeps the token out of the app, and reports may hold private matters. → spec.md, Feedback; architecture.md, Feedback
