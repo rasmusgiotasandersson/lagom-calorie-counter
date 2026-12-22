@@ -32,6 +32,7 @@ import type {
   RecipeReadRequest,
   RecipeReader,
   RecipeReadResult,
+  RecipeFound,
   RecipeReading,
   RecognitionRequest,
   RecognitionResult,
@@ -63,6 +64,7 @@ import {
   LABEL_SCHEMA,
   LABEL_SYSTEM_PROMPT,
   RECIPE_SCHEMA,
+  FIND_RECIPE_RULE,
   RECOGNITION_SCHEMA,
   recipeReaderSystemPrompt,
   recipeReaderUserText,
@@ -108,6 +110,17 @@ interface ChatResponse {
 }
 
 const imagePart = (image: ImageInput) => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } });
+/** Each picture numbered, or the model judges them all by the first one (a plate before a screenshot read as no recipe). */
+const numberedParts = (images: readonly ImageInput[]) => images.flatMap((image, i) => [{ type: 'text', text: `Picture ${i + 1}:` }, imagePart(image)]);
+
+/** The recipe the answer says is there; only pictures that were sent count, and words only if a recipe was found. */
+export function parseRecipeFound(json: unknown, pictures: number): RecipeFound | undefined {
+  const r = isObj(json) && isObj(json.recipe) ? json.recipe : undefined;
+  if (!r) return undefined;
+  const shown = (Array.isArray(r.pictures) ? r.pictures : []).flatMap((n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= pictures ? [n - 1] : []));
+  const inText = r.inText === true;
+  return shown.length || inText ? { pictures: shown, inText, words: str(r.eaten) ?? '' } : undefined;
+}
 
 export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, PortionEstimator, WeekReviewer {
   readonly modelId: string;
@@ -125,19 +138,19 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const earlier = hasEarlier(request.earlier, note !== undefined) ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
-        { role: 'system', content: recognitionSystemPrompt(locale, note !== undefined, request.packages) },
+        { role: 'system', content: [recognitionSystemPrompt(locale, note !== undefined, request.packages), ...(request.findRecipe ? [FIND_RECIPE_RULE] : [])].join('\n') },
         {
           role: 'user',
           content: [
             { type: 'text', text: recognitionUserText(hints, note, earlier, request.recipeTitle) },
-            imagePart(image),
-            ...(request.more ?? []).map(imagePart),
+            ...(request.findRecipe && request.more?.length ? numberedParts([image, ...request.more]) : [image, ...(request.more ?? [])].map(imagePart)),
           ],
         },
       ],
-      note || request.packages || earlier ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined }) : RECOGNITION_SCHEMA,
+      note || request.packages || earlier || request.findRecipe ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true }) : RECOGNITION_SCHEMA,
     );
-    return { items: parseRecognition(json, earlier), modelId, usage };
+    const recipeFound = request.findRecipe ? parseRecipeFound(json, 1 + (request.more?.length ?? 0)) : undefined;
+    return { items: parseRecognition(json, earlier), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
   }
 
   async decompose(request: DecompositionRequest): Promise<DecompositionResult> {
@@ -156,8 +169,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recipeReaderSystemPrompt(request.locale) },
-        // Each picture is numbered, or the model judges them all by the first one (a plate before a screenshot read as no recipe).
-        { role: 'user', content: [{ type: 'text', text: recipeReaderUserText(request.text) }, ...images.flatMap((image, i) => [{ type: 'text', text: `Picture ${i + 1}:` }, imagePart(image)])] },
+        { role: 'user', content: [{ type: 'text', text: recipeReaderUserText(request.text) }, ...numberedParts(images)] },
       ],
       RECIPE_SCHEMA,
     );
@@ -206,17 +218,18 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const earlier = hasEarlier(request.earlier, request.text.trim() !== '') ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
-        { role: 'system', content: recallSystemPrompt(request.locale) },
-        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier, request.recipeTitle) }, ...request.images.map(imagePart)] },
+        { role: 'system', content: [recallSystemPrompt(request.locale), ...(request.findRecipe ? [FIND_RECIPE_RULE] : [])].join('\n') },
+        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier, request.recipeTitle, request.recipeWhole) }, ...(request.findRecipe && request.images.length > 1 ? numberedParts(request.images) : request.images.map(imagePart))] },
       ],
-      itemSchema('food_recall', { amountFrom: true, packages: true, repeats: earlier !== undefined }),
+      itemSchema('food_recall', { amountFrom: true, packages: true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true }),
     );
     // Without photos no weight can come from one, whatever the model says: it judged it from the words.
     const items = parseRecognition(json, earlier).map((i): RecognizedItem => {
       const from = i.amountFrom === 'photo' && !request.images.length ? 'words' : (i.amountFrom ?? 'words');
       return { ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: from };
     });
-    return { items, modelId, usage };
+    const recipeFound = request.findRecipe ? parseRecipeFound(json, request.images.length) : undefined;
+    return { items, ...(recipeFound ? { recipeFound } : {}), modelId, usage };
   }
 
   async readLabel(request: { readonly images: readonly ImageInput[]; readonly locale: Locale }): Promise<LabelResult> {

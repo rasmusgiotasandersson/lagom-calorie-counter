@@ -14,8 +14,10 @@ export interface MealSource {
   readonly barcode?: string;
   /** The recipe the dish was made from, read from a link or screenshots; kept so that recognizing again does not read it again. */
   readonly recipe?: RecipeReading;
-  /** The link in the note that `recipe` was read from. */
-  readonly recipeUrl?: string;
+  /** What `recipe` was read from (its link, or the words and photos), so that it is not read again for the same. */
+  readonly recipeFrom?: string;
+  /** The words besides a recipe written out in the note. */
+  readonly recipeWords?: string;
   /** Items the inputs do not account for (the photos they came from are gone): recognizing adds to them. */
   readonly fixed?: readonly string[];
   /** The user's changes to earlier answers, oldest first. */
@@ -33,7 +35,8 @@ export const newSource = (s: Pick<MealSource, 'photos' | 'note'> & Partial<MealS
 export function withWords(meal: Meal, source: MealSource | null): Meal {
   if (!source) return meal;
   const { text: _, ...rest } = meal;
-  const text = source.note.trim();
+  // A recipe written out is not words about the meal: only what was said besides it is read against later.
+  const text = (source.recipeWords ?? source.note).trim();
   return text ? { ...rest, text } : rest;
 }
 
@@ -78,7 +81,7 @@ export function settledOf(state: EditorState, fixed: readonly string[] = []): st
 export const addCorrections = (earlier: readonly string[], now: readonly string[]): string[] => [...new Set([...earlier, ...now])];
 
 /** The user's words and changes, as the one note the model reads. */
-export const noteFor = (s: MealSource, settled: readonly string[] = []): string => [splitLink(s.note).words, ...s.corrections, ...settled].filter(Boolean).join('\n');
+export const noteFor = (s: MealSource, settled: readonly string[] = []): string => [s.recipeWords ?? splitLink(s.note).words, ...s.corrections, ...settled].filter(Boolean).join('\n');
 
 /**
  * The new answer, except where the user decided: an item they set the amount or food of keeps that while its name is

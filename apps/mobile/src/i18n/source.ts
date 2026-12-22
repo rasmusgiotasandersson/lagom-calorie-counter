@@ -136,7 +136,7 @@ export const source = {
     note: 'Example text shown faintly inside the empty text box, showing that plain words with rough amounts are enough. Use foods everyone everywhere eats, so it reads as an example rather than as a suggestion of what to eat.',
   },
   'compose.link.hint': {
-    text: 'A link to a recipe in the text makes the dish come from that recipe.',
+    text: 'With a recipe (a link, its text or a screenshot of it) the dish comes from that recipe.',
     note: 'Hint under the text box where the user describes a meal: they may paste the web address of a recipe there. One or two short lines.',
   },
   'compose.recipe.reading': {

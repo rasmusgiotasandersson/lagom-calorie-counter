@@ -22,7 +22,7 @@ import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
 import { labelPer100, packageAmount, packageLabel, productFromLabel, productFromStated, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
@@ -75,6 +75,8 @@ export interface MealSuggestion {
   readonly unmatchedIngredients: readonly string[];
   readonly calls: readonly ModelCall[];
   readonly modelId: string;
+  /** A recipe was found among what was given: nothing else was resolved, so read it and ask again with it. */
+  readonly recipeFound?: RecipeFound;
 }
 
 const CANDIDATES = 5;
@@ -113,8 +115,26 @@ export type ResolveDeps = Omit<SuggestDeps, 'vision'>;
 
 export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest, help: PackageHelp = {}, recipe?: RecipeReading): Promise<MealSuggestion> {
   const asked = recipe ? { ...request, recipeTitle: recipe.title } : request;
-  return resolveSuggestion(deps, await deps.vision.recognize(asked), request.locale, 'recognize', request.note, help, request.earlier, recipe);
+  const answer = await deps.vision.recognize(asked);
+  if (!recipe && answer.recipeFound) return toRead(answer, 'recognize');
+  return resolveSuggestion(deps, answer, request.locale, 'recognize', request.note, help, request.earlier, recipe);
 }
+
+const askedOf = (recipe: RecipeReading) => ({
+  recipeTitle: recipe.title,
+  recipeWhole: { grams: Math.round(recipe.ingredients.reduce((sum, i) => sum + i.grams, 0)), ...(recipe.servings ? { servings: recipe.servings } : {}) },
+});
+
+/** Items listed before the recipe is read would be thrown away, so none are resolved. */
+const toRead = (answer: RecognitionResult, purpose: 'recognize' | 'recall'): MealSuggestion => ({
+  items: [],
+  recipes: [],
+  foods: [],
+  unmatchedIngredients: [],
+  calls: [{ purpose, modelId: answer.modelId, usage: answer.usage }],
+  modelId: answer.modelId,
+  recipeFound: answer.recipeFound!,
+});
 
 /** What the recipe's whole finished dish weighs: its ingredients are in the state they have in the dish. */
 export const recipeTotalGrams = (recipe: RecipeReading): number => recipe.ingredients.reduce((sum, i) => sum + i.grams, 0);
@@ -150,8 +170,10 @@ export async function suggestNamed(deps: ResolveDeps, item: { readonly name: str
 
 /** The same suggestion from the user's own words (spec: Day completion, filling gaps). */
 export async function suggestFromRecall(deps: ResolveDeps & { readonly recall: RecallModel }, request: RecallRequest, help: PackageHelp = {}, recipe?: RecipeReading): Promise<MealSuggestion> {
-  const asked = recipe ? { ...request, recipeTitle: recipe.title } : request;
-  return resolveSuggestion(deps, await deps.recall.recall(asked), request.locale, 'recall', request.text, help, request.earlier, recipe);
+  const asked = recipe ? { ...request, ...askedOf(recipe) } : request;
+  const answer = await deps.recall.recall(asked);
+  if (!recipe && answer.recipeFound) return toRead(answer, 'recall');
+  return resolveSuggestion(deps, answer, request.locale, 'recall', request.text, help, request.earlier, recipe);
 }
 
 /** Own products first: they are confirmed, instant and work offline. A failing lookup is the same as finding nothing. */

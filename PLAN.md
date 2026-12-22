@@ -4,12 +4,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #40 A recipe is read however it is given: link, pasted text or screenshot (Claude). → [plan](plans/40-a-recipe-is-read-however-it-is-given.md)
-
 ## Next
 
 ## Waiting on
 
+- #40 A recipe is read however it is given: built and published; try it on the phone (Rasmus). → [plan](plans/40-a-recipe-is-read-however-it-is-given.md)
 - #39 One input flow for logging a meal: built and published; try it on the phone (Rasmus). → [plan](plans/39-one-input-flow-for-logging-a-meal.md)
 - #38 Bug reports and suggestions can be sent from the app: built, not switched on. Log wrangler in to Cloudflare and make the GitHub token; the agent deploys and turns the button on (Rasmus). → [plan](plans/38-send-feedback-from-the-app.md)
 

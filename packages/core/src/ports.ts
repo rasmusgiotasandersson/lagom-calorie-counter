@@ -118,10 +118,23 @@ export interface RecognitionRequest {
   readonly earlier?: Earlier;
   /** The title of the recipe the meal's dish was made from: the dish is listed as one composite item with exactly this name. */
   readonly recipeTitle?: string;
+  /** Also say whether the photos or words hold a recipe to cook from. */
+  readonly findRecipe?: boolean;
+}
+
+/** A recipe to cook from, among what was given: it is read before the meal is estimated from it. */
+export interface RecipeFound {
+  /** The pictures that show it, by position from 0. */
+  readonly pictures: readonly number[];
+  readonly inText: boolean;
+  /** What the words say besides the recipe, such as how much was eaten; "" when nothing. */
+  readonly words: string;
 }
 
 export interface RecognitionResult {
   readonly items: readonly RecognizedItem[];
+  /** Only when asked for (`findRecipe`) and there is one. */
+  readonly recipeFound?: RecipeFound;
   readonly modelId: string;
   readonly usage: TokenUsage;
 }
@@ -271,6 +284,10 @@ export interface RecallRequest {
   readonly earlier?: Earlier;
   /** The title of the recipe the meal's dish was made from: the dish is listed as one composite item with exactly this name. */
   readonly recipeTitle?: string;
+  /** What the whole recipe weighs and serves, so that "a quarter of it" is an amount. Words only: with a photo, the number pulls the plate's weight. */
+  readonly recipeWhole?: { readonly grams: number; readonly servings?: number };
+  /** Also say whether the photos or words hold a recipe to cook from. */
+  readonly findRecipe?: boolean;
 }
 
 export interface RecallModel {

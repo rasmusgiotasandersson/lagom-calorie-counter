@@ -11,6 +11,7 @@ import type { EditorAction, EditorState } from './editor';
 import { loadEarlier } from './earlier';
 import type { PendingPhoto } from './pending-photo';
 import { useReadRecipe } from './use-recipe';
+import type { RecipeInput } from './recipe-request';
 import { classifyError, NoApiKeyError, type SuggestErrorKind } from './errors';
 import { addCorrections, canRecognize, correctionsOf, isOwn, mergeRecognized, noteFor, settledOf, splitLink, type MealSource } from './rerecognize';
 import { productSource } from './use-products';
@@ -61,11 +62,11 @@ export function useRelink(): (item: { readonly name: string; readonly grams: num
 }
 
 /** `editing` is the saved meal being recognized again, which its own words must not refer back to. */
-export function useRecognize(): (source: MealSource, settled?: readonly string[], editing?: string) => Promise<MealSuggestion> {
+export function useRecognize(): (source: MealSource, settled?: readonly string[], editing?: string, findRecipe?: boolean) => Promise<MealSuggestion> {
   const data = useData();
   const secrets = useSecrets();
   return useCallback(
-    async (source, settled = [], editing) => {
+    async (source, settled = [], editing, findRecipe = false) => {
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
@@ -77,7 +78,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       // failing read just leaves them out.
       const loaded = await loadEarlier(data, Date.now(), editing).catch(() => undefined);
       const earlier = loaded && (note.trim() ? loaded : { ...loaded, meals: [] });
-      const more = earlier && (earlier.meals.length || earlier.usual?.length || earlier.saved?.length) ? { earlier } : {};
+      const more = { ...(earlier && (earlier.meals.length || earlier.usual?.length || earlier.saved?.length) ? { earlier } : {}), ...(findRecipe ? { findRecipe } : {}) };
       // What they usually have supersedes the bare names they used to be hinted with.
       const hints: readonly string[] = [];
       const images = source.photos.filter((p) => !p.recipeShot).map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
@@ -187,29 +188,50 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
     setRecipeProblem(null);
     try {
       const { url } = splitLink(note);
-      let { recipe, recipeUrl } = rest;
+      const from = url ?? [note, ...photos.map((p) => p.base64.length)].join('|');
+      let { recipe, recipeFrom, recipeWords } = rest;
       let shown = photos;
-      if (!url) {
-        recipe = undefined;
-        recipeUrl = undefined;
+      if (!recipe || recipeFrom !== from) {
+        recipe = recipeFrom = recipeWords = undefined;
         shown = photos.map(({ recipeShot: _, ...p }) => p);
-      } else if (url !== recipeUrl) {
-        setReading(true);
-        const read = await readRecipe({ url, shots: photos });
-        setReading(false);
-        // Nothing is estimated from a recipe that could not be read; screenshots are offered instead.
-        if (!read) return setRecipeProblem(photos.length ? 'shots' : 'link');
-        recipe = read.recipe;
-        recipeUrl = url;
-        shown = photos.map(({ recipeShot: _, ...p }, i) => (read.shots.includes(i) ? { ...p, recipeShot: true } : p));
       }
-      const { recipe: _, recipeUrl: __, ...others } = rest;
-      const next = { ...others, ...(recipe ? { recipe, recipeUrl: recipeUrl! } : {}), corrections: corrections() };
-      const source: MealSource = { ...next, photos: shown, note, touched: [] };
-      // Kept at once, so that a failure after this does not read the recipe again.
+      const { recipe: _, recipeFrom: __, recipeWords: ___, ...others } = rest;
+      const base = { ...others, corrections: corrections() };
+      const source = (): MealSource => ({ ...base, ...(recipe ? { recipe, recipeFrom: recipeFrom! } : {}), ...(recipeWords !== undefined ? { recipeWords } : {}), photos: shown, note, touched: [] });
+      /** Read a recipe from a link or from the given pictures and words; the pictures that show it are not the meal's. */
+      const read = async (input: RecipeInput) => {
+        setReading(true);
+        const found = await readRecipe(input);
+        setReading(false);
+        if (!found) return false;
+        recipe = found.recipe;
+        recipeFrom = from;
+        const shots = new Set(found.shots.map((i) => input.shots[i]));
+        shown = shown.map((p) => (shots.has(p) ? { ...p, recipeShot: true } : p));
+        // Kept at once, so that a failure after this does not read it again.
+        setRest({ ...base, recipe, recipeFrom });
+        setPhotos(shown);
+        return true;
+      };
+      const ask = (findRecipe = false) => recognize(source(), settledOf(state, fixed), editing, findRecipe);
+      // Nothing is estimated from a linked recipe that could not be read; screenshots are offered instead.
+      if (url && !recipe && !(await read({ url, shots: shown }))) return setRecipeProblem(photos.length ? 'shots' : 'link');
+      // Without a link, the call that reads the meal also says whether there is a recipe among what was given.
+      let suggestion = await ask(!recipe);
+      const found = suggestion.recipeFound;
+      if (found) {
+        const shots = found.pictures.flatMap((i) => (shown[i] ? [shown[i]] : []));
+        if (await read({ shots, ...(found.inText ? { text: note } : {}) })) {
+          // All of them show the recipe, whichever the reader names.
+          shown = shown.map((p, i) => (found.pictures.includes(i) ? { ...p, recipeShot: true } : p));
+          if (found.inText) recipeWords = found.words;
+        }
+        suggestion = await ask();
+      }
+      // Kept, so that estimating again from the same does not read the recipe again.
+      const { photos: ____, note: _____, touched: ______, ...next } = source();
       setRest(next);
       setPhotos(shown);
-      const suggestion = await recognize(source, settledOf(state, fixed), editing);
       setUsed({ photos: shown, note });
       if (suggestion.items.length === 0) {
         // An empty answer would silently remove everything; the meal stays as it was.

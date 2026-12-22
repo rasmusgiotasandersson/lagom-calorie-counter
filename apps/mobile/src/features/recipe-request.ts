@@ -5,6 +5,8 @@ import { detailsOf, type PendingPhoto } from './pending-photo';
 
 export interface RecipeInput {
   readonly url?: string;
+  /** Words that hold the recipe, when there is no link. */
+  readonly text?: string;
   readonly shots: readonly PendingPhoto[];
 }
 
@@ -20,7 +22,7 @@ export async function readRecipeFrom(
   locale: Locale,
 ): Promise<{ readonly recipe: RecipeReading | null; readonly shots?: readonly number[]; readonly usage?: Pick<RecipeReadResult, 'modelId' | 'usage'> }> {
   const url = input.url?.trim();
-  const text = url ? await fetchText(url) : null;
+  const text = url ? await fetchText(url) : (input.text?.trim() || null);
   const images = detailsOf(input.shots);
   if (!text && images.length === 0) return { recipe: null };
   const result = await reader.readRecipe({ ...(text ? { text } : {}), ...(images.length ? { images } : {}), locale });

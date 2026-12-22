@@ -425,7 +425,7 @@
   "weekSoFar.averaged": "Medelvärde över {{days}} dagar med loggad mat. Jämfört med Nordiska näringsrekommendationer 2023.",
   "plan.bar.labelPace": "{{eaten}} av {{target}} kcal; linjen markerar {{pace}} kcal, där du bör ligga vid dagens slut",
   "plan.week.pace": "Linjen visar var du bör ligga vid dagens slut för att hålla takten: {{kcal}} kcal.",
-  "compose.link.hint": "En länk till ett recept i texten gör att rätten utgår från det receptet.",
+  "compose.link.hint": "Med ett recept (en länk, receptets text eller en skärmdump av det) utgår rätten från det receptet.",
   "photos.recent": "Nyligen tagna",
   "photos.recent.add": "Lägg till bilden",
   "label.sheet.title": "Bilder på förpackningen",

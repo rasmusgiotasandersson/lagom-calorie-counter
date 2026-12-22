@@ -413,6 +413,13 @@ describe('a dish from a recipe', () => {
     expect(s.unmatchedIngredients).toEqual(['parmesan']);
   });
 
+  it('resolves nothing when the answer says there is a recipe to read first', async () => {
+    const found = { pictures: [0], inText: false, words: '' };
+    const d = deps({ vision: { modelId: 'v', recognize: async () => ({ modelId: 'v', usage, items: [{ name: 'pasta kokt', grams: 300, confidence: 0.8, kind: 'primitive' }], recipeFound: found }) } });
+    const s = await suggestMeal(d, { ...request, findRecipe: true }, {});
+    expect(s).toMatchObject({ items: [], recipeFound: found, calls: [{ purpose: 'recognize' }] });
+  });
+
   it('keeps the unit as computed without servings', async () => {
     const { servings: _, ...noServings } = recipe;
     const s = await suggestMeal(withDish('Pasta med sås'), request, {}, noServings);

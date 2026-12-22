@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MealItem } from '@scc/core';
 import { editorReducer, initialState, manualItem, toEditItem, type EditorState } from '../editor';
-import { addCorrections, canRecognize, correctionsOf, mergeRecognized, newSource, noteFor, settledOf, splitLink } from '../rerecognize';
+import { addCorrections, canRecognize, correctionsOf, mergeRecognized, newSource, noteFor, settledOf, splitLink, withWords } from '../rerecognize';
 
 const item = (id: string, label: string, grams = 100, over: Partial<MealItem> = {}): MealItem => ({ id, label, grams, via: 'live', loggedAt: 1, suggested: { label, grams, confidence: 1 }, ...over });
 const answer = (...items: MealItem[]) => items.map((i) => ({ item: { ...i, loggedAt: 99 }, kind: 'primitive' as const, candidates: [] }));
@@ -93,5 +93,14 @@ describe('a recipe link in the words', () => {
     expect(splitLink('halv portion https://x.se/r?a=1.')).toEqual({ url: 'https://x.se/r?a=1', words: 'halv portion' });
     expect(splitLink(' lunch ')).toEqual({ words: 'lunch' });
     expect(noteFor(newSource({ photos: [], note: 'https://x.se/r' }))).toBe('');
+  });
+});
+
+describe('a recipe written out', () => {
+  const source = { photos: [], note: 'Soup: 3 dl lentils, 1 onion. I had half', corrections: [], touched: [], recipeWords: 'I had half' };
+  it('is read as a recipe, and only what was said besides it goes with the meal', () => {
+    expect(noteFor(source)).toBe('I had half');
+    expect(withWords({ text: 'old' } as never, source)).toEqual({ text: 'I had half' });
+    expect(withWords({ text: 'old' } as never, { ...source, recipeWords: '' })).toEqual({});
   });
 });

@@ -145,7 +145,8 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
 }
 
 /** Tells the model which dish the recipe is, so that it lists it under exactly the recipe's title. */
-export const recipeTitleText = (title: string): string =>
+export const recipeTitleText = (title: string, whole?: { readonly grams: number; readonly servings?: number }): string =>
+  (whole ? `The whole recipe weighs about ${whole.grams} g${whole.servings ? `, ${whole.servings} servings of ${Math.round(whole.grams / whole.servings)} g each` : ''}: an amount the person states as a share or a count of what it makes is that much of this, so half a serving is half of one serving. Without one, judge the weight as usual.\n` : '') +
   `The dish was made from the recipe ${quoted(title)}. List it as exactly one composite item named exactly ${quoted(title)}, with kind composite, and judge its weight like any other food; everything else on the plate is listed as usual.`;
 
 export function recognitionUserText(hints: readonly string[], note?: string, earlier?: Earlier, recipeTitle?: string): string {
@@ -205,11 +206,11 @@ export function recallSystemPrompt(locale: Locale): string {
   ].join('\n');
 }
 
-export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier, recipeTitle?: string): string {
+export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier, recipeTitle?: string, recipeWhole?: Parameters<typeof recipeTitleText>[1]): string {
   return [
     `What the person wrote:\n${text.trim() || '(no text, see the photos)'}`,
     ...(hasEarlier(earlier, text.trim() !== '') ? [earlierText(earlier, text.trim() !== '').join('\n')] : []),
-    ...(recipeTitle ? [recipeTitleText(recipeTitle)] : []),
+    ...(recipeTitle ? [recipeTitleText(recipeTitle, recipeWhole)] : []),
     ...(hints.length ? [`For reference, the person often logs: ${hints.join('; ')}. These are hints for naming only.`] : []),
   ].join('\n\n');
 }
@@ -223,7 +224,20 @@ const PACKAGE_FIELDS = {
 };
 
 /** A list of items with more fields per item than the plain recognition. */
-export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean }) {
+/** Added to either prompt when a recipe is looked for, in the one call that reads the meal anyway. */
+export const FIND_RECIPE_RULE = [
+  '- recipe: whether what you are given holds a recipe to cook a dish from, that is the ingredients of a whole dish with their amounts, from a page, a book or a note, or typed out by the person. pictures: the numbers, from 1 in the order given, of the pictures that show its text ([] if none). inText: true if the person\'s words contain it. eaten: what their words say they ATE: how much of the dish, with what that is a share of when they say it ("I had a quarter", "three of the twelve pancakes"), and anything else eaten with it. What the recipe makes or serves is not that, nor are its title, ingredients or steps, nor text in a picture. "" when they say nothing of what they ate.',
+  '  Not recipes: the ingredient list or nutrition table of a package, a product or menu page of a shop or restaurant, a photo of food or of a package, and words that only say what was eaten, also with amounts ("2 dl milk and 30 g oats", "a sandwich with butter and cheese"). Without a recipe: pictures [], inText false, eaten "". With one, items may be left empty.',
+].join('\n');
+
+const RECIPE_FOUND = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['pictures', 'inText', 'eaten'],
+  properties: { pictures: { type: 'array', items: { type: 'integer' } }, inText: { type: 'boolean' }, eaten: { type: 'string' } },
+};
+
+export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean; readonly findRecipe?: boolean }) {
   const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
   const properties = {
     ...base,
@@ -238,8 +252,8 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['items', 'nutrition'],
-      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED },
+      required: ['items', 'nutrition', ...(add.findRecipe ? ['recipe'] : [])],
+      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED, ...(add.findRecipe ? { recipe: RECIPE_FOUND } : {}) },
     },
   };
 }

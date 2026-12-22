@@ -269,6 +269,18 @@ describe('recipe reading', () => {
     const none = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content: '{"found":false,"title":"","servings":0,"ingredients":[]}' } }] }) });
     expect((await none.readRecipe({ images: [image], locale: 'en' })).recipe).toBeUndefined();
   });
+  it('asks the reading call whether there is a recipe, only when told to', async () => {
+    const seen: { body?: any } = {};
+    const content = '{"items":[],"nutrition":[],"recipe":{"pictures":[2,9],"inText":false,"eaten":""}}';
+    const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content } }], usage: {} }, seen) });
+    const r = await model.recognize({ image, more: [image], locale: 'sv', hints: [], findRecipe: true });
+    expect(r.recipeFound).toEqual({ pictures: [1], inText: false, words: '' });
+    expect(seen.body.messages[0].content).toContain('holds a recipe');
+    expect(seen.body.response_format.json_schema.schema.required).toContain('recipe');
+    await model.recall({ text: 'soppa', images: [], locale: 'sv', hints: [] });
+    expect(seen.body.messages[0].content).not.toContain('holds a recipe');
+    expect(seen.body.response_format.json_schema.schema.required).not.toContain('recipe');
+  });
   it('tells the recognizer and the recall which recipe the dish is', async () => {
     const line = 'The dish was made from the recipe "Pasta \'x\'". List it as exactly one composite item named exactly "Pasta \'x\'", with kind composite';
     expect(recognitionUserText([], undefined, undefined, 'Pasta "x"')).toContain(line);
