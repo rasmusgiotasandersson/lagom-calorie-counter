@@ -146,7 +146,7 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
 
 /** Tells the model which dish the recipe is, so that it lists it under exactly the recipe's title. */
 export const recipeTitleText = (title: string, whole?: { readonly grams: number; readonly servings?: number }): string =>
-  (whole ? `The whole recipe weighs about ${whole.grams} g${whole.servings ? `, ${whole.servings} servings of ${Math.round(whole.grams / whole.servings)} g each` : ''}: an amount the person states as a share or a count of what it makes is that much of this, so half a serving is half of one serving. Without one, judge the weight as usual.\n` : '') +
+  (whole ? `The whole recipe, all that was cooked, weighs about ${whole.grams} g.${whole.servings ? ` It is ${whole.servings} servings. "Portion" or "serving" always means one of those, ${Math.round(whole.grams / whole.servings)} g, never the whole: "half the portion" (in Swedish "halva portionen") is ${Math.round(whole.grams / whole.servings / 2)} g.` : ''} Use this for an amount the person states as a share or a count.\\n` : '') +
   `The dish was made from the recipe ${quoted(title)}. List it as exactly one composite item named exactly ${quoted(title)}, with kind composite, and judge its weight like any other food; everything else on the plate is listed as usual.`;
 
 export function recognitionUserText(hints: readonly string[], note?: string, earlier?: Earlier, recipeTitle?: string): string {
