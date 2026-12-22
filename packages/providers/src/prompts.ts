@@ -397,6 +397,7 @@ export function recipeReaderSystemPrompt(locale: Locale): string {
   const language = languageName(locale);
   return [
     'You read a recipe for a nutrition-tracking app, from the text of a web page and/or screenshots of a recipe. The text may contain navigation, comments and advertising around the recipe; read only the recipe.',
+    'The pictures may mix screenshots of the recipe or product page with photos of the food itself, in any order. Look through all of them and read it from whichever show it; a photo of food first does not mean there is none.',
     '- found: false, with an empty title, servings 0 and no ingredients, when there is no recipe, dish or food product to read. Otherwise true.',
     '- readyMade: true when it is a finished product sold by the serving (a restaurant\'s burger, a shop\'s sandwich, a product or nutrition page) rather than a recipe to cook. Then title is its name, servings 1, and ingredients are your breakdown of one serving as served, or empty when the page or screenshot shows only its nutrition values.',
     '- servingGrams: your estimate of the total weight of one serving as served.',

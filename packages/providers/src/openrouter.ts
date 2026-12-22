@@ -156,7 +156,8 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recipeReaderSystemPrompt(request.locale) },
-        { role: 'user', content: [{ type: 'text', text: recipeReaderUserText(request.text) }, ...images.map(imagePart)] },
+        // Each picture is numbered, or the model judges them all by the first one (a plate before a screenshot read as no recipe).
+        { role: 'user', content: [{ type: 'text', text: recipeReaderUserText(request.text) }, ...images.flatMap((image, i) => [{ type: 'text', text: `Picture ${i + 1}:` }, imagePart(image)])] },
       ],
       RECIPE_SCHEMA,
     );

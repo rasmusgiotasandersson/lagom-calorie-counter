@@ -36,7 +36,8 @@ describe('OpenRouterModel.recognize', () => {
     expect(seen.body.response_format.type).toBe('json_schema');
     expect(seen.body.messages[0].content).toContain('Swedish');
     expect(seen.body.messages[1].content[0].text).toContain('köttbullar');
-    expect(seen.body.messages[1].content[1].image_url.url).toBe('data:image/jpeg;base64,AAAA');
+    expect(seen.body.messages[1].content[1].text).toBe('Picture 1:');
+    expect(seen.body.messages[1].content[2].image_url.url).toBe('data:image/jpeg;base64,AAAA');
   });
 
   it('sends a note with rules for using it, and asks nothing new without one', async () => {
@@ -263,7 +264,8 @@ describe('recipe reading', () => {
     expect(seen.body.messages[0].content).toContain('Swedish');
     expect(seen.body.messages[0].content).toContain('FINISHED dish');
     expect(seen.body.messages[1].content[0].text).toContain('Title: Soppa');
-    expect(seen.body.messages[1].content[1].image_url.url).toBe('data:image/jpeg;base64,AAAA');
+    expect(seen.body.messages[1].content[1].text).toBe('Picture 1:');
+    expect(seen.body.messages[1].content[2].image_url.url).toBe('data:image/jpeg;base64,AAAA');
     expect(seen.body.response_format.json_schema.name).toBe('recipe_reading');
     const none = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content: '{"found":false,"title":"","servings":0,"ingredients":[]}' } }] }) });
     expect((await none.readRecipe({ images: [image], locale: 'en' })).recipe).toBeUndefined();
