@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #38 Bug reports and suggestions can be sent from the app (Claude; Cloudflare and token: Rasmus). → [plan](plans/38-send-feedback-from-the-app.md)
+
 ## Next
 
 ## Waiting on
