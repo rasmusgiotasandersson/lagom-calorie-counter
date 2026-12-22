@@ -14,7 +14,7 @@ import { clockLabel, stepSwitch } from '../features/days';
 import { loadCarbStyle, type CarbStyle } from '../features/carbs';
 import { getLocales } from 'expo-localization';
 import { shareExport } from '../features/share-export';
-import { pickBackup, shareBackup } from '../features/share-backup';
+import { pickBackup, saveBackupToPhone, shareBackup } from '../features/share-backup';
 import { useToast } from '../components/Toast';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
@@ -46,6 +46,7 @@ export default function Settings() {
   const [carbs, setCarbs] = useState<CarbStyle | null>(null);
   const [exporting, setExporting] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
+  const [savingOnPhone, setSavingOnPhone] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const toast = useToast();
   const reopen = useReopen();
@@ -85,6 +86,18 @@ export default function Settings() {
       setDraft('');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const saveOnPhone = async () => {
+    setSavingOnPhone(true);
+    try {
+      if (await saveBackupToPhone(data)) toast({ message: t('settings.backup.saved') });
+    } catch (e) {
+      console.warn('Saving a backup failed:', e);
+      toast({ message: t('settings.backup.failed') });
+    } finally {
+      setSavingOnPhone(false);
     }
   };
 
@@ -208,6 +221,7 @@ export default function Settings() {
         <Button title={t('settings.export.button')} variant="secondary" busy={exporting} onPress={() => void exportData()} />
         <Text style={{ color: c.muted }}>{t('settings.export.explain')}</Text>
         <Button title={t('settings.backup.button')} variant="secondary" busy={backingUp} disabled={restoring} onPress={() => void saveBackup()} />
+        <Button title={t('settings.backup.save')} variant="secondary" busy={savingOnPhone} disabled={restoring} onPress={() => void saveOnPhone()} />
         <Button title={t('settings.restore.button')} variant="secondary" busy={restoring} disabled={backingUp} onPress={() => void restore()} />
         <Text style={{ color: c.muted }}>{t('settings.backup.explain')}</Text>
       </View>

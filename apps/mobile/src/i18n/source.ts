@@ -1179,6 +1179,14 @@ export const source = {
     text: 'Save a backup',
     note: 'Button in settings, in the "Your data" card, that saves a copy of everything the user has logged to one file and opens the phone\'s share menu so they can keep it somewhere safe (Google Drive, email). Also the title of that share menu on Android. Max 28 characters.',
   },
+  'settings.backup.save': {
+    text: 'Save to this phone',
+    note: 'Button in settings, under "Save a backup" (which opens the share menu): writes the backup file into a folder the user picks on this phone. Max 28 characters.',
+  },
+  'settings.backup.saved': {
+    text: 'Backup saved.',
+    note: 'Brief notice at the bottom of the screen after the backup file was written to the chosen folder. Max about 30 characters.',
+  },
   'settings.backup.explain': {
     text: 'A backup is a copy of everything you have logged. Keep it somewhere safe, such as Drive or email. Restoring one replaces everything on this phone with it. The API key and photos are not included.',
     note: 'Explanation under the backup and restore buttons in settings. "Restoring" means loading a backup file back into the app. "API key" is the user\'s own key for the AI service, entered further down in settings. Up to four lines.',

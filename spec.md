@@ -297,6 +297,7 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 ## Privacy
 
 - Photos go only to the chosen model. On the phone they are kept in the app's private cache for 48 hours after the meal is saved, outside backups, and deleted with the meal or at the first start of the app after that.
+- A backup can also be saved straight to a folder on the phone, not only shared (2026-12-22).
 - BYOK lets sensitive users keep photos off our infrastructure.
 - Health data (weight, intake) is local-first and deletable.
 

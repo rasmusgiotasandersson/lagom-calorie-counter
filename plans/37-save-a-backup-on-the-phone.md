@@ -11,3 +11,7 @@ A second button, "Save to this phone", lets the user pick a folder and writes th
 ## How it is checked
 
 Tests and typecheck; then on his phone.
+
+## Outcome
+
+Done on 2026-12-22 as planned; translation review cost $0.006. Typechecked and tested, not yet tried on a phone.

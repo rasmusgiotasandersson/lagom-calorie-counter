@@ -5,7 +5,7 @@
  * lives wherever the user sends it.
  */
 
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { AppData } from '../data';
 
@@ -15,9 +15,28 @@ function localDate(now: Date): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+const backupName = (now: Date) => `calorie-counter-backup-${localDate(now)}.db`;
+
+/**
+ * Write a backup into a folder the user picks on the phone; false when they cancel. Android does not offer the
+ * Downloads folder itself, only folders inside it and elsewhere.
+ */
+export async function saveBackupToPhone(data: AppData, now = new Date()): Promise<boolean> {
+  let folder: Directory;
+  try {
+    folder = await Directory.pickDirectoryAsync();
+  } catch (e) {
+    if (e instanceof Error && /cancel/i.test(e.message)) return false;
+    throw e;
+  }
+  const image = await data.backup();
+  await folder.createFile(backupName(now), 'application/octet-stream').write(image);
+  return true;
+}
+
 export async function shareBackup(data: AppData, dialogTitle: string, now = new Date()): Promise<void> {
   const image = await data.backup();
-  const file = new File(Paths.cache, `calorie-counter-backup-${localDate(now)}.db`);
+  const file = new File(Paths.cache, backupName(now));
   file.create({ overwrite: true });
   await file.write(image);
   await Sharing.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle });
