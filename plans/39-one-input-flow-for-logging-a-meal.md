@@ -42,3 +42,10 @@ Rules that keep control and predictability:
 The existing tests, new tests for the draft's state (what is unused, what an update keeps, adding to a meal without its photos), and each path above tried on screen: photo, choose, scan, write, link, saved meal before and after 48 hours.
 
 ## Outcome
+
+Built as proposed on 2026-12-22, with (b) for the photos (Rasmus). Not yet tried on a screen: there is no iOS simulator on the computer and the emulator's Expo Go is too old, so this waits for Rasmus on the phone.
+
+- One component, `MealScreen`, serves a new meal and a saved one; `useMealInputs` replaced the separate first estimate and re-estimate. The scan screen, the old recognition panel and the second photo row are gone.
+- Added on Rasmus's report during the work: grams typed for a single food now become the step of − and + (before, they stepped by the model's 11 g, or 100 g for an item added by hand).
+- The recipe reader now gets every photo, and says which show the recipe. With a plate photo first it read no recipe (0 of 4, also with a prompt line saying to look at all of them) until each picture was numbered in the request (4 of 4 in both orders, a lone plate 0 of 4). About $0.027.
+- The code did not get shorter: the two old screens and their parts came out, and what made the controls always available, plus the recent photos, went in (about +800 −770 lines outside tests and strings).

@@ -20,6 +20,7 @@ export function RecentPhotos({ chosen = [], onPick }: { chosen?: readonly Pendin
       return () => {
         stale = true;
       };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [chosen.length]),
   );
   const taken = new Set(chosen.map((p) => p.base64));

@@ -14,8 +14,6 @@ import type { EditItem, EditorAction, EditorState } from './editor';
 import { classifyError, NoApiKeyError } from './errors';
 import { amountFor, choicesOf, productsToSave, type ProductChoices } from './products';
 
-const MAX_LABEL_PHOTOS = 4;
-
 /** What `reading` holds while the food search reads a package: no item is being read. */
 export const PICKER = 'picker';
 
