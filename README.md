@@ -10,6 +10,8 @@ And it does the part other apps skip: it watches your weight, learns how your ow
 
 *Lagom* (the short name, for friends) is Swedish for "just the right amount".
 
+The app's web page, with a step-by-step guide to getting a key: https://rasmusgiotasandersson.github.io/lagom-calorie-counter/
+
 ## What it is like to use
 
 - **A photo, a few words, or both.** "Two gingerbread biscuits and a glass of milk" works as well as a picture of lasagne. The suggestion comes back in a couple of seconds, and everything in it can be changed: rename it, step the amount up or down (by pieces, portions or grams), or pick another food.
@@ -30,7 +32,7 @@ Your meals and weigh-ins are stored on the phone, with no account and no server 
 
 ## Get it running
 
-**Closed beta, Android phones for now.** The easiest way in is to ask: [open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) saying you would like to try it, and you will get an install link and a key for the AI service the app uses, set up for you. Access is handed out a few people at a time, in the order people ask. If you would rather not wait, or want to set up the key yourself, the step-by-step guide for building and running it on your own is [INSTALL.md](INSTALL.md), including how to get your own key.
+**Closed beta, Android phones for now.** The easiest way in is to ask: [open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) saying you would like to try it, or write to me on [LinkedIn](https://www.linkedin.com/in/rasmusanderssongbg/), and you will get an install link and a key for the AI service the app uses, set up for you. Access is handed out a few people at a time, in the order people ask. If you would rather not wait, or want to set up the key yourself, the step-by-step guide for building and running it on your own is [INSTALL.md](INSTALL.md), including how to get your own key.
 
 ## Where it stands
 
