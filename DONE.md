@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-22** · Done · #37 A backup can be saved on the phone (Claude). → [plan](plans/37-save-a-backup-on-the-phone.md)
 - **2026-12-21** · Done · #24 Before publishing: decide whether the aggregate figures from Rasmus's own weigh-ins stay in the plan pages, and check that the bundled Nutrition5k photos and food database may be redistributed (Rasmus). → [plan](plans/24-before-publishing-decide-whether-the-aggregate.md)
 - **2026-12-21** · Done · #36 Nutrition values with no basis are read as one serving (Claude). → [plan](plans/36-values-with-no-basis-are-per-serving.md)
 - **2026-12-21** · Done · #35 A product read from screenshots is named so it is found again (Claude). → [plan](plans/35-a-product-read-from-screenshots-is-found-again.md)
