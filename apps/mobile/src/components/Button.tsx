@@ -10,14 +10,17 @@ interface Props {
   disabled?: boolean;
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** For a title that is only a symbol. */
+  accessibilityLabel?: string;
 }
 
-export function Button({ title, onPress, variant = 'primary', disabled, busy, style }: Props) {
+export function Button({ title, onPress, variant = 'primary', disabled, busy, style, accessibilityLabel }: Props) {
   const c = useTheme();
   const filled = variant === 'primary';
   const fg = filled ? c.onPrimary : variant === 'danger' ? c.danger : c.primary;
   return (
     <Pressable
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled || !!busy }}
       disabled={disabled || busy}

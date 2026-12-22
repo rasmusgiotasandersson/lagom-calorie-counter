@@ -131,14 +131,6 @@ export const source = {
     text: 'What are you eating?',
     note: 'Label above a text box where the user describes the meal in words when there is no photo. Max 40 characters.',
   },
-  'compose.placeholder': {
-    text: 'An apple and a glass of milk',
-    note: 'Example text shown faintly inside the empty text box, showing that plain words with rough amounts are enough. Use foods everyone everywhere eats, so it reads as an example rather than as a suggestion of what to eat.',
-  },
-  'compose.link.hint': {
-    text: 'With a recipe (a link, its text or a screenshot of it) the dish comes from that recipe.',
-    note: 'Hint under the text box where the user describes a meal: they may paste the web address of a recipe there. One or two short lines.',
-  },
   'compose.recipe.reading': {
     text: 'Reading the recipe…',
     note: 'Status text with a spinner while the AI model reads a recipe from a web page or screenshots, before it estimates the meal. Ends with an ellipsis character. Max 32 characters.',
@@ -150,6 +142,14 @@ export const source = {
   'compose.recipe.problem.shots': {
     text: "Couldn't find a recipe in those screenshots.",
     note: 'Error line in red under the recipe link box when screenshots of a recipe were read and held no recipe. One line, plain and not blaming the user.',
+  },
+  'compose.photo': {
+    text: 'Photo',
+    note: 'Button on the meal screen that opens a chooser: take a photo, pick one or reuse a recent one. A noun, max 14 characters, shares a row with the barcode button.',
+  },
+  'compose.add': {
+    text: 'Add a photo or text',
+    note: 'A tappable line above the foods of a meal that has no photo or description yet; tapping it shows the text box and buttons. Max 32 characters.',
   },
   'compose.estimate': {
     text: 'Estimate',
@@ -238,10 +238,6 @@ export const source = {
   'label.unreadable.body': {
     text: 'Try a closer photo of the nutrition table in good light, with the whole table in view.',
     note: 'Advice in a message shown when a photo of a food package gave no usable nutrition values. Friendly, up to three lines.',
-  },
-  'compose.photos.hint': {
-    text: 'A package? Add photos of its front, nutrition table, ingredients and barcode, as many as you like.',
-    note: 'Hint under the photos of a meal being logged. Photos of several sides of a package give exact values. Up to three lines.',
   },
   'photos.recent': {
     text: 'Taken recently',

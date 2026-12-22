@@ -216,31 +216,38 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
     );
   }
 
+  // Until there is a meal there is only what to make it from: no day to move, nothing to save.
+  const logged = !!id || state.items.length > 0;
+
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
-        <View style={{ gap: spacing.sm }}>
-          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{t('meal.day', { date: formatDay(day) })}</Text>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button title={t('meal.day.earlier')} variant="secondary" style={{ flex: 1 }} onPress={() => setDay(addDays(day, -1))} />
-            <Button title={t('meal.day.later')} variant="secondary" style={{ flex: 1 }} disabled={day >= today} onPress={() => setDay(stepDay(day, 1, today))} />
+        {logged ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Button title="‹" accessibilityLabel={t('meal.day.earlier')} variant="ghost" onPress={() => setDay(addDays(day, -1))} />
+            <Text style={{ flex: 1, textAlign: 'center', color: c.text, fontWeight: '600' }}>{t('meal.day', { date: formatDay(day) })}</Text>
+            <Button title="›" accessibilityLabel={t('meal.day.later')} variant="ghost" disabled={day >= today} onPress={() => setDay(stepDay(day, 1, today))} />
           </View>
-          {id ? <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={openLeftovers} /> : null}
-        </View>
-        <InputsPanel inputs={inputs} onScan={() => setScanOpen(true)} scanning={adding} unknownBarcode={unknownBarcode} />
+        ) : day !== today ? (
+          <Text style={{ color: c.text, fontWeight: '600' }}>{t('meal.day', { date: formatDay(day) })}</Text>
+        ) : null}
+        {id ? <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={openLeftovers} /> : null}
+        <InputsPanel inputs={inputs} onScan={() => setScanOpen(true)} scanning={adding} unknownBarcode={unknownBarcode} hasItems={state.items.length > 0} />
         {inputs.foundNothing && !inputs.busy && state.items.length === 0 ? (
           <View style={{ gap: spacing.xs }}>
             <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{t('review.noFood.title')}</Text>
             <Text style={{ color: c.muted }}>{t('review.noFood.hint')}</Text>
           </View>
         ) : null}
-        <View pointerEvents={inputs.busy ? 'none' : 'auto'} style={{ opacity: inputs.busy ? 0.5 : 1 }}>
-          <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRename={renaming.rename} relinking={renaming.pending}>
-            {id ? <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} /> : null}
-          </MealEditor>
-        </View>
+        {logged || inputs.error || inputs.foundNothing ? (
+          <View pointerEvents={inputs.busy ? 'none' : 'auto'} style={{ opacity: inputs.busy ? 0.5 : 1 }}>
+            <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRename={renaming.rename} relinking={renaming.pending}>
+              {id ? <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} /> : null}
+            </MealEditor>
+          </View>
+        ) : null}
       </ScrollView>
-      <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.length === 0 || inputs.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} />
+      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.length === 0 || inputs.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} /> : null}
       <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
         {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}
       </Modal>

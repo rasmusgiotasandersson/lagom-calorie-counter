@@ -49,3 +49,7 @@ Built as proposed on 2026-12-22, with (b) for the photos (Rasmus). Not yet tried
 - Added on Rasmus's report during the work: grams typed for a single food now become the step of − and + (before, they stepped by the model's 11 g, or 100 g for an item added by hand).
 - The recipe reader now gets every photo, and says which show the recipe. With a plate photo first it read no recipe (0 of 4, also with a prompt line saying to look at all of them) until each picture was numbered in the request (4 of 4 in both orders, a lone plate 0 of 4). About $0.027.
 - The code did not get shorter: the two old screens and their parts came out, and what made the controls always available, plus the recent photos, went in (about +800 −770 lines outside tests and strings).
+
+### After trying it (2026-12-22)
+
+Rasmus found the screen confusing, "a whole cockpit of controls", with no need for it to be more complicated than before. The first version had read "never lose a control" as "show them all". Now a new meal is a text field, Photo, Scan and Estimate; photos are chosen in a sheet; once there are items the inputs fold to one line; the hint texts are gone and the day is one line. The food rows are unchanged. Not seen on a screen by the agent.

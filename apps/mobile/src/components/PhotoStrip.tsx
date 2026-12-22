@@ -13,10 +13,12 @@ interface Props {
   /** How many may be added; the photos of a meal by default. */
   max?: number;
   disabled?: boolean;
+  /** False where only what is chosen is shown, and adding happens elsewhere. */
+  adding?: boolean;
 }
 
 /** The photos of one entry, kept in memory by the screen: thumbnails to remove, and buttons to add. */
-export function PhotoStrip({ photos, onChange, max = MAX_PHOTOS, disabled }: Props) {
+export function PhotoStrip({ photos, onChange, max = MAX_PHOTOS, disabled, adding = true }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   const full = disabled || photos.length >= max;
@@ -47,11 +49,15 @@ export function PhotoStrip({ photos, onChange, max = MAX_PHOTOS, disabled }: Pro
           ))}
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Button title={t('capture.button')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('camera')} />
-        <Button title={t('capture.choose')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('library')} />
-      </View>
-      {full ? null : <RecentPhotos chosen={photos} onPick={(p) => onChange([...photos, p])} />}
+      {adding ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button title={t('capture.button')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('camera')} />
+            <Button title={t('capture.choose')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('library')} />
+          </View>
+          {full ? null : <RecentPhotos chosen={photos} onPick={(p) => onChange([...photos, p])} />}
+        </>
+      ) : null}
     </View>
   );
 }
