@@ -15,6 +15,7 @@ import { loadCarbStyle, type CarbStyle } from '../features/carbs';
 import { getLocales } from 'expo-localization';
 import { shareExport } from '../features/share-export';
 import { pickBackup, saveBackupToPhone, shareBackup } from '../features/share-backup';
+import { FEEDBACK_URL } from '../features/feedback';
 import { useToast } from '../components/Toast';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
@@ -214,6 +215,7 @@ export default function Settings() {
       <View style={card}>
         <Button title={t('settings.profile')} variant="secondary" onPress={() => router.push('/profile')} />
         <Button title={t('settings.weight')} variant="secondary" onPress={() => router.push('/weight')} />
+        {FEEDBACK_URL ? <Button title={t('feedback.title')} variant="secondary" onPress={() => router.push('/feedback')} /> : null}
       </View>
 
       <View style={card}>

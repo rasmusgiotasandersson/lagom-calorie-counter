@@ -8,3 +8,7 @@ node_modules/
 .env
 .env.*
 /transcripts/
+
+# Cloudflare worker: local state and secrets
+.wrangler/
+.dev.vars*

@@ -294,12 +294,17 @@ The model's cost is well under a dollar a month even for a heavy logger. It matt
 - A dish's breakdown should be close to the average of popular recipes online. The model's own knowledge is taken as a practical stand-in for that, so the database's own dishes are not used, neither as references nor as a version to switch to. Giving similar ones to the model as references for the breakdown was tried on 2026-11-25 and dropped: the average distance in kcal per 100 g from the Food Agency's version went from 25% to 19% on six Swedish dishes, but from 27% to 30% on 13 others picked automatically (some against a poor counterpart), and a repeat of an identical request differed by more than that. The model does not balance ingredients to a target. The versions also differ for real reasons (a gratin with milk or with cream), so the distance is not all error.
 - Localization through a standard i18n library, with per-language resource files and the language as a setting. No language is assumed in core logic or storage.
 
+## Feedback
+
+Settings has "Send feedback": the user chooses a bug or a suggestion, writes a text and sends it. It reaches the maker as an issue in a private GitHub repository, never a public one, since people may write about what they eat or weigh. Sent with the text are the app version, the update, the system, the phone model and the language; nothing from the log. Text only for now, no screenshots. The button shows only once the relay it sends through is deployed.
+
 ## Privacy
 
 - Photos go only to the chosen model. On the phone they are kept in the app's private cache for 48 hours after the meal is saved, outside backups, and deleted with the meal or at the first start of the app after that.
 - A backup can also be saved straight to a folder on the phone, not only shared (2026-12-22).
 - BYOK lets sensitive users keep photos off our infrastructure.
 - Health data (weight, intake) is local-first and deletable.
+- Feedback the user chooses to send is the one thing that leaves the phone for the maker (see Feedback).
 
 ## Export
 

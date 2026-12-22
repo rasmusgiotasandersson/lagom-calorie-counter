@@ -1,0 +1,12 @@
+{
+  "name": "@scc/feedback-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Cloudflare Worker that turns feedback sent from the app into GitHub issues.",
+  "type": "module",
+  "scripts": {
+    "deploy": "pnpm dlx wrangler@4 deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

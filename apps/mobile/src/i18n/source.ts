@@ -1187,6 +1187,46 @@ export const source = {
     text: 'Backup saved.',
     note: 'Brief notice at the bottom of the screen after the backup file was written to the chosen folder. Max about 30 characters.',
   },
+  'feedback.title': {
+    text: 'Send feedback',
+    note: 'Button in settings and title of the screen it opens, where the user writes a bug report or a suggestion to the maker of the app. Max 28 characters.',
+  },
+  'feedback.kind.bug': {
+    text: 'Something is wrong',
+    note: 'One of two choices for what the message is: a report of a fault in the app. Max about 24 characters.',
+  },
+  'feedback.kind.idea': {
+    text: 'Suggestion',
+    note: 'The other choice: a wish or idea for the app. One or two words.',
+  },
+  'feedback.placeholder.bug': {
+    text: 'What happened, and what did you expect?',
+    note: 'Placeholder in the empty text box for a bug report. Max about 50 characters.',
+  },
+  'feedback.placeholder.idea': {
+    text: 'What would you like the app to do?',
+    note: 'Placeholder in the empty text box for a suggestion. Max about 50 characters.',
+  },
+  'feedback.explain': {
+    text: 'Your text is sent to the maker of the app, with the app version and your phone model. Nothing from your log is sent, so write only what you are happy to share.',
+    note: 'Explanation under the text box, above the send button. "Log" is the food and weight the user has recorded. Up to three lines.',
+  },
+  'feedback.send': {
+    text: 'Send',
+    note: 'Button that sends the message. A verb, one word.',
+  },
+  'feedback.sent': {
+    text: 'Sent. Thank you!',
+    note: 'Brief notice at the bottom of the screen after the message was sent. Max about 30 characters.',
+  },
+  'feedback.failed': {
+    text: 'Could not send. Check your connection and try again.',
+    note: 'Brief notice when sending failed; the text stays on screen. Plain, no blame. Max about 70 characters.',
+  },
+  'feedback.tooMany': {
+    text: 'Too many messages at once. Try again in a minute.',
+    note: 'Brief notice when the server refuses because messages were sent too often. Max about 60 characters.',
+  },
   'settings.backup.explain': {
     text: 'A backup is a copy of everything you have logged. Keep it somewhere safe, such as Drive or email. Restoring one replaces everything on this phone with it. The API key and photos are not included.',
     note: 'Explanation under the backup and restore buttons in settings. "Restoring" means loading a backup file back into the app. "API key" is the user\'s own key for the AI service, entered further down in settings. Up to four lines.',

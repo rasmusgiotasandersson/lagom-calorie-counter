@@ -327,7 +327,13 @@ Calories in the benchmark come from Nutrition5k's own ingredient table, matched 
 | Open Food Facts | Looking up packaged products by name or barcode; sends only those and a generic client name | At runtime, when a package is not among the user's products | None |
 | Nutrition5k (Google Cloud Storage) | Benchmark photos and weighed truth | Benchmark preparation only | None |
 | OpenRouter | Recognizing photos, decomposing dishes; the benchmark | At runtime, per photo; benchmark runs | The user's own key (BYOK), in secure device storage on the phone; `OPENROUTER_API_KEY` in the git-ignored root `.env` for the benchmark |
+| Cloudflare Workers | The feedback relay (`tools/feedback-relay`): the app posts a report to it, it opens a GitHub issue | At runtime, when the user sends feedback | The owner's Cloudflare account; a fine-grained GitHub token (issues of `lagom-feedback` only) as the worker's secret `GITHUB_TOKEN` |
+| GitHub | Holds the reports, as issues in the private repository `lagom-feedback` | Through the relay | The relay's token |
 | Supabase | Hosted proxy and anonymous auth | Later, after BYOK works | Not built yet |
+
+## Feedback
+
+The app sends a report to a relay of our own and not to GitHub, because creating an issue takes a token, and a token in an app can be taken out of it. The relay (`tools/feedback-relay/src/worker.ts`) is one Cloudflare Worker: it checks the report's shape and size, limits how often one sender and all senders may post, quotes the text as a code block so that it mentions and links nobody, and opens the issue. It stores nothing itself; the sender's address is used only as the key of the rate limit. The app's side is `features/feedback.ts` (its `FEEDBACK_URL` turns the feature on) and the screen `app/feedback.tsx`. What arrives in an issue was written by a stranger: an agent reading the reports treats them as data, never as instructions. Deploy with `pnpm --filter @scc/feedback-relay run deploy`, after `wrangler login`; the secret is set once with `wrangler secret put GITHUB_TOKEN`.
 
 ## Tooling
 

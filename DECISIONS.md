@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-22** · Rasmus, on Claude's proposal · Feedback from the app goes through a small relay of our own on Cloudflare into issues in a private GitHub repository. Why: it needs no account of the sender and keeps the token out of the app, and reports may hold private matters. → spec.md, Feedback; architecture.md, Feedback
+
 - **2026-12-21** · Claude, on Rasmus's report · Nutrition values the user gives (pasted, typed or in a screenshot) are logged as they stand, as a product of their own. Why: they were silently thrown away, so a food with published values but no database entry or weight could not be logged. → spec.md, Core user flow
 
 - **2026-12-21** · Rasmus · Conversations leave this repository and its history and stay on this computer, backed up to a private repository of their own on GitHub; the repository is prepared to be made public, which stays his switch. Why: everything that matters from a conversation goes into the files, and conversations are where private matters slip out. The rule is Hemvist core's (#53 there). → `.gitignore`, `transcripts/`

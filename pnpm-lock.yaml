@@ -130,6 +130,8 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  tools/feedback-relay: {}
+
   tools/food-import:
     dependencies:
       '@scc/core':

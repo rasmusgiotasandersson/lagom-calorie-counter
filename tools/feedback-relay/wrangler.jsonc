@@ -1,0 +1,11 @@
+{
+  "name": "lagom-feedback",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-22",
+  "vars": { "GITHUB_REPO": "rasmusgiotasandersson/lagom-feedback" },
+  // The address is public, so both are capped: per sender, and all senders together (per Cloudflare location).
+  "ratelimits": [
+    { "name": "PER_SENDER", "namespace_id": "3801", "simple": { "limit": 3, "period": 60 } },
+    { "name": "OVERALL", "namespace_id": "3802", "simple": { "limit": 20, "period": 60 } }
+  ]
+}
