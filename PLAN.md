@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #40 A recipe is read however it is given: link, pasted text or screenshot (Claude). → [plan](plans/40-a-recipe-is-read-however-it-is-given.md)
+
 ## Next
 
 ## Waiting on
