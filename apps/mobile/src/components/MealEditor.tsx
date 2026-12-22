@@ -6,10 +6,11 @@ import { currentLocale, formatNumber } from '../i18n';
 import { editedRecipe, hasNewLabel, manualItem, needsRematch, items as itemsOf, type EditItem, type EditorAction, type EditorState } from '../features/editor';
 import { parseAmount, parseDecimal, portionsDown, portionsUp } from '../features/number';
 import { amountFor } from '../features/products';
-import type { ProductTools } from '../features/use-products';
+import { PICKER, type ProductTools } from '../features/use-products';
 import { Button } from './Button';
 import { FoodPicker } from './FoodPicker';
 import { NutrientSection } from './NutrientPanel';
+import { PhotoSheet } from './PhotoSheet';
 import { radius, spacing, TOUCH, useTheme } from './theme';
 
 const fmtKcal = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
@@ -127,7 +128,8 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
         </View>
       ) : null}
       {children}
-      <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onPickProduct={pickProduct} readPackage={(hint) => products.readPackage(hint)} onClose={() => setPicking(null)} />
+      <PhotoSheet request={products.asking && products.asking.from !== PICKER ? products.asking : null} />
+      <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onPickProduct={pickProduct} readPackage={(hint) => products.readPackage(hint)} asking={products.asking?.from === PICKER ? products.asking : null} onClose={() => setPicking(null)} />
     </View>
   );
 }
@@ -225,6 +227,12 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
             <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text>
           ) : null}
         </View>
+      ) : null}
+
+      {edit.baseGrams > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'setUnit', id: item.id, kind: piece ? 'portion' : 'piece' })} style={styles.match}>
+          <Text style={{ color: c.primary }}>{t(piece ? 'unit.toPortions' : 'unit.toPieces')}</Text>
+        </Pressable>
       ) : null}
 
       {leftover ? (

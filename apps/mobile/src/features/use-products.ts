@@ -1,13 +1,14 @@
 /** The packaged goods part of editing a meal, shared by the screens that edit one. */
 
 import { useCallback, useEffect, useMemo, useState, type Dispatch } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { productFood, productFromLabel, productName, type Food, type MealSuggestion, type Product, type Recipe } from '@scc/core';
 import { DEFAULT_MODEL, OpenFoodFacts, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets } from '../data';
 import { currentLocale } from '../i18n';
-import { captureImages, detailsOf } from './capture';
+import type { PhotoRequest } from '../components/PhotoSheet';
+import { detailsOf } from './capture';
 import type { PendingPhoto } from './pending-photo';
 import type { EditItem, EditorAction, EditorState } from './editor';
 import { classifyError, NoApiKeyError } from './errors';
@@ -41,6 +42,8 @@ export interface ProductTools {
   readLabel(item: EditItem): void;
   /** Photograph the printed ingredient list of the item's product and keep it on the product, which is then completed from it when the meal is saved. */
   readIngredients(item: EditItem, product: Product): void;
+  /** The photos of a package being asked for: from the food search or from an item. */
+  readonly asking: (PhotoRequest & { readonly from: string }) | null;
   /** Photograph and read a package for the food search; undefined when nothing came of it. */
   readPackage(nameHint: string): Promise<Product | undefined>;
 }
@@ -77,31 +80,17 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
     if (amount !== undefined) dispatch({ type: 'setBase', id: e.item.id, grams: amount });
   };
 
-  const photoProblem = (status: 'denied' | 'failed' | 'canceled') => {
-    if (status === 'denied') Alert.alert(t('capture.permissionDenied'), undefined, [{ text: t('common.cancel') }, { text: t('settings.open'), onPress: () => void Linking.openSettings() }]);
-    else if (status === 'failed') Alert.alert(t('capture.failed'));
-  };
-  const askForMore = () =>
-    new Promise<boolean>((resolve) =>
-      Alert.alert(t('label.more.title'), t('label.more.body'), [
-        { text: t('label.more.add'), onPress: () => resolve(true) },
-        { text: t('label.more.done'), onPress: () => resolve(false) },
-      ], { onDismiss: () => resolve(false) }),
-    );
+  const [asking, setAsking] = useState<ProductTools['asking']>(null);
 
   /**
-   * Photograph a package (up to four photos), read its label and find the product: the shared part of correcting an
+   * Ask for photos of a package (up to four), read its label and find the product: the shared part of correcting an
    * item and of the food search. `busy` is what `reading` holds meanwhile. Undefined when nothing came of it; the
    * user has been told why, except when they cancelled.
    */
   const readPackage = async (nameHint: string, busy: string, known?: Product): Promise<Product | undefined> => {
-    const photos: PendingPhoto[] = [];
-    for (;;) {
-      const shot = await captureImages('camera');
-      if (shot.status === 'ok') photos.push(...shot.images);
-      else if (shot.status !== 'canceled' || photos.length === 0) return void photoProblem(shot.status);
-      if (shot.status === 'canceled' || photos.length >= MAX_LABEL_PHOTOS || !(await askForMore())) break;
-    }
+    const photos = await new Promise<readonly PendingPhoto[]>((done) => setAsking({ from: busy, done }));
+    setAsking(null);
+    if (!photos.length) return undefined;
     setReading(busy);
     try {
       const apiKey = await secrets.getApiKey();
@@ -145,7 +134,7 @@ export function useProducts(dispatch: Dispatch<EditorAction>, onFood: (food: Foo
     choose(e, product);
   };
 
-  const tools: ProductTools = { choices, known, reading, missing, adopt: (p) => setAdopted((a) => [...a.filter((x) => x.id !== p.id), p]), found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e), readIngredients: (e, p) => void readIngredients(e, p), readPackage: (nameHint) => readPackage(nameHint, PICKER) };
+  const tools: ProductTools = { choices, known, reading, asking, missing, adopt: (p) => setAdopted((a) => [...a.filter((x) => x.id !== p.id), p]), found: (id, i) => setMissing((m) => new Map(m).set(id, (m.get(id) ?? []).filter((_, k) => k !== i))), choose, readLabel: (e) => void readLabel(e), readIngredients: (e, p) => void readIngredients(e, p), readPackage: (nameHint) => readPackage(nameHint, PICKER) };
   return {
     tools,
     load: useCallback((s: Pick<MealSuggestion, 'items'>) => {

@@ -400,6 +400,7 @@ export function recipeReaderSystemPrompt(locale: Locale): string {
     '- found: false, with an empty title, servings 0 and no ingredients, when there is no recipe, dish or food product to read. Otherwise true.',
     '- readyMade: true when it is a finished product sold by the serving (a restaurant\'s burger, a shop\'s sandwich, a product or nutrition page) rather than a recipe to cook. Then title is its name, servings 1, and ingredients are your breakdown of one serving as served, or empty when the page or screenshot shows only its nutrition values.',
     '- servingGrams: your estimate of the total weight of one serving as served.',
+    '- recipeImages: the numbers, from 1 in the order given, of the pictures that show the recipe or product page itself (its text, ingredient list or nutrition table). A photo of food or of a package is not one of them. Empty when there are no pictures.',
     '- nutrition: the nutrition values shown for the dish or product, as one entry with item 1; empty when none are shown. Copy the numbers; never estimate or calculate one, and null for any not shown; ingredients is the ingredient list shown for it, copied as written, "" when there is none. per: "portion" when they are for one serving or piece, "100g" per 100 g or 100 ml, "total" for the whole recipe or package.',
     `- title: the dish's short everyday name in ${language}, without the site name and without adjectives like "best" or "easy".`,
     '- servings: the number of servings the recipe makes, as the recipe states it (for "makes 4 portions", 4). A range takes its lower number. 0 when it does not say; never invent one.',
@@ -431,7 +432,7 @@ export const RECIPE_SCHEMA = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['found', 'title', 'servings', 'ingredients', 'readyMade', 'servingGrams', 'nutrition'],
+    required: ['found', 'title', 'servings', 'ingredients', 'readyMade', 'servingGrams', 'nutrition', 'recipeImages'],
     properties: {
       found: { type: 'boolean' },
       title: { type: 'string' },
@@ -439,6 +440,7 @@ export const RECIPE_SCHEMA = {
       readyMade: { type: 'boolean' },
       servingGrams: { type: 'number' },
       nutrition: STATED,
+      recipeImages: { type: 'array', items: { type: 'integer' } },
       ingredients: {
         type: 'array',
         items: {

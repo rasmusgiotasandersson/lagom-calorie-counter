@@ -6,6 +6,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
+import { keepRecent } from './recent-photos';
 import { MAX_PHOTOS, detailsOf, setPendingPhotos, type PendingPhoto } from './pending-photo';
 
 export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
@@ -79,6 +80,8 @@ export async function captureImages(source: 'camera' | 'library', multiple = fal
     const img = await shrink(asset, source === 'camera' || asset.uri.includes('/cache/'), sizeFor(asset));
     if (img) images.push({ ...img, ...(detail ? { detail: detail.base64 } : {}) });
   }
+  // What the camera took is not in the phone's gallery, so the app offers it again itself for a while.
+  if (source === 'camera') await keepRecent(images).catch(() => undefined);
   return images.length ? { status: 'ok', images } : { status: 'failed' };
 }
 

@@ -109,6 +109,23 @@ describe('units', () => {
     s = editorReducer(s, { type: 'setBase', id: 'a', grams: 350, kind: 'portion' });
     expect(built(s).items[0]!.unit).toEqual({ kind: 'portion', grams: 350 });
   });
+  it('switches between pieces and portions without changing the amount', () => {
+    let s = editorReducer(initialState([toEditItem(pieces(18))]), { type: 'setUnit', id: 'a', kind: 'portion' });
+    expect([s.items[0]!.unitKind, s.items[0]!.baseGrams, s.items[0]!.item.grams]).toEqual(['portion', 18, 18]);
+    s = editorReducer(s, { type: 'setUnit', id: 'a', kind: 'piece' });
+    expect([s.items[0]!.unitKind, s.items[0]!.baseGrams, s.items[0]!.item.grams]).toEqual(['piece', 18, 18]);
+  });
+
+  it('typed grams become the step of a single food, and not of a dish', () => {
+    const added = editorReducer(initialState(), { type: 'add', item: manualItem('m', 'senap') });
+    const s = editorReducer(added, { type: 'setGrams', id: 'm', grams: 5 });
+    expect(editorReducer(s, { type: 'multiply', id: 'm', factor: 2 }).items[0]!.item.grams).toBe(10);
+    // Cleared while typing: the step stays.
+    expect(editorReducer(s, { type: 'setGrams', id: 'm', grams: 0 }).items[0]!.baseGrams).toBe(5);
+    const dish = initialState([toEditItem(manualItem('d', 'gryta', 400), 'composite')]);
+    expect(editorReducer(dish, { type: 'setGrams', id: 'd', grams: 300 }).items[0]!.baseGrams).toBe(400);
+  });
+
   it('setPiece keeps the count and changes the weight of one piece; setGrams keeps the weight and changes the count', () => {
     let s = editorReducer(initialState([toEditItem(pieces(18))]), { type: 'setPiece', id: 'a', grams: 4.5 });
     expect(s.items[0]).toMatchObject({ baseGrams: 4.5, unitKind: 'piece', pieceSet: true, touched: true });

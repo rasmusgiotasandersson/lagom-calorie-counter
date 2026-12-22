@@ -254,10 +254,12 @@ describe('recipe reading', () => {
   });
   it('sends the page text or screenshots with the reader prompt and returns the recipe', async () => {
     const seen: { body?: any } = {};
-    const content = '{"found":true,"title":"Soppa","servings":2,"ingredients":[{"name":"vatten","grams":300}]}';
+    const content = '{"found":true,"title":"Soppa","servings":2,"ingredients":[{"name":"vatten","grams":300}],"recipeImages":[1,7,0]}';
     const model = new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content } }], usage: {} }, seen) });
     const r = await model.readRecipe({ text: 'Title: Soppa', images: [image], locale: 'sv' });
     expect(r.recipe).toEqual({ title: 'Soppa', servings: 2, ingredients: [{ name: 'vatten', grams: 300 }] });
+    // Only pictures that were sent count.
+    expect(r.recipeImages).toEqual([0]);
     expect(seen.body.messages[0].content).toContain('Swedish');
     expect(seen.body.messages[0].content).toContain('FINISHED dish');
     expect(seen.body.messages[1].content[0].text).toContain('Title: Soppa');

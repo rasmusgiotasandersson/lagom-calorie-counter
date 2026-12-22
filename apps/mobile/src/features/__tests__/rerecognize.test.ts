@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MealItem } from '@scc/core';
 import { editorReducer, initialState, manualItem, toEditItem, type EditorState } from '../editor';
-import { addCorrections, canRecognize, correctionsOf, mergeRecognized, newSource, noteFor, settledOf } from '../rerecognize';
+import { addCorrections, canRecognize, correctionsOf, mergeRecognized, newSource, noteFor, settledOf, splitLink } from '../rerecognize';
 
 const item = (id: string, label: string, grams = 100, over: Partial<MealItem> = {}): MealItem => ({ id, label, grams, via: 'live', loggedAt: 1, suggested: { label, grams, confidence: 1 }, ...over });
 const answer = (...items: MealItem[]) => items.map((i) => ({ item: { ...i, loggedAt: 99 }, kind: 'primitive' as const, candidates: [] }));
@@ -68,5 +68,30 @@ describe('recognizing again', () => {
     s = rename(s, 'a', 'bulgur');
     const [e] = mergeRecognized(s, answer(item('n', 'bulgur', 200)));
     expect(e!.item).toMatchObject({ id: 'n', grams: 100, servedGrams: 200 });
+  });
+});
+
+describe('adding to a meal whose photos are gone', () => {
+  const fixed = ['a', 'b'];
+
+  it('tells the model to leave out what is there, and keeps it first', () => {
+    expect(settledOf(start(), fixed)).toEqual(['Leave out "ris": it is already counted.', 'Leave out "kyckling": it is already counted.']);
+    expect(correctionsOf(rename(start(), 'a', 'bulgur'), [], fixed)).toEqual([]);
+    const merged = mergeRecognized(start(), answer(item('n', 'glass', 80)), fixed);
+    expect(merged.map((e) => e.item.id)).toEqual(['a', 'b', 'n']);
+    // What is added now was logged now.
+    expect(merged[2]!.item.loggedAt).toBe(99);
+  });
+
+  it('does not add again what the model lists anyway', () => {
+    expect(mergeRecognized(start(), answer(item('n', 'Ris', 90)), fixed).map((e) => e.item.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('a recipe link in the words', () => {
+  it('is taken apart from the words', () => {
+    expect(splitLink('halv portion https://x.se/r?a=1.')).toEqual({ url: 'https://x.se/r?a=1', words: 'halv portion' });
+    expect(splitLink(' lunch ')).toEqual({ words: 'lunch' });
+    expect(noteFor(newSource({ photos: [], note: 'https://x.se/r' }))).toBe('');
   });
 });

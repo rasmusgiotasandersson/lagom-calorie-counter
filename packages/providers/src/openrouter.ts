@@ -161,7 +161,9 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       RECIPE_SCHEMA,
     );
     const recipe = parseRecipeReading(json);
-    return { ...(recipe ? { recipe } : {}), modelId, usage };
+    const shown = isObj(json) && Array.isArray(json.recipeImages) ? json.recipeImages : [];
+    const recipeImages = shown.flatMap((n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= images.length ? [n - 1] : []));
+    return { ...(recipe ? { recipe, recipeImages } : {}), modelId, usage };
   }
 
   async link(request: Parameters<FoodLinker['link']>[0]): ReturnType<FoodLinker['link']> {

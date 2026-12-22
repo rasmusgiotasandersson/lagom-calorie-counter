@@ -9,8 +9,10 @@ import { currentLocale } from '../i18n';
 import { detailsOf } from './capture';
 import type { EditorAction, EditorState } from './editor';
 import { loadEarlier } from './earlier';
+import type { PendingPhoto } from './pending-photo';
+import { useReadRecipe } from './use-recipe';
 import { classifyError, NoApiKeyError, type SuggestErrorKind } from './errors';
-import { addCorrections, canRecognize, correctionsOf, isOwn, mergeRecognized, noteFor, settledOf, type MealSource } from './rerecognize';
+import { addCorrections, canRecognize, correctionsOf, isOwn, mergeRecognized, noteFor, settledOf, splitLink, type MealSource } from './rerecognize';
 import { productSource } from './use-products';
 
 /** How far back corrections teach amounts: a season of meals, a few thousand items at most. */
@@ -68,7 +70,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const deps = resolveDeps(data, model);
-      const help = { details: detailsOf(source.photos), ...(source.barcode ? { barcode: source.barcode } : {}) };
+      const help = { details: detailsOf(source.photos.filter((p) => !p.recipeShot)), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
       // What the person usually has helps with words and photos alike; only words can refer back to an earlier meal. A
@@ -78,7 +80,7 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       const more = earlier && (earlier.meals.length || earlier.usual?.length || earlier.saved?.length) ? { earlier } : {};
       // What they usually have supersedes the bare names they used to be hinted with.
       const hints: readonly string[] = [];
-      const images = source.photos.map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
+      const images = source.photos.filter((p) => !p.recipeShot).map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
       const { recipe } = source;
       // A recipe alone (no photo, no words) is one serving of it.
       const suggestion =
@@ -95,36 +97,72 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
   );
 }
 
-export interface Rerecognition {
+/** What a meal's items were estimated from, as the screen opens. */
+export interface Loaded {
   readonly source: MealSource | null;
-  /** The note as being typed. */
-  readonly draft: string;
-  setDraft(text: string): void;
+  /** The meal's own words, for when its source is gone. */
+  readonly text?: string;
+  readonly labels?: readonly string[];
+  /** Items the inputs no longer account for. */
+  readonly fixed?: readonly string[];
+  /** Photos handed over to a new meal, not yet estimated from. */
+  readonly photos?: readonly PendingPhoto[];
+}
+
+export interface MealInputs {
+  /** The photos and words as they are now; both may be changed at any time. */
+  readonly photos: readonly PendingPhoto[];
+  readonly note: string;
+  setPhotos(photos: readonly PendingPhoto[]): void;
+  setNote(text: string): void;
+  /** A barcode no database knows, to go with the photos of its package. */
+  setBarcode(barcode: string): void;
+  /** What the items were estimated from holds something, so estimating again is an update and can be undone. */
+  readonly estimated: boolean;
+  /** The photos or words differ from what the items were estimated from. */
+  readonly changed: boolean;
   readonly busy: boolean;
+  readonly reading: boolean;
   readonly error: SuggestErrorKind | null;
   /** The last answer found no food, so the meal was left as it was. */
   readonly foundNothing: boolean;
-  /** Recognize again with what was typed: only on the user's tap, never on leaving a field, since each run is a paid call. */
+  /** The recipe in the words could not be read, so nothing was estimated. */
+  readonly recipeProblem: 'link' | 'shots' | null;
+  /** Estimate from what is there: only on the user's tap, since each run is a paid call. */
   rerun(): void;
-  /** Put the text back as it was recognized, dropping what was typed since. */
+  /** Put the photos and words back as they were last estimated from. */
   revert(): void;
-  /** Start from a first answer or a saved meal. */
-  begin(source: MealSource | null, labels: readonly string[]): void;
-  /** Whether the text was changed and not recognized yet (and recognizing it did not just fail). Names are not: renaming an item changes only that item. */
+  load(loaded: Loaded): void;
+  /** Changed, not estimated from yet, and estimating did not just fail. Names are not: renaming an item changes only that item. */
   readonly pending: boolean;
-  /** What to keep with the saved meal; `typed` false keeps the text as it was last recognized. */
+  /** What to keep with the saved meal; `typed` false keeps the inputs as they were last estimated from. */
   toKeep(typed?: boolean): MealSource | null;
 }
 
+interface Used {
+  readonly photos: readonly PendingPhoto[];
+  readonly note: string;
+}
+
+const NOTHING: Used = { photos: [], note: '' };
+const same = (a: Used, b: Used) => a.note.trim() === b.note.trim() && a.photos.length === b.photos.length && a.photos.every((p, i) => p.base64 === b.photos[i]!.base64);
+
 /** `apply` makes the foods and recipes of a new answer available, before its items are shown. */
-export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAction>, apply: (suggestion: MealSuggestion) => Promise<void>, editing?: string): Rerecognition {
+export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorAction>, apply: (suggestion: MealSuggestion) => Promise<void>, editing?: string): MealInputs {
   const recognize = useRecognize();
-  const [source, setSource] = useState<MealSource | null>(null);
+  const readRecipe = useReadRecipe();
+  const [photos, setPhotos] = useState<readonly PendingPhoto[]>([]);
+  const [note, setNote] = useState('');
+  /** What the items reflect. */
+  const [used, setUsed] = useState<Used>(NOTHING);
+  /** Everything but the photos and words: the recipe read, the barcode, the corrections, what is left alone. */
+  const [rest, setRest] = useState<Omit<MealSource, 'photos' | 'note' | 'touched'>>({ corrections: [] });
   const [known, setKnown] = useState<readonly string[]>([]);
-  const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<SuggestErrorKind | null>(null);
   const [foundNothing, setFoundNothing] = useState(false);
+  const [recipeProblem, setRecipeProblem] = useState<'link' | 'shots' | null>(null);
   const running = useRef(false);
   // The editor as it is when the answer arrives, not when the call started.
   const latest = useRef(state);
@@ -132,60 +170,112 @@ export function useRerecognition(state: EditorState, dispatch: Dispatch<EditorAc
     latest.current = state;
   }, [state]);
 
-  const current = (s = state): MealSource | null => source && { ...source, note: draft, corrections: addCorrections(source.corrections, correctionsOf(s, known)) };
+  const fixed = rest.fixed ?? [];
+  const inputs: Used = { photos, note };
+  const changed = !same(inputs, used);
+  const corrections = () => addCorrections(rest.corrections, correctionsOf(state, known, fixed));
+  const runnable = canRecognize({ ...rest, photos, note, touched: [] });
 
   const rerun = async () => {
-    const next = current();
-    if (!canRecognize(next) || running.current) return;
+    if (!runnable || running.current) return;
     // A field left focused would take typing that the new answer then overwrites.
     Keyboard.dismiss();
     running.current = true;
     setBusy(true);
     setError(null);
     setFoundNothing(false);
+    setRecipeProblem(null);
     try {
-      const suggestion = await recognize(next, settledOf(state), editing);
+      const { url } = splitLink(note);
+      let { recipe, recipeUrl } = rest;
+      let shown = photos;
+      if (!url) {
+        recipe = undefined;
+        recipeUrl = undefined;
+        shown = photos.map(({ recipeShot: _, ...p }) => p);
+      } else if (url !== recipeUrl) {
+        setReading(true);
+        const read = await readRecipe({ url, shots: photos });
+        setReading(false);
+        // Nothing is estimated from a recipe that could not be read; screenshots are offered instead.
+        if (!read) return setRecipeProblem(photos.length ? 'shots' : 'link');
+        recipe = read.recipe;
+        recipeUrl = url;
+        shown = photos.map(({ recipeShot: _, ...p }, i) => (read.shots.includes(i) ? { ...p, recipeShot: true } : p));
+      }
+      const { recipe: _, recipeUrl: __, ...others } = rest;
+      const next = { ...others, ...(recipe ? { recipe, recipeUrl: recipeUrl! } : {}), corrections: corrections() };
+      const source: MealSource = { ...next, photos: shown, note, touched: [] };
+      // Kept at once, so that a failure after this does not read the recipe again.
+      setRest(next);
+      setPhotos(shown);
+      const suggestion = await recognize(source, settledOf(state, fixed), editing);
+      setUsed({ photos: shown, note });
       if (suggestion.items.length === 0) {
         // An empty answer would silently remove everything; the meal stays as it was.
         setFoundNothing(true);
-        setSource(next);
         return;
       }
       await apply(suggestion);
-      const items = mergeRecognized(latest.current, suggestion.items);
+      const items = mergeRecognized(latest.current, suggestion.items, fixed);
       dispatch({ type: 'reset', state: { items } });
-      setSource(next);
-      setKnown(items.filter((e) => !isOwn(e)).map((e) => e.item.label));
+      setKnown(items.filter((e) => !isOwn(e, fixed)).map((e) => e.item.label));
     } catch (e) {
       console.warn('Recognition failed:', e); // the message shown is generic; the dev log tells which
       setError(classifyError(e));
     } finally {
       running.current = false;
       setBusy(false);
+      setReading(false);
     }
   };
 
-  const noteChanged = source !== null && draft.trim() !== source.note.trim();
+  const touchedProblem = () => {
+    setError(null);
+    setRecipeProblem(null);
+  };
   return {
-    source,
-    draft,
-    setDraft,
+    photos,
+    note,
+    setPhotos: (p) => {
+      touchedProblem();
+      setPhotos(p);
+    },
+    setNote: (text) => {
+      touchedProblem();
+      setNote(text);
+    },
+    setBarcode: useCallback((barcode: string) => setRest((r) => ({ ...r, barcode })), []),
+    estimated: !same(used, NOTHING),
+    changed,
     busy,
+    reading,
     error,
     foundNothing,
+    recipeProblem,
     rerun: () => void rerun(),
-    begin: useCallback((s: MealSource | null, labels: readonly string[]) => {
-      setSource(canRecognize(s) ? s : null);
-      setDraft(s?.note ?? '');
+    revert: () => {
+      touchedProblem();
+      setPhotos(used.photos);
+      setNote(used.note);
+    },
+    load: useCallback(({ source, text = '', labels = [], fixed, photos = [] }: Loaded) => {
+      const from = source ? { photos: source.photos, note: source.note } : { photos: [], note: text };
+      setUsed(from);
+      setPhotos(source ? source.photos : photos);
+      setNote(from.note);
+      if (source) {
+        const { photos: _, note: __, touched: ___, ...others } = source;
+        setRest(others);
+      } else setRest({ corrections: [], ...(fixed ? { fixed } : {}) });
       setKnown(labels);
-      setError(null);
-      setFoundNothing(false);
     }, []),
-    pending: noteChanged && error === null && canRecognize(current()),
-    revert: () => setDraft(source?.note ?? ''),
+    pending: changed && runnable && error === null,
     toKeep: (typed = true) => {
-      const s = typed ? current() : source && { ...source, corrections: addCorrections(source.corrections, correctionsOf(state, known)) };
-      return s && { ...s, touched: state.items.filter((e) => e.touched).map((e) => e.item.id) };
+      const kept = typed ? inputs : used;
+      const source: MealSource = { ...rest, ...kept, corrections: corrections(), touched: state.items.filter((e) => e.touched).map((e) => e.item.id) };
+      // Never anything to keep: a meal of scans and hand-added items.
+      return same(kept, NOTHING) && same(used, NOTHING) ? null : source;
     },
   };
 }

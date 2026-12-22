@@ -1,13 +1,13 @@
 /** Save with a changed text, choosing Update: the meal is recognized again from the text and then saved, as Save asked. */
 
 import { useEffect, useEffectEvent, useRef } from 'react';
-import type { Rerecognition } from './use-recognition';
+import type { MealInputs } from './use-recognition';
 
 /**
  * Returns the action for Update in the save prompt. It saves only once the new answer is in the editor, so the saved
  * meal is the updated one; if the update fails or finds nothing, nothing is saved and the screen shows why.
  */
-export function useUpdateThenSave(rec: Rerecognition, save: (typed: boolean) => void): () => void {
+export function useUpdateThenSave(rec: MealInputs, save: (typed: boolean) => void): () => void {
   const queued = useRef(false);
   const settled = useEffectEvent(() => save(true));
   const { busy, pending, error, foundNothing } = rec;

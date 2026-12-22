@@ -37,6 +37,8 @@ export type EditorAction =
   | { type: 'setBase'; id: string; grams: number; kind?: 'piece' | 'portion' }
   /** Set the weight of one piece: the count stays (served grams over the old weight) and the amount follows. */
   | { type: 'setPiece'; id: string; grams: number }
+  /** Count the item in pieces (one is the amount it has now, until its weight is set) or in portions of that amount. */
+  | { type: 'setUnit'; id: string; kind: 'piece' | 'portion' }
   | { type: 'remove'; id: string }
   | { type: 'add'; item: MealItem }
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
@@ -76,7 +78,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'setLabel':
       return update(state, action.id, (e) => ({ ...e, item: { ...e.item, label: action.label } }));
     case 'setGrams':
-      return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, action.grams, e.share) }));
+      // Grams typed for a single food become its portion, so that − and + step by what was typed. A dish keeps its
+      // plate or serving as the step, and a piece keeps its weight.
+      return update(state, action.id, (e) => {
+        const step = e.unitKind === 'portion' && e.kind === 'primitive' && sanitizeGrams(action.grams) > 0;
+        return { ...e, touched: true, ...(step ? { baseGrams: action.grams } : {}), item: withAmount(e.item, action.grams, e.share) };
+      });
     case 'multiply':
       return update(state, action.id, (e) => ({ ...e, touched: true, item: withAmount(e.item, Math.round(e.baseGrams * action.factor * 10) / 10, e.share) }));
     case 'setBase': // the amount one portion is, e.g. a whole package
@@ -87,6 +94,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         if (!(grams > 0)) return e;
         const count = e.baseGrams > 0 ? servedGrams(e.item) / e.baseGrams : 1;
         return { ...e, touched: true, pieceSet: true, baseGrams: grams, unitKind: 'piece', item: withAmount(e.item, Math.round(count * grams * 10) / 10, e.share) };
+      });
+    case 'setUnit':
+      return update(state, action.id, (e) => {
+        const { pieceSet: _, ...rest } = e;
+        return { ...rest, touched: true, unitKind: action.kind, baseGrams: servedGrams(e.item) };
       });
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };

@@ -77,7 +77,7 @@ export default function Today() {
     }
   };
 
-  const scan = () => router.push({ pathname: '/scan', params: isToday || !day ? {} : { day } });
+  const scan = () => router.push({ pathname: '/review', params: { scan: '1', ...(isToday || !day ? {} : { day }) } });
 
   const write = () => router.push({ pathname: '/review', params: isToday || !day ? {} : { day } });
 

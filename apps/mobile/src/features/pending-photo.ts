@@ -14,6 +14,8 @@ export interface PendingPhoto {
   /** Pixel size of `base64`, so it can be shown whole; absent for photos kept before sizes were recorded. */
   readonly width?: number;
   readonly height?: number;
+  /** The picture shows the recipe the dish was made from, so it is not one of the meal. */
+  readonly recipeShot?: boolean;
 }
 
 let pending: readonly PendingPhoto[] = [];

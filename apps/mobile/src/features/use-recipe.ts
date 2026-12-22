@@ -10,7 +10,7 @@ import { readRecipeFrom, type RecipeInput } from './recipe-request';
 import { fetchRecipeText } from './recipe-page';
 
 /** The reader for the compose screen; a missing key or a failing call throws, for the screen's error phase. */
-export function useReadRecipe(): (input: RecipeInput) => Promise<RecipeReading | null> {
+export function useReadRecipe(): (input: RecipeInput) => Promise<{ readonly recipe: RecipeReading; readonly shots: readonly number[] } | null> {
   const data = useData();
   const secrets = useSecrets();
   return useCallback(
@@ -18,9 +18,9 @@ export function useReadRecipe(): (input: RecipeInput) => Promise<RecipeReading |
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
-      const { recipe, usage } = await readRecipeFrom(input, model, fetchRecipeText, currentLocale());
+      const { recipe, shots, usage } = await readRecipeFrom(input, model, fetchRecipeText, currentLocale());
       if (usage) data.logUsage([{ purpose: 'recipe', ...usage, at: Date.now(), mode: 'byok' }]).catch(() => undefined);
-      return recipe;
+      return recipe ? { recipe, shots: shots ?? [] } : null;
     },
     [data, secrets],
   );

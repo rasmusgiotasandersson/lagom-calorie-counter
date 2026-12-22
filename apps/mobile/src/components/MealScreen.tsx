@@ -1,0 +1,249 @@
+import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
+import { ActivityIndicator, Alert, Modal, ScrollView, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { DEFAULT_DAY_PREFS, addDays, dayOf, productFood, type Food, type LocalDay, type Lookup, type Meal, type Product, type Recipe } from '@scc/core';
+import { newId, useData, useSecrets } from '../data';
+import { withAllNutrients } from '../features/complete-products';
+import { isLocalDay, mealTimeForDay, stepDay } from '../features/days';
+import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem, type EditorAction } from '../features/editor';
+import { loadLookup, mergeLookup } from '../features/lookup';
+import { clearPendingPhotos, getPendingPhotos } from '../features/pending-photo';
+import { keepSource, loadSource } from '../features/photo-cache';
+import { allOptions, choicesOf } from '../features/products';
+import { withWords, type MealSource } from '../features/rerecognize';
+import { useScannedItem } from '../features/scanned-item';
+import { EMPTY_LOOKUP } from '../features/totals';
+import { useDiscardGuard } from '../features/use-discard-guard';
+import { useProducts } from '../features/use-products';
+import { useMealInputs } from '../features/use-recognition';
+import { useRenaming } from '../features/use-renaming';
+import { useUpdateThenSave } from '../features/use-update-then-save';
+import { currentLocale, formatDay } from '../i18n';
+import { Button } from './Button';
+import { InputsPanel } from './InputsPanel';
+import { MealEditor, mealKcal } from './MealEditor';
+import { SaveBar } from './SaveBar';
+import { ScanPanel } from './ScanPanel';
+import { useToast } from './Toast';
+import { spacing, useTheme } from './theme';
+
+interface Props {
+  /** The saved meal; absent for a new one. */
+  id?: string | undefined;
+  /** For a new meal: the day it was opened for, if not today. */
+  day?: string | undefined;
+  /** For a new meal: open the barcode scanner at once. */
+  scan?: boolean;
+}
+
+/**
+ * A meal, new or saved, with the same three parts always there: what it is estimated from (InputsPanel), its items
+ * (MealEditor) and Save. Every part is optional and they can be used in any order. A meal for a day that has passed is
+ * marked as filled in afterwards when first saved (spec: Day completion).
+ */
+export function MealScreen({ id, day: dayParam, scan }: Props) {
+  const { t } = useTranslation();
+  const c = useTheme();
+  const data = useData();
+  const secrets = useSecrets();
+  const toast = useToast();
+  const [meal, setMeal] = useState<Meal | null | undefined>(undefined);
+  const [lookup, setLookup] = useState<Lookup>(EMPTY_LOOKUP);
+  const [state, load] = useReducer(editorReducer, undefined, () => initialState());
+  // Every change through the editor counts as unsaved; loading the meal does not.
+  const [edited, setEdited] = useState(false);
+  const dispatch: Dispatch<EditorAction> = useCallback((a: EditorAction) => {
+    setEdited(true);
+    load(a);
+  }, []);
+  const [day, setDay] = useState<LocalDay>('');
+  const [today, setToday] = useState<LocalDay>('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [scanOpen, setScanOpen] = useState(scan ?? false);
+  const [adding, setAdding] = useState(false);
+  const [unknownBarcode, setUnknownBarcode] = useState(false);
+
+  const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
+  const onRecipe = (r: Recipe) => setLookup((l) => ({ foods: l.foods, recipes: new Map(l.recipes).set(r.id, r) }));
+  const products = useProducts(dispatch, onFoodPicked);
+  const loadProducts = products.load;
+  const inputs = useMealInputs(
+    state,
+    dispatch,
+    async (s) => {
+      if (!meal) return;
+      const l = await loadLookup(data, [{ ...meal, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
+      setLookup((before) => mergeLookup(before, l));
+      loadProducts(s);
+      if (s.modelId) setMeal({ ...meal, modelId: s.modelId });
+    },
+    id,
+  );
+  const loadInputs = inputs.load;
+  const renaming = useRenaming(dispatch, (s) => meal && loadLookup(data, [{ ...meal, items: s.items.map((i) => i.item) }], s.recipes).then((l) => setLookup((before) => mergeLookup(before, l))));
+  const busy = saving || inputs.busy;
+  // A new meal is unsaved from its first photo, word or item.
+  const guard = useDiscardGuard(edited || inputs.changed || (!!meal && day !== meal.day) || (!id && (state.items.length > 0 || inputs.photos.length > 0)));
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void (async () => {
+      const prefs = (await data.getSetting('dayPrefs')) ?? DEFAULT_DAY_PREFS;
+      const now = Date.now();
+      const current = dayOf(now, prefs.switchMinutes);
+      setToday(current);
+      if (!id) {
+        const mealDay = isLocalDay(dayParam) && dayParam <= current ? dayParam : current;
+        setDay(mealDay);
+        setMeal({ id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, current, now), day: mealDay, items: [] });
+        const photos = getPendingPhotos();
+        clearPendingPhotos();
+        loadInputs({ source: null, photos });
+        return;
+      }
+      const m = await data.getMeal(id);
+      if (!m || m.deletedAt !== undefined) return setMeal(null);
+      const [l, source] = await Promise.all([loadLookup(data, [m]), loadSource(m.id)]);
+      setDay(m.day);
+      setLookup(l);
+      load({ type: 'reset', state: initialState(m.items.map((i) => toEditItem(i, 'primitive', source?.touched.includes(i.id) ?? false))) });
+      // With the photos gone, what is there stays, and new words or photos add to it.
+      loadInputs({
+        source,
+        ...(m.text ? { text: m.text } : {}),
+        labels: m.items.filter((i) => (i.via !== 'manual' || i.suggested) && !source?.fixed?.includes(i.id)).map((i) => i.label),
+        ...(source ? {} : { fixed: m.items.map((i) => i.id) }),
+      });
+      setMeal(m);
+    })().catch(() => setMeal(null));
+  }, [data, id, dayParam, loadInputs]);
+
+  const scannedItem = useScannedItem();
+  /** A known product is added at once, with no photo or model estimate. */
+  const addScanned = async (product: Product) => {
+    setScanOpen(false);
+    setUnknownBarcode(false);
+    setAdding(true);
+    try {
+      const s = await scannedItem(product);
+      for (const p of s.products ?? []) onFoodPicked(productFood(p));
+      loadProducts({ items: [s] });
+      dispatch({ type: 'add', item: s.item });
+    } finally {
+      setAdding(false);
+    }
+  };
+  const photographInstead = (barcode: string, unknown: boolean) => {
+    setScanOpen(false);
+    inputs.setBarcode(barcode);
+    setUnknownBarcode(unknown);
+  };
+  const closeScan = () => {
+    setScanOpen(false);
+    // Opened only to scan, and nothing came of it.
+    if (scan && state.items.length === 0 && inputs.photos.length === 0 && !inputs.note.trim()) router.back();
+  };
+
+  const built = (source: MealSource | null): Meal => {
+    const meal_ = withWords(buildMeal({ ...meal!, day }, state, Date.now(), t('item.name')), source);
+    // A new meal logged for a day that had passed: what is logged now was eaten then, so it counts as filled in afterwards.
+    return !id && today && day < today ? { ...meal_, items: meal_.items.map((i) => (i.via === 'live' ? { ...i, via: 'recall' as const } : i)) } : meal_;
+  };
+  const persist = async (typed: boolean) => {
+    const source = inputs.toKeep(typed);
+    const next = built(source);
+    await data.saveMeal(next, referencedRecipes(state, lookup.recipes), await withAllNutrients(data, secrets, products.toSave(state, lookup.recipes)));
+    data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
+    if (source) await keepSource(next.id, source).catch(() => undefined);
+  };
+  const run = async (fn: () => Promise<void>, after: () => void) => {
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await fn();
+      guard.leave();
+      after();
+    } catch (e) {
+      console.warn('Saving the meal failed:', e);
+      setSaveError(true);
+      setSaving(false);
+    }
+  };
+  const store = (typed: boolean) => void run(() => persist(typed), () => (id ? router.back() : router.replace('/')));
+  // Save's prompt for unused words or photos: estimates from them and then saves.
+  const updateThenSave = useUpdateThenSave(inputs, store);
+  const save = () => {
+    if (inputs.busy || renaming.busy) return;
+    // Words or photos the meal was not estimated from are never dropped without a word.
+    if (inputs.pending) {
+      return Alert.alert(t('save.pending.title'), t('save.pending.body'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('save.pending.without'), onPress: () => store(false) },
+        { text: t(inputs.estimated ? 'rerecognize.button' : 'compose.estimate'), onPress: updateThenSave },
+      ]);
+    }
+    store(true);
+  };
+  // Saves the edits first and replaces this screen: coming back to it would show, and could save, the items as they
+  // were before the leftovers.
+  const openLeftovers = () => {
+    if (inputs.busy) return;
+    void run(
+      () => persist(true),
+      () => router.replace({ pathname: '/leftovers', params: { id: id! } }),
+    );
+  };
+  // Deleted at once, with Undo: deleting only marks the meal, and its photos are kept until they expire anyway.
+  const remove = () =>
+    void run(
+      async () => {
+        await data.deleteMeal(id!);
+        toast({ message: t('meal.deleted'), action: { label: t('common.undo'), onPress: () => void data.restoreMeal(id!).catch(() => undefined) } });
+      },
+      () => router.back(),
+    );
+
+  if (meal === undefined) return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
+  if (meal === null) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
+        <Text style={{ color: c.muted }}>{t('meal.notFound')}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+        <View style={{ gap: spacing.sm }}>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{t('meal.day', { date: formatDay(day) })}</Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button title={t('meal.day.earlier')} variant="secondary" style={{ flex: 1 }} onPress={() => setDay(addDays(day, -1))} />
+            <Button title={t('meal.day.later')} variant="secondary" style={{ flex: 1 }} disabled={day >= today} onPress={() => setDay(stepDay(day, 1, today))} />
+          </View>
+          {id ? <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={openLeftovers} /> : null}
+        </View>
+        <InputsPanel inputs={inputs} onScan={() => setScanOpen(true)} scanning={adding} unknownBarcode={unknownBarcode} />
+        {inputs.foundNothing && !inputs.busy && state.items.length === 0 ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{t('review.noFood.title')}</Text>
+            <Text style={{ color: c.muted }}>{t('review.noFood.hint')}</Text>
+          </View>
+        ) : null}
+        <View pointerEvents={inputs.busy ? 'none' : 'auto'} style={{ opacity: inputs.busy ? 0.5 : 1 }}>
+          <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRename={renaming.rename} relinking={renaming.pending}>
+            {id ? <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} /> : null}
+          </MealEditor>
+        </View>
+      </ScrollView>
+      <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.length === 0 || inputs.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} />
+      <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
+        {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}
+      </Modal>
+    </View>
+  );
+}

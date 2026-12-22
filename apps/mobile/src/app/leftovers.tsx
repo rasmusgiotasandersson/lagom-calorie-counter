@@ -6,6 +6,7 @@ import { remainingShares, servedGrams, type Meal } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { useData, useSecrets, type UsageEntry } from '../data';
 import { Button } from '../components/Button';
+import { RecentPhotos } from '../components/RecentPhotos';
 import { SaveBar } from '../components/SaveBar';
 import { useDiscardGuard } from '../features/use-discard-guard';
 import { Card } from '../components/Card';
@@ -129,6 +130,7 @@ export default function Leftovers() {
           <>
             <Button title={t('leftovers.photo')} onPress={() => void takePhoto('camera')} />
             <Button title={t('capture.choose')} variant="secondary" onPress={() => void takePhoto('library')} />
+            <RecentPhotos onPick={(p) => { photo.current = p; void estimate(); }} />
           </>
         )}
         {error ? <Text style={{ color: c.danger }}>{t(`error.${error}` as 'error.network')}</Text> : null}

@@ -252,6 +252,8 @@ export interface RecipeReadRequest {
 export interface RecipeReadResult {
   /** Absent when there is no recipe in what was given. */
   readonly recipe?: RecipeReading;
+  /** Which of the pictures show that recipe, by position from 0; the others (a plate, say) do not. */
+  readonly recipeImages?: readonly number[];
   readonly modelId: string;
   readonly usage: TokenUsage;
 }

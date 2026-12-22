@@ -10,6 +10,7 @@ import { useTheme } from '../components/theme';
 import { applyBrandFonts, fontFiles } from '../components/fonts';
 import { ToastProvider } from '../components/Toast';
 import { purgeSources } from '../features/photo-cache';
+import { purgeRecent } from '../features/recent-photos';
 
 /** Applies the saved language (if any) before the first screen shows. */
 function LocaleGate({ children }: { children: ReactNode }) {
@@ -18,6 +19,7 @@ function LocaleGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     void purgeSources();
+    void purgeRecent();
     data
       .getSetting('locale')
       .then((saved) => (saved && supportedLocales.includes(saved) ? setLanguage(saved) : undefined))
@@ -83,7 +85,6 @@ function Screens() {
           }}
         />
         <Stack.Screen name="review" options={{ title: t('review.title') }} />
-        <Stack.Screen name="scan" options={{ title: t('scan.title') }} />
         <Stack.Screen name="meal/[id]" options={{ title: t('meal.title') }} />
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="feedback" options={{ title: t('feedback.title') }} />

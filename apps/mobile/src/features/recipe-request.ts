@@ -18,11 +18,11 @@ export async function readRecipeFrom(
   reader: RecipeReader,
   fetchText: (url: string) => Promise<string | null>,
   locale: Locale,
-): Promise<{ readonly recipe: RecipeReading | null; readonly usage?: Pick<RecipeReadResult, 'modelId' | 'usage'> }> {
+): Promise<{ readonly recipe: RecipeReading | null; readonly shots?: readonly number[]; readonly usage?: Pick<RecipeReadResult, 'modelId' | 'usage'> }> {
   const url = input.url?.trim();
   const text = url ? await fetchText(url) : null;
   const images = detailsOf(input.shots);
   if (!text && images.length === 0) return { recipe: null };
   const result = await reader.readRecipe({ ...(text ? { text } : {}), ...(images.length ? { images } : {}), locale });
-  return { recipe: result.recipe ?? null, usage: { modelId: result.modelId, usage: result.usage } };
+  return { recipe: result.recipe ?? null, shots: result.recipeImages ?? [], usage: { modelId: result.modelId, usage: result.usage } };
 }

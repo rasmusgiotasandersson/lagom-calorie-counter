@@ -83,6 +83,14 @@ export const source = {
     text: 'grams',
     note: 'Label next to the numeric field where the user types the weight of a food item in grams. Lowercase unit word, not the abbreviation "g". Max 10 characters.',
   },
+  'unit.toPieces': {
+    text: 'Count in pieces',
+    note: 'Small link under the amount of a food item: switches its count from portions to separate pieces (biscuits, slices). Max 28 characters.',
+  },
+  'unit.toPortions': {
+    text: 'Count in portions',
+    note: 'Small link under the amount of a food item: switches its count from separate pieces back to portions. Max 28 characters.',
+  },
   'meal.save': {
     text: 'Save meal',
     note: 'Primary button at the bottom of the review screen that saves the confirmed items to the food log as one meal. Imperative, max 16 characters.',
@@ -127,29 +135,21 @@ export const source = {
     text: 'An apple and a glass of milk',
     note: 'Example text shown faintly inside the empty text box, showing that plain words with rough amounts are enough. Use foods everyone everywhere eats, so it reads as an example rather than as a suggestion of what to eat.',
   },
-  'compose.recipe.label': {
-    text: 'Recipe link (optional)',
-    note: 'Label above a one-line text box on the logging screen where the user may paste the web address of the recipe the dish was made from, so the dish is broken down from that recipe. Max 32 characters.',
-  },
-  'compose.recipe.placeholder': {
-    text: 'https://…',
-    note: 'Example text shown faintly inside the empty recipe link box. A web address start; keep it as it is in every language.',
+  'compose.link.hint': {
+    text: 'A link to a recipe in the text makes the dish come from that recipe.',
+    note: 'Hint under the text box where the user describes a meal: they may paste the web address of a recipe there. One or two short lines.',
   },
   'compose.recipe.reading': {
     text: 'Reading the recipe…',
     note: 'Status text with a spinner while the AI model reads a recipe from a web page or screenshots, before it estimates the meal. Ends with an ellipsis character. Max 32 characters.',
   },
   'compose.recipe.problem.link': {
-    text: "Couldn't read a recipe from that page.",
+    text: "Couldn't read a recipe from that page. Add screenshots of it as photos.",
     note: 'Error line in red under the recipe link box when the page could not be opened or holds no recipe. One line, plain and not blaming the user.',
   },
   'compose.recipe.problem.shots': {
     text: "Couldn't find a recipe in those screenshots.",
     note: 'Error line in red under the recipe link box when screenshots of a recipe were read and held no recipe. One line, plain and not blaming the user.',
-  },
-  'compose.recipe.shots.hint': {
-    text: 'Add screenshots of the recipe instead',
-    note: 'Hint above a button for picking screenshots of a recipe from the photo library, shown when the recipe link did not work. Up to two lines.',
   },
   'compose.estimate': {
     text: 'Estimate',
@@ -211,6 +211,10 @@ export const source = {
     text: 'Photo of label or barcode',
     note: 'Button on a packaged product that opens the camera to photograph the nutrition table and/or the barcode on the package. Imperative or noun phrase, max 32 characters.',
   },
+  'label.sheet.title': {
+    text: 'Photos of the package',
+    note: 'Title of a screen where the user adds photos of one food package (front, nutrition table, ingredients) to be read. Max 30 characters.',
+  },
   'ingredients.ask': {
     text: 'This product has no ingredient list here. With it, the vitamins and minerals are estimated much better. Until then they are estimated from the name.',
     note: 'Notice under a packaged product in a meal being logged, above a button that photographs the ingredient list on the package. Friendly, up to three lines.',
@@ -239,21 +243,21 @@ export const source = {
     text: 'A package? Add photos of its front, nutrition table, ingredients and barcode, as many as you like.',
     note: 'Hint under the photos of a meal being logged. Photos of several sides of a package give exact values. Up to three lines.',
   },
+  'photos.recent': {
+    text: 'Taken recently',
+    note: 'Heading over a row of small pictures the user took with the app in the last two days, to choose from. Max 30 characters.',
+  },
+  'photos.recent.add': {
+    text: 'Add this photo',
+    note: 'Spoken label (screen reader) of one small picture in the row of recently taken photos; tapping it adds that photo. Max 30 characters.',
+  },
   'compose.unknownBarcode': {
     text: 'This barcode is new. Photograph the package once, and next time a scan is enough.',
     note: 'Shown after scanning a barcode that no product database knows; below are buttons for taking photos. Friendly, up to three lines.',
   },
-  'label.more.title': {
-    text: 'Another photo?',
-    note: 'Title of a question asked after the user photographed one side of a food package. Max 30 characters.',
-  },
   'label.more.body': {
     text: 'The nutrition table is what matters most. The front, ingredients and barcode help too.',
     note: 'Explanation under the question whether to photograph another side of a food package. Up to three lines.',
-  },
-  'label.more.add': {
-    text: 'One more',
-    note: 'Button that opens the camera for another photo of the same package. Max 14 characters.',
   },
   'label.more.done': {
     text: 'Read it',
@@ -382,14 +386,6 @@ export const source = {
   'review.noFood.hint': {
     text: 'You can add the items yourself.',
     note: 'Hint under the "no food recognised" heading, pointing to the manual add button. Friendly, one line.',
-  },
-  'review.addManually': {
-    text: 'Add manually',
-    note: 'Button shown when no food was recognised, which opens the food picker so the user can add items by hand. Imperative, max 20 characters.',
-  },
-  'rerecognize.note': {
-    text: 'Your text',
-    note: 'Label above a text box holding what the user wrote about the meal, shown with the result. After changing it, an Update button appears under it. Max 45 characters.',
   },
   'rerecognize.button': {
     text: 'Update',
@@ -710,10 +706,6 @@ export const source = {
   'recall.analyzing': {
     text: 'Reading your description…',
     note: 'Status text with a spinner while the AI model turns the typed description into food items. Ends with an ellipsis character. Max 32 characters.',
-  },
-  'recall.editText': {
-    text: 'Edit text',
-    note: 'Button on the result of the fill-in screen that goes back to the text box with the text kept. Imperative, max 16 characters.',
   },
   'leftovers.title': {
     text: 'Leftovers',
@@ -1286,10 +1278,6 @@ export const source = {
   'scan.tryAgain': {
     text: 'Try again',
     note: 'Button on the barcode scanning screen that repeats the failed product lookup. Max 20 characters.',
-  },
-  'scan.continue': {
-    text: 'Continue without it',
-    note: 'Button on the barcode scanning screen that goes on to log the product without the database lookup, when the lookup failed; the user can then photograph the nutrition table instead. Max 28 characters.',
   },
   'scan.permissionDenied': {
     text: 'Camera access is needed to scan a barcode. You can allow it in the system settings.',

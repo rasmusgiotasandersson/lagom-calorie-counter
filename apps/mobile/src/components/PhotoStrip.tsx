@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { captureImages } from '../features/capture';
 import { MAX_PHOTOS, type PendingPhoto } from '../features/pending-photo';
 import { Button } from './Button';
+import { RecentPhotos } from './RecentPhotos';
 import { spacing, useTheme } from './theme';
 
 interface Props {
@@ -11,15 +12,14 @@ interface Props {
   onChange: (next: PendingPhoto[]) => void;
   /** How many may be added; the photos of a meal by default. */
   max?: number;
-  /** Where they may come from; both by default. */
-  sources?: readonly ('camera' | 'library')[];
+  disabled?: boolean;
 }
 
 /** The photos of one entry, kept in memory by the screen: thumbnails to remove, and buttons to add. */
-export function PhotoStrip({ photos, onChange, max = MAX_PHOTOS, sources = ['camera', 'library'] }: Props) {
+export function PhotoStrip({ photos, onChange, max = MAX_PHOTOS, disabled }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
-  const full = photos.length >= max;
+  const full = disabled || photos.length >= max;
 
   const add = async (source: 'camera' | 'library') => {
     const r = await captureImages(source, true, max - photos.length);
@@ -48,9 +48,10 @@ export function PhotoStrip({ photos, onChange, max = MAX_PHOTOS, sources = ['cam
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        {sources.includes('camera') ? <Button title={t('capture.button')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('camera')} /> : null}
-        {sources.includes('library') ? <Button title={t('capture.choose')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('library')} /> : null}
+        <Button title={t('capture.button')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('camera')} />
+        <Button title={t('capture.choose')} variant="secondary" style={{ flex: 1 }} disabled={full} onPress={() => void add('library')} />
       </View>
+      {full ? null : <RecentPhotos chosen={photos} onPick={(p) => onChange([...photos, p])} />}
     </View>
   );
 }

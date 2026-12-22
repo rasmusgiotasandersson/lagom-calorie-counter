@@ -14,6 +14,10 @@ export interface MealSource {
   readonly barcode?: string;
   /** The recipe the dish was made from, read from a link or screenshots; kept so that recognizing again does not read it again. */
   readonly recipe?: RecipeReading;
+  /** The link in the note that `recipe` was read from. */
+  readonly recipeUrl?: string;
+  /** Items the inputs do not account for (the photos they came from are gone): recognizing adds to them. */
+  readonly fixed?: readonly string[];
   /** The user's changes to earlier answers, oldest first. */
   readonly corrections: readonly string[];
   /** Items whose amount or food the user has set. */
@@ -33,31 +37,39 @@ export function withWords(meal: Meal, source: MealSource | null): Meal {
   return text ? { ...rest, text } : rest;
 }
 
+const LINK = /https?:\/\/\S+/i;
+
+/** The recipe link in the words, if any, and the words without it. */
+export function splitLink(note: string): { readonly url?: string; readonly words: string } {
+  const found = LINK.exec(note)?.[0];
+  return found ? { url: found.replace(/[.,;:!?)\]]+$/, ''), words: note.replace(found, '').trim() } : { words: note.trim() };
+}
+
 export const canRecognize = (s: MealSource | null): s is MealSource => s !== null && (s.photos.length > 0 || s.note.trim() !== '' || s.recipe !== undefined);
 
 const key = (label: string) => label.trim().toLowerCase();
 const quote = (s: string) => `"${s.trim().replace(/"/g, "'")}"`;
 
-/** Added by the user, not by the model: it stays as it is, and the model must not count it again. */
-export const isOwn = (e: EditItem): boolean => e.item.via === 'manual' && !e.item.suggested;
+/** Added by the user, or not covered by the inputs any more: it stays as it is, and the model must not count it again. */
+export const isOwn = (e: EditItem, fixed: readonly string[] = []): boolean => (e.item.via === 'manual' && !e.item.suggested) || fixed.includes(e.item.id);
 
 const amountOf = (e: EditItem): number => Math.round(e.item.servedGrams ?? e.item.grams);
 
 /** Names and removals: they hold from now on. `known` are the labels of the latest answer. */
-export function correctionsOf(state: EditorState, known: readonly string[]): string[] {
+export function correctionsOf(state: EditorState, known: readonly string[], fixed: readonly string[] = []): string[] {
   const renamed = state.items
-    .filter((e) => !isOwn(e) && hasNewLabel(e))
+    .filter((e) => !isOwn(e, fixed) && hasNewLabel(e))
     .map((e) => `What was taken for ${quote(e.matchedLabel)} is ${quote(e.item.label)}${e.touched && amountOf(e) > 0 ? `, ${amountOf(e)} g` : ''}.`);
-  const present = new Set(state.items.filter((e) => !isOwn(e)).map((e) => key(e.matchedLabel)));
+  const present = new Set(state.items.filter((e) => !isOwn(e, fixed)).map((e) => key(e.matchedLabel)));
   const removed = known.filter((l) => !present.has(key(l))).map((l) => `${quote(l)} is not part of the meal: leave it out.`);
   return [...renamed, ...removed];
 }
 
 /** What the user set by hand, as it is now; said again each time since it may change. */
-export function settledOf(state: EditorState): string[] {
+export function settledOf(state: EditorState, fixed: readonly string[] = []): string[] {
   return state.items.flatMap((e) => {
     if (!e.item.label.trim()) return [];
-    if (isOwn(e)) return [`Leave out ${quote(e.item.label)}: it is already counted.`];
+    if (isOwn(e, fixed)) return [`Leave out ${quote(e.item.label)}: it is already counted.`];
     return e.touched && !hasNewLabel(e) ? [`${quote(e.item.label)} is right, ${amountOf(e)} g: list it once, by exactly that name.`] : [];
   });
 }
@@ -66,19 +78,20 @@ export function settledOf(state: EditorState): string[] {
 export const addCorrections = (earlier: readonly string[], now: readonly string[]): string[] => [...new Set([...earlier, ...now])];
 
 /** The user's words and changes, as the one note the model reads. */
-export const noteFor = (s: MealSource, settled: readonly string[] = []): string => [s.note.trim(), ...s.corrections, ...settled].filter(Boolean).join('\n');
+export const noteFor = (s: MealSource, settled: readonly string[] = []): string => [splitLink(s.note).words, ...s.corrections, ...settled].filter(Boolean).join('\n');
 
 /**
  * The new answer, except where the user decided: an item they set the amount or food of keeps that while its name is
  * the same, items they added stay, and what they left of an item still applies.
  */
-export function mergeRecognized(state: EditorState, items: MealSuggestion['items']): EditItem[] {
-  const old = [...state.items];
+export function mergeRecognized(state: EditorState, items: MealSuggestion['items'], fixed: readonly string[] = []): EditItem[] {
+  const own = state.items.filter((e) => isOwn(e, fixed));
+  const old = state.items.filter((e) => !isOwn(e, fixed));
   const take = (label: string): EditItem | undefined => {
-    const i = old.findIndex((e) => !isOwn(e) && key(e.item.label) === key(label));
+    const i = old.findIndex((e) => key(e.item.label) === key(label));
     return i < 0 ? undefined : old.splice(i, 1)[0];
   };
-  const earliest = Math.min(...state.items.map((e) => e.item.loggedAt));
+  const earliest = Math.min(...old.map((e) => e.item.loggedAt));
   // Answer items that are none of the earlier ones by name.
   const fresh = new Set<EditItem>();
   const merged = items.map((s): EditItem => {
@@ -93,10 +106,10 @@ export function mergeRecognized(state: EditorState, items: MealSuggestion['items
   // Never lose what the user set. A new name in the answer with exactly that amount is the same food under the name the user's
   // words now give it (mandel became rostade saltade mandlar), so it is not added twice.
   const answered = new Set([...fresh].map((e) => Math.round(e.item.servedGrams ?? e.item.grams)));
-  const lost = old.filter((e) => e.touched && !isOwn(e) && !hasNewLabel(e) && !answered.has(amountOf(e)));
+  const lost = old.filter((e) => e.touched && !hasNewLabel(e) && !answered.has(amountOf(e)));
   // The model was told to leave out what the user added; if it listed it anyway, the user's own stays and its goes.
-  const own = state.items.filter(isOwn);
   const taken = new Set([...lost, ...own].map((e) => key(e.item.label)));
-  return [...merged.filter((e) => !fresh.has(e) || !taken.has(key(e.item.label))), ...lost, ...own];
+  const first = own.filter((e) => fixed.includes(e.item.id));
+  return [...first, ...merged.filter((e) => !fresh.has(e) || !taken.has(key(e.item.label))), ...lost, ...own.filter((e) => !first.includes(e))];
 }
 
