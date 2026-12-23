@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #45 Pieces and portions are one thing with a unit word (agent). → [plan](plans/45-pieces-and-portions-are-one-thing.md)
+
 ## Next
 
 ## Waiting on
