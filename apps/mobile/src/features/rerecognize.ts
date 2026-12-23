@@ -54,7 +54,7 @@ const key = (label: string) => label.trim().toLowerCase();
 const quote = (s: string) => `"${s.trim().replace(/"/g, "'")}"`;
 
 /** Added by the user, or not covered by the inputs any more: it stays as it is, and the model must not count it again. */
-export const isOwn = (e: EditItem, fixed: readonly string[] = []): boolean => (e.item.via === 'manual' && !e.item.suggested) || fixed.includes(e.item.id);
+export const isOwn = (e: EditItem, fixed: readonly string[] = []): boolean => e.item.via === 'manual' || fixed.includes(e.item.id);
 
 const amountOf = (e: EditItem): number => Math.round(e.item.servedGrams ?? e.item.grams);
 

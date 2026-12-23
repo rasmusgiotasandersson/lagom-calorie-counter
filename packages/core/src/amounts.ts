@@ -79,3 +79,13 @@ export function learnedFactor(past: readonly PastAmount[], item: MealItem, model
   const n = ratios.length;
   return Math.exp((n * Math.log(median(ratios)) + Math.log(prior)) / (n + 1));
 }
+
+/**
+ * A model's estimate for one food added by hand, corrected like the estimate of a recognized one: by what the user's own
+ * corrections of that food have shown, else by the model's photo factor. A stated amount stays.
+ */
+export function correctedAmount(raw: number, item: MealItem, past: readonly PastAmount[], profile: { readonly modelId: string; readonly gramsFactor: number }, from: 'photo' | 'words' | 'stated'): number {
+  if (from === 'stated') return Math.round(raw);
+  const prior = from === 'photo' ? profile.gramsFactor : 1;
+  return Math.round(raw * (learnedFactor(past, item, profile.modelId, prior) ?? prior));
+}

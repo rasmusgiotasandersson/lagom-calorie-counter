@@ -186,3 +186,25 @@ describe('items with leftovers', () => {
     expect(manualItem('z', '', 100, 7)).toMatchObject({ via: 'manual', loggedAt: 7 });
   });
 });
+
+describe('an item added by hand, waiting for the model', () => {
+  const added = editorReducer(initialState(), { type: 'add', item: manualItem('a', 'Ost'), unsized: true });
+
+  it('takes the model amount as its portion', () => {
+    const s = editorReducer(added, { type: 'sized', id: 'a', grams: 25, suggested: { label: 'Ost', grams: 22, confidence: 1, from: 'photo' } });
+    expect(s.items[0]).toMatchObject({ baseGrams: 25, item: { grams: 25, suggested: { grams: 22 } } });
+    expect(s.items[0]!.unsized).toBeUndefined();
+  });
+
+  it('keeps an amount the person set first', () => {
+    const typed = editorReducer(added, { type: 'setGrams', id: 'a', grams: 40 });
+    const s = editorReducer(typed, { type: 'sized', id: 'a', grams: 25 });
+    expect(s.items[0]!.item.grams).toBe(40);
+  });
+
+  it('keeps the starting amount when none comes', () => {
+    const s = editorReducer(added, { type: 'sized', id: 'a' });
+    expect(s.items[0]!.item.grams).toBe(100);
+    expect(s.items[0]!.unsized).toBeUndefined();
+  });
+});

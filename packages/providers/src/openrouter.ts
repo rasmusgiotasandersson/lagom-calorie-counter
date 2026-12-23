@@ -19,6 +19,9 @@ import type {
   LabelReading,
   LabelResult,
   LeftoversEstimator,
+  AmountEstimator,
+  AmountRequest,
+  AmountResult,
   LeftoversRequest,
   LeftoversResult,
   NutrientEstimator,
@@ -59,6 +62,9 @@ import {
   LINK_SCHEMA,
   LINK_SYSTEM_PROMPT,
   linkUserText,
+  AMOUNT_SCHEMA,
+  AMOUNT_SYSTEM_PROMPT,
+  amountUserText,
   LEFTOVERS_SCHEMA,
   LEFTOVERS_SYSTEM_PROMPT,
   LABEL_SCHEMA,
@@ -122,7 +128,7 @@ export function parseRecipeFound(json: unknown, pictures: number): RecipeFound |
   return shown.length || inText ? { pictures: shown, inText, words: str(r.eaten) ?? '' } : undefined;
 }
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, PortionEstimator, WeekReviewer {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, PortionEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -241,6 +247,17 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       LABEL_SCHEMA,
     );
     return { label: parseLabel(json), modelId, usage };
+  }
+
+  async estimateAmount(request: AmountRequest): Promise<AmountResult> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: AMOUNT_SYSTEM_PROMPT },
+        { role: 'user', content: [{ type: 'text', text: amountUserText(request) }, ...request.images.map(imagePart)] },
+      ],
+      AMOUNT_SCHEMA,
+    );
+    return { ...parseAmount(json), modelId, usage };
   }
 
   async estimateLeftovers(request: LeftoversRequest): Promise<LeftoversResult> {
@@ -498,6 +515,12 @@ export function parseLinks(json: unknown, optionCounts: readonly number[]): { op
 }
 
 /** Grams left by position; an item the model does not mention counts as eaten. */
+export function parseAmount(json: unknown): { grams?: number; stated: boolean } {
+  if (!isObj(json)) throw new ProviderError('Amount output is not an object');
+  const grams = finite(json.grams) && json.grams > 0 && json.grams <= 5000 ? json.grams : undefined;
+  return { ...(grams !== undefined ? { grams } : {}), stated: json.stated === true };
+}
+
 export function parseLeftovers(json: unknown, count: number): number[] {
   if (!isObj(json) || !Array.isArray(json.items)) throw new ProviderError('Leftovers output has no items array');
   const out = Array.from({ length: count }, () => 0);

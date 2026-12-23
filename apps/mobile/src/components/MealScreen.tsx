@@ -12,6 +12,7 @@ import { keepSource, loadSource } from '../features/photo-cache';
 import { allOptions, choicesOf } from '../features/products';
 import { withWords, type MealSource } from '../features/rerecognize';
 import { useScannedItem } from '../features/scanned-item';
+import { useSizing } from '../features/use-sizing';
 import { EMPTY_LOOKUP } from '../features/totals';
 import { useDiscardGuard } from '../features/use-discard-guard';
 import { useProducts } from '../features/use-products';
@@ -82,7 +83,9 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
   );
   const loadInputs = inputs.load;
   const renaming = useRenaming(dispatch, (s) => meal && loadLookup(data, [{ ...meal, items: s.items.map((i) => i.item) }], s.recipes).then((l) => setLookup((before) => mergeLookup(before, l))));
-  const busy = saving || inputs.busy;
+  // What the person adds by hand is sized by the model, from the meal's photos while they are kept.
+  const sizing = useSizing(state, load, lookup, inputs, (modelId) => setMeal((m) => (m && !m.modelId ? { ...m, modelId } : m)));
+  const busy = saving || inputs.busy || sizing.busy;
   // A new meal is unsaved from its first photo, word or item.
   const guard = useDiscardGuard(edited || inputs.changed || (!!meal && day !== meal.day) || (!id && (state.items.length > 0 || inputs.photos.length > 0)));
 
@@ -112,7 +115,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
       loadInputs({
         source,
         ...(m.text ? { text: m.text } : {}),
-        labels: m.items.filter((i) => (i.via !== 'manual' || i.suggested) && !source?.fixed?.includes(i.id)).map((i) => i.label),
+        labels: m.items.filter((i) => i.via !== 'manual' && !source?.fixed?.includes(i.id)).map((i) => i.label),
         ...(source ? {} : { fixed: m.items.map((i) => i.id) }),
       });
       setMeal(m);
@@ -129,7 +132,8 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
       const s = await scannedItem(product);
       for (const p of s.products ?? []) onFoodPicked(productFood(p));
       loadProducts({ items: [s] });
-      dispatch({ type: 'add', item: s.item });
+      // With a photo of the meal, how much of the product was eaten is judged from it; else it is one helping.
+      dispatch({ type: 'add', item: s.item, unsized: inputs.photos.length > 0 });
     } finally {
       setAdding(false);
     }
@@ -174,7 +178,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
   // Save's prompt for unused words or photos: estimates from them and then saves.
   const updateThenSave = useUpdateThenSave(inputs, store);
   const save = () => {
-    if (inputs.busy || renaming.busy) return;
+    if (inputs.busy || renaming.busy || sizing.busy) return;
     // Words or photos the meal was not estimated from are never dropped without a word.
     if (inputs.pending) {
       return Alert.alert(t('save.pending.title'), t('save.pending.body'), [
@@ -188,7 +192,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
   // Saves the edits first and replaces this screen: coming back to it would show, and could save, the items as they
   // were before the leftovers.
   const openLeftovers = () => {
-    if (inputs.busy) return;
+    if (inputs.busy || sizing.busy) return;
     void run(
       () => persist(true),
       () => router.replace({ pathname: '/leftovers', params: { id: id! } }),
@@ -238,13 +242,13 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
         ) : null}
         {logged || inputs.error || inputs.foundNothing ? (
           <View pointerEvents={inputs.busy ? 'none' : 'auto'} style={{ opacity: inputs.busy ? 0.5 : 1 }}>
-            <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRename={renaming.rename} relinking={renaming.pending}>
+            <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRename={renaming.rename} relinking={renaming.pending} sizing={sizing.pending} onSizeIngredient={sizing.ingredient}>
               {id ? <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} /> : null}
             </MealEditor>
           </View>
         ) : null}
       </ScrollView>
-      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.length === 0 || inputs.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} /> : null}
+      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.length === 0 || inputs.busy || sizing.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} /> : null}
       <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
         {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}
       </Modal>

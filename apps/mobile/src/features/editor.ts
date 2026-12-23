@@ -22,6 +22,8 @@ export interface EditItem {
   readonly chosen?: boolean;
   /** The user set the weight of one piece; saving teaches it to the product the item is. */
   readonly pieceSet?: boolean;
+  /** Added by hand and still at its starting amount: the model is to be asked for it. */
+  readonly unsized?: boolean;
 }
 
 export interface EditorState {
@@ -40,7 +42,9 @@ export type EditorAction =
   /** Count the item in pieces (one is the amount it has now, until its weight is set) or in portions of that amount. */
   | { type: 'setUnit'; id: string; kind: 'piece' | 'portion' }
   | { type: 'remove'; id: string }
-  | { type: 'add'; item: MealItem }
+  | { type: 'add'; item: MealItem; unsized?: boolean }
+  /** The model's amount for an added item; ignored once the person has set one. Without `grams`, none is coming. */
+  | { type: 'sized'; id: string; grams?: number; suggested?: MealItem['suggested'] }
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
   /** A renamed item, resolved alone: its food or dish for the name, or none found. Its amount stays the user's. */
   | { type: 'relinked'; id: string; label: string; ref: ItemRef | undefined }
@@ -73,7 +77,17 @@ const update = (state: EditorState, id: string, fn: (e: EditItem) => EditItem): 
   items: state.items.map((e) => (e.item.id === id ? fn(e) : e)),
 });
 
+/** What sets an item's amount by hand, after which the model's is not wanted. */
+const SETS_AMOUNT: ReadonlySet<EditorAction['type']> = new Set(['setGrams', 'multiply', 'setBase', 'setPiece', 'setUnit']);
+
+const sized = ({ unsized: _, ...e }: EditItem): EditItem => e;
+
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  const next = reduce(state, action);
+  return 'id' in action && SETS_AMOUNT.has(action.type) ? update(next, action.id, sized) : next;
+}
+
+function reduce(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case 'setLabel':
       return update(state, action.id, (e) => ({ ...e, item: { ...e.item, label: action.label } }));
@@ -103,7 +117,15 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };
     case 'add':
-      return { items: [...state.items, toEditItem(action.item)] };
+      return { items: [...state.items, { ...toEditItem(action.item), ...(action.unsized ? { unsized: true } : {}) }] };
+    case 'sized':
+      return update(state, action.id, (e) => {
+        if (!e.unsized) return e;
+        const grams = sanitizeGrams(action.grams ?? 0);
+        if (!(grams > 0)) return sized(e);
+        const item = withAmount(e.item, grams, e.share);
+        return { ...sized(e), baseGrams: grams, unitKind: 'portion', item: action.suggested ? { ...item, suggested: action.suggested } : item };
+      });
     case 'link':
       return update(state, action.id, (e) => {
         const label = action.label ?? e.item.label;

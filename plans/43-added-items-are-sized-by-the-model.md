@@ -9,3 +9,7 @@ With an API key, a food added to a meal (searched, typed or scanned into a meal 
 ## How it will be checked
 
 Tests of the editor, the prompt and the amount's correction factors. What the model answers from a photo shows on the phone.
+
+## Outcome
+
+Built as planned (2026-12-23). The model call is one of its own (`estimateAmount`), so adding a food never changes the meal's other items. It also says whether the amount is stated or a standardized product's fixed size, which no correction then touches, so a scanned chocolate bar keeps its size. Items added by hand now keep the estimate as `suggested`, so what the user corrects teaches; they still count as the user's own when the meal is estimated again. Tried on the real model without photos ($0.0004 of a $0.05 cap): cheese on bread 30 g, "3 slices" 45 g, a Snickers 50 g. Translations reviewed for $0.0061. Not tried with a photo or on a phone.

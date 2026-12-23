@@ -315,6 +315,35 @@ export interface LabelReader {
   readLabel(request: { readonly images: readonly ImageInput[]; readonly locale: Locale }): Promise<LabelResult>;
 }
 
+/** One food added to a meal by hand, whose amount the model is asked for. */
+export interface AmountRequest {
+  readonly name: string;
+  /** For a product: one helping as already known. */
+  readonly known?: number;
+  /** The meal's photos, when they are still kept. */
+  readonly images: readonly ImageInput[];
+  /** What the person wrote about the meal. */
+  readonly note?: string;
+  /** The meal's other foods, as context. */
+  readonly others: readonly { readonly name: string; readonly grams: number }[];
+  /** For an ingredient added to a dish: that dish. */
+  readonly dish?: { readonly name: string; readonly grams: number };
+  readonly locale: Locale;
+}
+
+export interface AmountResult {
+  /** The model's raw estimate; absent when it gave nothing usable. */
+  readonly grams?: number;
+  /** The words state the amount, or it is the fixed size of a standardized product: no correction applies to it. */
+  readonly stated: boolean;
+  readonly modelId: string;
+  readonly usage: TokenUsage;
+}
+
+export interface AmountEstimator {
+  estimateAmount(request: AmountRequest): Promise<AmountResult>;
+}
+
 export interface LeftoversRequest {
   readonly image: ImageInput;
   readonly locale: Locale;

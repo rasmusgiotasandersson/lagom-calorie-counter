@@ -1,4 +1,4 @@
-import { useRef, useState, type Dispatch, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ingredientTotal, ingredientsAt, pickText, productFood, productName, resolveItem, resolveMeal, type Food, type FoodDatabase, type Lookup, type Product, type Recipe, type RecipeIngredient } from '@scc/core';
@@ -15,6 +15,9 @@ import { radius, spacing, TOUCH, useTheme } from './theme';
 
 const fmtKcal = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 const fmtGrams = (n: number) => formatNumber(n, { maximumFractionDigits: 1, useGrouping: false });
+
+/** What an added ingredient weighs until the model or the person says. */
+const NEW_INGREDIENT = 10;
 
 /** Which ingredient the food picker is choosing for. */
 type IngredientTarget = { kind: 'replace'; index: number } | { kind: 'new' } | { kind: 'missing'; index: number; grams: number };
@@ -34,6 +37,10 @@ interface Props {
   onRename?: ((e: EditItem) => void) | undefined;
   /** Items whose new name is being resolved. */
   relinking?: ReadonlySet<string>;
+  /** Items whose added amount the model is being asked for. */
+  sizing?: ReadonlySet<string>;
+  /** The model's amount for an ingredient added to the dish `itemId`; undefined when it gives none. */
+  onSizeIngredient?: ((itemId: string, name: string) => Promise<number | undefined>) | undefined;
   children?: ReactNode;
 }
 
@@ -41,13 +48,19 @@ interface Props {
 export const mealKcal = (state: EditorState, lookup: Lookup): number =>
   resolveMeal({ id: '', createdAt: 0, updatedAt: 0, eatenAt: 0, day: '', items: itemsOf(state) }, lookup).nutrients.ENERC_KCAL ?? 0;
 
-export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, onRecipe, products, onRename, relinking, children }: Props) {
+export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked, onRecipe, products, onRename, relinking, sizing, onSizeIngredient, children }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   /** Which item the picker is choosing for; null when closed. */
   const [picking, setPicking] = useState<{ id: string; query: string; ingredient?: IngredientTarget } | null>(null);
   /** Recipes made by edits here; further edits update them instead of making more. */
   const drafts = useRef(new Set<string>());
+
+  // The editor as it is when an ingredient's amount arrives.
+  const latest = useRef({ state, lookup });
+  useEffect(() => {
+    latest.current = { state, lookup };
+  }, [state, lookup]);
 
   const setIngredients = (e: EditItem, recipe: Recipe, ingredients: readonly RecipeIngredient[], keepAmount = false) => {
     const next = editedRecipe(recipe, ingredients, e.item.label, drafts.current.has(recipe.id), newId);
@@ -63,12 +76,25 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
     if (!recipe) return;
     const at = ingredientsAt(recipe, e.item.servedGrams ?? e.item.grams);
     if (target.kind === 'replace') setIngredients(e, recipe, at.map((i, k) => (k === target.index ? { ...i, foodId: food.id } : i)));
-    else if (target.kind === 'new') setIngredients(e, recipe, [...at, { foodId: food.id, grams: 10 }]);
+    else if (target.kind === 'new') {
+      setIngredients(e, recipe, [...at, { foodId: food.id, grams: NEW_INGREDIENT }]);
+      void onSizeIngredient?.(e.item.id, pickText(food.names, currentLocale()) ?? food.id).then((grams) => grams !== undefined && sizeIngredient(e.item.id, food.id, grams));
+    }
     else {
       // It was part of the dish's weight all along, so the dish does not get heavier.
       setIngredients(e, recipe, [...recipe.ingredients, { foodId: food.id, grams: target.grams }], true);
       products.found(e.item.id, target.index);
     }
+  };
+
+  /** Only while the ingredient is still at its starting amount: what the person has typed stands. */
+  const sizeIngredient = (itemId: string, foodId: string, grams: number) => {
+    const e = latest.current.state.items.find((x) => x.item.id === itemId);
+    const recipe = e?.item.ref?.kind === 'recipe' ? latest.current.lookup.recipes.get(e.item.ref.recipeId) : undefined;
+    if (!e || !recipe) return;
+    const at = ingredientsAt(recipe, e.item.servedGrams ?? e.item.grams);
+    const index = at.map((i) => i.foodId === foodId && Math.abs(i.grams - NEW_INGREDIENT) < 0.05).lastIndexOf(true);
+    if (index >= 0) setIngredients(e, recipe, at.map((i, k) => (k === index ? { ...i, grams } : i)));
   };
 
   const pick = (food: Food) => {
@@ -116,6 +142,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
           products={products}
           onRename={onRename ? () => onRename(e) : undefined}
           relinking={relinking?.has(e.item.id) ?? false}
+          sizing={sizing?.has(e.item.id) ?? false}
           onChoose={() => setPicking({ id: e.item.id, query: e.item.label })}
           onIngredients={(recipe, list) => setIngredients(e, recipe, list)}
           onPickIngredient={(ingredient, query) => setPicking({ id: e.item.id, query, ingredient })}
@@ -141,12 +168,13 @@ interface RowProps {
   products: ProductTools;
   onRename: (() => void) | undefined;
   relinking: boolean;
+  sizing: boolean;
   onChoose: () => void;
   onIngredients: (recipe: Recipe, ingredients: readonly RecipeIngredient[]) => void;
   onPickIngredient: (target: IngredientTarget, query: string) => void;
 }
 
-function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoose, onIngredients, onPickIngredient }: RowProps) {
+function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, sizing, onChoose, onIngredients, onPickIngredient }: RowProps) {
   const { t } = useTranslation();
   const c = useTheme();
   const missing = products.missing.get(edit.item.id) ?? [];
@@ -198,6 +226,12 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, onChoo
         </Pressable>
       </View>
 
+      {sizing ? (
+        <View style={styles.recipeRow}>
+          <ActivityIndicator color={c.primary} />
+          <Text style={{ color: c.muted }}>{t('item.sizing')}</Text>
+        </View>
+      ) : null}
       {relinking ? (
         <View style={styles.recipeRow}>
           <ActivityIndicator color={c.primary} />

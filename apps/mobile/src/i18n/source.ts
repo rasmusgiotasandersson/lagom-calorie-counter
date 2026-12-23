@@ -1291,6 +1291,14 @@ export const source = {
     text: 'Finding a food for the new name…',
     note: 'Status with a spinner on a food item while a food is looked up for the name the user just typed. Ends with an ellipsis character. Max 40 characters.',
   },
+  'item.sizing': {
+    text: 'Estimating the amount…',
+    note: 'Status with a spinner on a food item the user added by hand, while the app estimates how much of it there was. Ends with an ellipsis character. Max 40 characters.',
+  },
+  'item.sizeFailed': {
+    text: 'Couldn’t estimate the amount. Check it.',
+    note: 'Short toast when the app could not estimate how much there was of a food the user added; the user should check the number. Max 60 characters.',
+  },
   'item.change': {
     text: 'Change',
     note: 'Short link text after the name of the food an item is matched to; tapping opens the food search to choose another. Also read aloud as a hint. Max 12 characters.',

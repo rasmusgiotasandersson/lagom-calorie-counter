@@ -286,6 +286,8 @@
   "scan.allow": "Tillåt kamera",
   "rerecognize.revert": "Ångra ändring",
   "item.relinking": "Söker livsmedel för det nya namnet…",
+  "item.sizing": "Uppskattar mängden…",
+  "item.sizeFailed": "Kunde inte uppskatta mängden. Kontrollera den.",
   "item.change": "Byt",
   "save.pending.title": "Uppdatera från din text först?",
   "save.pending.body": "Du har ändrat texten, men måltiden har inte uppdaterats utifrån den.",

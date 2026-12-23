@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { earlierItems, earlierLabels } from '@scc/core';
-import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseAmount, amountUserText, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -308,5 +308,21 @@ describe('stated nutrition', () => {
     });
     expect(items[0]!.stated).toEqual({ per: 'portion', nutrients: { ENERC_KCAL: 1085, PROT: 57 } });
     expect(items[1]!.stated).toBeUndefined();
+  });
+});
+
+describe('the amount of an added food', () => {
+  it('asks with the other foods as context and says whether there is a photo', () => {
+    const text = amountUserText({ name: 'Ost', note: 'macka med ost', others: [{ name: 'Hönökaka', grams: 50.4 }], images: [] });
+    expect(text).toContain('Food added to the meal: Ost');
+    expect(text).toContain('Hönökaka 50 g');
+    expect(text).toContain('There is no photo');
+    expect(amountUserText({ name: 'Snickers', known: 50, others: [], images: [] })).toContain('known serving is 50 g');
+  });
+
+  it('keeps only a usable weight', () => {
+    expect(parseAmount({ grams: 25, stated: false })).toEqual({ grams: 25, stated: false });
+    expect(parseAmount({ grams: 0, stated: true })).toEqual({ stated: true });
+    expect(() => parseAmount('x')).toThrow(ProviderError);
   });
 });

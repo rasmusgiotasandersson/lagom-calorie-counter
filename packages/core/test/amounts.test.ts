@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { learnedFactor, nameMatchScore, pastAmounts, suggestFromRecall, suggestMeal, type Food, type FoodDatabase, type Meal, type MealItem, type RecognizedItem, type SuggestDeps } from '../src';
+import { correctedAmount, learnedFactor, nameMatchScore, pastAmounts, suggestFromRecall, suggestMeal, type Food, type FoodDatabase, type Meal, type MealItem, type RecognizedItem, type SuggestDeps } from '../src';
 
 const meal = (eatenAt: number, items: MealItem[], modelId = 'v'): Meal => ({ id: `m${eatenAt}`, createdAt: eatenAt, updatedAt: eatenAt, eatenAt, day: '2026-11-01', items, modelId });
 const palt = (raw: number, grams: number, extra: Partial<MealItem> = {}): MealItem => ({
@@ -106,5 +106,16 @@ describe('suggestMeal with past amounts', () => {
     );
     expect(asked).toBe(expected);
     expect(s.items[0]!.item.grams).toBe(expected);
+  });
+});
+
+describe('correctedAmount', () => {
+  const profile = { modelId: 'v', gramsFactor: 1.12 };
+  const cheese: MealItem = { id: 'c', label: 'ost', grams: 100, via: 'manual', loggedAt: 1 };
+
+  it('applies the photo factor, and none to words or a stated amount without history', () => {
+    expect(correctedAmount(25, cheese, [], profile, 'photo')).toBe(28);
+    expect(correctedAmount(25, cheese, [], profile, 'words')).toBe(25);
+    expect(correctedAmount(30, cheese, [], profile, 'stated')).toBe(30);
   });
 });

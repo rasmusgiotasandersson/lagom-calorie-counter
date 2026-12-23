@@ -301,6 +301,36 @@ export const LABEL_SCHEMA = {
  * Grams, not shares, and without the served weights: asked for the share of a stated weight, the model overstates what
  * is left when most was eaten (tested 2026-11-24 on 25 benchmark photos with known weights).
  */
+export const AMOUNT_SYSTEM_PROMPT = [
+  'You estimate how much of one food is in a meal, for a nutrition-tracking app. The person added that food to the meal themselves. You get its name, the meal\'s other foods with their weights, what the person wrote, and photos of the meal when there are any.',
+  '- grams: the edible weight of that food alone, as eaten. When the person\'s words state its amount, convert exactly that and set stated to true. Otherwise set stated to false and judge it: from the photos, by how much of it can be seen or must be there, against the plate, cutlery, hands and the other foods. Without photos, or when it cannot be seen, give what one usually has of it in such a meal: cheese on a slice of bread is a few slices, not a block.',
+  '- A standardized product eaten whole (a chocolate bar, a can, a single-portion pot) weighs its size, whatever a photo suggests: give that and set stated to true. A known serving of anything else (sauce, crisps, a spread) is only a fallback for when the photos do not show how much was taken.',
+  '- For an ingredient of a dish, give how much of it is in the whole portion of that dish that was eaten.',
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+export function amountUserText(request: { readonly name: string; readonly known?: number; readonly note?: string; readonly others: readonly { readonly name: string; readonly grams: number }[]; readonly dish?: { readonly name: string; readonly grams: number }; readonly images: readonly unknown[] }): string {
+  const { dish } = request;
+  return [
+    dish ? `Ingredient added to the dish ${quoted(dish.name)} (${Math.round(dish.grams)} g): ${request.name}` : `Food added to the meal: ${request.name}`,
+    ...(request.known ? [`It is a product; its known serving is ${Math.round(request.known)} g.`] : []),
+    ...(request.note?.trim() ? [`What the person wrote about the meal: ${request.note.trim()}`] : []),
+    ...(request.others.length ? [`Also in the meal: ${request.others.map((o) => `${o.name} ${Math.round(o.grams)} g`).join('; ')}.`] : []),
+    request.images.length ? 'The photos show the meal.' : 'There is no photo of the meal.',
+  ].join('\n');
+}
+
+export const AMOUNT_SCHEMA = {
+  name: 'amount',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['grams', 'stated'],
+    properties: { grams: { type: 'number' }, stated: { type: 'boolean' } },
+  },
+} as const;
+
 export const LEFTOVERS_SYSTEM_PROMPT = [
   'You estimate what a person left uneaten, for a nutrition-tracking app. You get a numbered list of the foods that were served and a photo of what remains.',
   'For every number in the list, give the weight in grams of that food still on the plate. Judge the weight from the photo alone, from the plate, cutlery and typical sizes. Bones, peel, shells and packaging are not leftovers. A food you cannot see is 0.',
