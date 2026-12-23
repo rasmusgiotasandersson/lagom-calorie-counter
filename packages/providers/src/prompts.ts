@@ -42,7 +42,8 @@ export const STATED_RULES = [
 ];
 
 export const PIECES_RULE =
-  '- pieces: how many separate pieces the amount is when the food is naturally counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.\n' +
+  '- pieces: how many separate pieces the amount is when one piece of the food is a clear thing that is counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.\n' +
+  '- portionGrams: for food not counted in pieces, what one ordinary helping of it at one occasion weighs: the serving its producer states when you know the product, else a usual one by what you know of the food. It is a fact about the food, not about this meal: answer it as if you had not seen or read how much there was, so that a large or a second helping gives grams well above it and a taste well below (a bowl of meat soup is about 350 g, also when this one holds 600 g). 0 when pieces is above 0.\n' +
   '- gramsLow and gramsHigh: the least and the most all of it could plausibly weigh, by what you see and read. A weight listed from before does not narrow it for anything whose size differs between makers.\n' +
   '- standard: true only for a factory-made product whose every piece weighs the same (a named packaged biscuit, bar or slice). false for anything baked, cooked or cut in a bakery, café or home, also when they have had it before.';
 
@@ -247,6 +248,7 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     ...(add.packages ? PACKAGE_FIELDS : {}),
     ...(add.repeats ? { repeats: { type: 'string' } } : {}),
     pieces: { type: 'number' },
+    portionGrams: { type: 'number' },
     gramsLow: { type: 'number' },
     gramsHigh: { type: 'number' },
     standard: { type: 'boolean' },
@@ -305,6 +307,7 @@ export const AMOUNT_SYSTEM_PROMPT = [
   'You estimate how much of one food is in a meal, for a nutrition-tracking app. The person added that food to the meal themselves. You get its name, the meal\'s other foods with their weights, what the person wrote, and photos of the meal when there are any.',
   '- grams: the edible weight of that food alone, as eaten. When the person\'s words state its amount, convert exactly that and set stated to true. Otherwise set stated to false and judge it: from the photos, by how much of it can be seen or must be there, against the plate, cutlery, hands and the other foods. Without photos, or when it cannot be seen, give what one usually has of it in such a meal: cheese on a slice of bread is a few slices, not a block.',
   '- A standardized product eaten whole (a chocolate bar, a can, a single-portion pot) weighs its size, whatever a photo suggests: give that and set stated to true. A known serving of anything else (sauce, crisps, a spread) is only a fallback for when the photos do not show how much was taken.',
+  '- pieces: how many pieces that is when one piece of the food is a clear thing that is counted (slices, biscuits, eggs, bars), else 0. portionGrams: else what one ordinary helping of it at one occasion weighs, as its producer states it or as is usual, whatever the amount here; 0 when pieces is above 0.',
   '- For an ingredient of a dish, give how much of it is in the whole portion of that dish that was eaten.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
@@ -326,8 +329,8 @@ export const AMOUNT_SCHEMA = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['grams', 'stated'],
-    properties: { grams: { type: 'number' }, stated: { type: 'boolean' } },
+    required: ['grams', 'stated', 'pieces', 'portionGrams'],
+    properties: { grams: { type: 'number' }, stated: { type: 'boolean' }, pieces: { type: 'number' }, portionGrams: { type: 'number' } },
   },
 } as const;
 

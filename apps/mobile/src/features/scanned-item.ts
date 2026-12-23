@@ -27,7 +27,10 @@ export function useScannedItem(): (product: Product) => Promise<SuggestedItem> {
       } catch {
         /* the rule below */
       }
-      const item = { id: newId(), label: productName(sized), grams: defaultPortion(sized), via: 'manual' as const, loggedAt: Date.now(), ref: { kind: 'food' as const, foodId: sized.id } };
+      const grams = defaultPortion(sized);
+      const piece = !sized.servingAmount && sized.pieceGrams && sized.pieceGrams > 0 ? sized.pieceGrams : undefined;
+      const unit = piece ? { kind: 'piece' as const, grams: piece } : { kind: 'portion' as const, grams: sized.servingAmount ?? grams };
+      const item = { id: newId(), label: productName(sized), grams, unit, via: 'manual' as const, loggedAt: Date.now(), ref: { kind: 'food' as const, foodId: sized.id } };
       return { item, kind: 'primitive' as const, candidates: [], pack: { product: sized.name, ...(sized.brand ? { brand: sized.brand } : {}), count: 1 }, products: [sized] };
     },
     [data, secrets],

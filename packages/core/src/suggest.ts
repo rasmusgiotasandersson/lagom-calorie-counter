@@ -21,13 +21,14 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  * guess at the weight of a piece (its grams over its count); resolveSuggestion replaces it with a known weight (the
  * repeated item's, else the product's `pieceGrams`) when there is one.
  */
-export function unitFor(grams: number, recognized: Pick<RecognizedItem, 'pieces' | 'pack'>, repeated?: MealItem['unit']): MealItem['unit'] | undefined {
+export function unitFor(grams: number, recognized: Pick<RecognizedItem, 'pieces' | 'pack' | 'portion'>, repeated?: MealItem['unit'], serving?: number): MealItem['unit'] | undefined {
   if (!(grams > 0)) return undefined;
   if (recognized.pieces !== undefined && recognized.pieces > 0) return { kind: 'piece', grams: round1(grams / recognized.pieces) };
   const count = recognized.pack?.count;
   if (count !== undefined && count > 0) return { kind: 'piece', grams: round1(grams / count) };
   if (repeated?.kind === 'piece') return repeated;
-  return { kind: 'portion', grams };
+  // One portion: the producer's serving, else the model's usual helping, else what it was before, else this amount.
+  return { kind: 'portion', grams: serving || recognized.portion || repeated?.grams || grams };
 }
 
 export function suggestedItems(

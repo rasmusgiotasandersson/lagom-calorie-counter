@@ -345,7 +345,9 @@ describe('units: what one step of an amount is', () => {
     expect(unitFor(100, { pieces: 3 })).toEqual({ kind: 'piece', grams: 33.3 });
     expect(unitFor(66, { pack: { product: 'x', showsLabel: false, count: 2 } as never })).toEqual({ kind: 'piece', grams: 33 });
     expect(unitFor(27, {}, { kind: 'piece', grams: 9 })).toEqual({ kind: 'piece', grams: 9 });
-    expect(unitFor(300, {}, { kind: 'portion', grams: 250 })).toEqual({ kind: 'portion', grams: 300 });
+    expect(unitFor(300, {}, { kind: 'portion', grams: 250 })).toEqual({ kind: 'portion', grams: 250 });
+    expect(unitFor(450, { portion: 300 })).toEqual({ kind: 'portion', grams: 300 });
+    expect(unitFor(450, { portion: 300 }, undefined, 330)).toEqual({ kind: 'portion', grams: 330 });
     expect(unitFor(300, { pieces: 0 })).toEqual({ kind: 'portion', grams: 300 });
     expect(unitFor(0, { pieces: 2 })).toBeUndefined();
   });

@@ -256,12 +256,6 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, sizing
         </View>
       ) : null}
 
-      {edit.baseGrams > 0 ? (
-        <Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'setUnit', id: item.id, kind: piece ? 'portion' : 'piece' })} style={styles.match}>
-          <Text style={{ color: c.primary }}>{t(piece ? 'unit.toPortions' : 'unit.toPieces')}</Text>
-        </Pressable>
-      ) : null}
-
       {leftover ? (
         <View style={{ gap: 2 }}>
           <Text style={{ color: c.text, fontWeight: '600' }}>{t('item.leftover.summary', { served: fmtGrams(shown), eaten: fmtGrams(item.grams) })}</Text>

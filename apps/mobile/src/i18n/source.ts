@@ -87,14 +87,6 @@ export const source = {
     text: 'grams',
     note: 'Label next to the numeric field where the user types the weight of a food item in grams. Lowercase unit word, not the abbreviation "g". Max 10 characters.',
   },
-  'unit.toPieces': {
-    text: 'Count in pieces',
-    note: 'Small link under the amount of a food item: switches its count from portions to separate pieces (biscuits, slices). Max 28 characters.',
-  },
-  'unit.toPortions': {
-    text: 'Count in portions',
-    note: 'Small link under the amount of a food item: switches its count from separate pieces back to portions. Max 28 characters.',
-  },
   'meal.save': {
     text: 'Save meal',
     note: 'Primary button at the bottom of the review screen that saves the confirmed items to the food log as one meal. Imperative, max 16 characters.',

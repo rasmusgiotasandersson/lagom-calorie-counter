@@ -369,6 +369,7 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
       ...(finite(it.pieces) && it.pieces > 0 ? { pieces: it.pieces } : {}),
       ...(finite(it.gramsLow) && finite(it.gramsHigh) && it.gramsLow > 0 && it.gramsHigh >= it.gramsLow ? { range: { low: it.gramsLow, high: it.gramsHigh } } : {}),
       ...(it.standard === true ? { standard: true } : {}),
+      ...(finite(it.portionGrams) && it.portionGrams > 0 && it.portionGrams <= 3000 ? { portion: it.portionGrams } : {}),
       ...repeatOf(it.repeats, labels),
       ...parsePackage(it),
       ...(stated.has(i + 1) ? { stated: stated.get(i + 1)! } : {}),
@@ -515,10 +516,12 @@ export function parseLinks(json: unknown, optionCounts: readonly number[]): { op
 }
 
 /** Grams left by position; an item the model does not mention counts as eaten. */
-export function parseAmount(json: unknown): { grams?: number; stated: boolean } {
+export function parseAmount(json: unknown): { grams?: number; stated: boolean; pieces?: number; portion?: number } {
   if (!isObj(json)) throw new ProviderError('Amount output is not an object');
   const grams = finite(json.grams) && json.grams > 0 && json.grams <= 5000 ? json.grams : undefined;
-  return { ...(grams !== undefined ? { grams } : {}), stated: json.stated === true };
+  const pieces = finite(json.pieces) && json.pieces > 0 ? json.pieces : undefined;
+  const portion = finite(json.portionGrams) && json.portionGrams > 0 && json.portionGrams <= 3000 ? json.portionGrams : undefined;
+  return { ...(grams !== undefined ? { grams } : {}), stated: json.stated === true, ...(pieces ? { pieces } : {}), ...(portion ? { portion } : {}) };
 }
 
 export function parseLeftovers(json: unknown, count: number): number[] {

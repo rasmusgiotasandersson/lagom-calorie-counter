@@ -8,3 +8,4 @@ The switch goes. The model gives, for each food not counted in pieces, the weigh
 
 ## Outcome
 
+Built as planned (2026-12-23). The model first answered the portion with the amount shown (500 g of soup, a portion of 500 g); told that a portion is a fact about the food, answered as if no amount had been seen, it gave 350 g for 700 g of soup, 10 g for 80 g of butter and 400 g for 700 g of lasagne. Trials cost under $0.01 of a $0.05 cap. Not tried with a photo or on a phone.

@@ -16,6 +16,7 @@ import type { PendingPhoto } from './pending-photo';
 interface Sized {
   readonly grams: number;
   readonly suggested: NonNullable<MealItem['suggested']>;
+  readonly unit: NonNullable<MealItem['unit']>;
 }
 
 export interface Sizing {
@@ -55,7 +56,10 @@ export function useSizing(state: EditorState, dispatch: Dispatch<EditorAction>, 
       const today = dayOf(Date.now(), 0);
       const past = await data.mealsInDays(addDays(today, -90), addDays(today, 1)).then(pastAmounts).catch(() => []);
       onModel(r.modelId);
-      return { grams: correctedAmount(r.grams, item, past, DEFAULT_MODEL, from), suggested: { label: name, grams: r.grams, confidence: 1, from } };
+      const grams = correctedAmount(r.grams, item, past, DEFAULT_MODEL, from);
+      // A product's own unit stands; else pieces where one is a clear thing, else the usual helping.
+      const unit = item.unit ?? (r.pieces ? { kind: 'piece' as const, grams: Math.round((grams / r.pieces) * 10) / 10 } : { kind: 'portion' as const, grams: r.portion ?? grams });
+      return { grams, unit, suggested: { label: name, grams: r.grams, confidence: 1, from } };
     },
     [data, secrets, state, inputs.photos, inputs.note, onModel],
   );

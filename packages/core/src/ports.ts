@@ -32,6 +32,8 @@ export interface RecognizedItem {
   readonly range?: { readonly low: number; readonly high: number };
   /** A factory-made product whose every piece weighs the same, so a known piece weight holds for it. */
   readonly standard?: boolean;
+  /** What one ordinary helping weighs, for food not counted in pieces: the producer's serving, else a usual one. */
+  readonly portion?: number;
   /** The user's words refer back to this earlier item ("en till skorpa"): its number in the request's `earlier`, from 1. */
   readonly repeats?: number;
   /** Nutrition values the user gave for it. They are logged as they stand, in place of any database food or estimate. */
@@ -338,6 +340,10 @@ export interface AmountResult {
   readonly grams?: number;
   /** The words state the amount, or it is the fixed size of a standardized product: no correction applies to it. */
   readonly stated: boolean;
+  /** How many pieces that is, for food that is counted. */
+  readonly pieces?: number;
+  /** Else what one ordinary helping of it weighs. */
+  readonly portion?: number;
   readonly modelId: string;
   readonly usage: TokenUsage;
 }

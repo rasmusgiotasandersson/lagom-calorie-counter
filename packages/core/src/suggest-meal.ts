@@ -676,7 +676,8 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       const grams = r.amountFrom === 'stated' && Math.abs(item.grams - one) <= 0.5 ? one : item.grams;
       return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: one } } };
     }
-    const unit = unitFor(item.grams, r, fits ? repeatedUnit : undefined);
+    const serving = ref?.kind === 'food' ? productById.get(ref.foodId)?.servingAmount : undefined;
+    const unit = unitFor(item.grams, r, fits || repeatedUnit?.kind === 'portion' ? repeatedUnit : undefined, serving);
     return { ...s, item: unit ? { ...item, unit } : item };
   });
 
