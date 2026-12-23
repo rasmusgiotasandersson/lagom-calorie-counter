@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #46 A recipe that makes pieces is counted in them (agent). → [plan](plans/46-a-recipe-that-makes-pieces-is-counted-in-them.md)
+
 ## Next
 
 ## Waiting on
