@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #44 With a photo, only a standardized product keeps a known size (agent). → [plan](plans/44-with-a-photo-only-standardized-products-keep-a-known-size.md)
+
 ## Next
 
 ## Waiting on
