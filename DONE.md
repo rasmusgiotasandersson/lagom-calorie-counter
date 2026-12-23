@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-23** · Done · #47 The model settles whether it is pieces or portions, and what a portion is (agent). → [plan](plans/47-the-model-settles-pieces-or-portions.md)
 - **2026-12-23** · Done · #46 A recipe that makes pieces is counted in them (agent). → [plan](plans/46-a-recipe-that-makes-pieces-is-counted-in-them.md)
 - **2026-12-23** · Done · #45 Pieces and portions are one thing with a unit word (agent). → [plan](plans/45-pieces-and-portions-are-one-thing.md)
 - **2026-12-23** · Done · #44 With a photo, only a standardized product keeps a known size (agent). → [plan](plans/44-with-a-photo-only-standardized-products-keep-a-known-size.md)
