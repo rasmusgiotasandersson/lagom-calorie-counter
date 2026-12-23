@@ -32,9 +32,15 @@ Your meals and weigh-ins are stored on the phone, with no account and no server 
 
 ## Get it running
 
-You can start today with a key of your own for the AI service: make a free account at OpenRouter, add a few dollars of credit (a meal costs about a fifth of a cent, so it lasts), and follow the step-by-step guide, [INSTALL.md](INSTALL.md). It takes about twenty minutes the first time, on Android, and an AI agent such as Claude Code or Codex can follow the guide for you. The guide shows how to get the key too.
+**On an Android phone, in a few minutes:**
 
-**Stuck, or would rather not do it alone?** [Open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) or write to me on [LinkedIn](https://www.linkedin.com/in/rasmusanderssongbg/) and I will help you get started: where it helps I can send you an install link for the Android app and a key set up for you.
+1. Make an account at OpenRouter, the service that runs the AI, and add a few dollars of credit (a meal costs about a fifth of a cent, so it lasts). [The web page](https://rasmusgiotasandersson.github.io/lagom-calorie-counter/) shows how, step by step.
+2. Open the [latest release](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/releases/latest) on your phone, download the `.apk` file and open it. Android asks you to allow the install; allow it just for that.
+3. Open Lagom, go to **Settings** and paste your key. Take a photo of your next meal.
+
+**Stuck, or would rather not do it alone?** [Open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) or write to me on [LinkedIn](https://www.linkedin.com/in/rasmusanderssongbg/) and I will help you get started.
+
+**iPhone, or building it yourself:** there is no iPhone download yet. The step-by-step guide, [INSTALL.md](INSTALL.md), builds and runs Lagom from its source code, on Android or on an iPhone without paying Apple; it takes about twenty minutes, and an AI agent such as Claude Code or Codex can follow it for you.
 
 ## Where it stands
 
