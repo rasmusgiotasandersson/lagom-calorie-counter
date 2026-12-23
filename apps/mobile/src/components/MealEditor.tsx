@@ -68,7 +68,8 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
     onRecipe(next);
     // The title stays: only what the dish consists of changes.
     dispatch({ type: 'link', id: e.item.id, ref: { kind: 'recipe', recipeId: next.id } });
-    if (!keepAmount) dispatch({ type: 'setBase', id: e.item.id, grams: Math.round(ingredientTotal(ingredients) * 10) / 10, kind: 'portion' });
+    // The amount follows the ingredients; what one portion weighs is not changed by what was on this plate.
+    if (!keepAmount) dispatch({ type: 'setGrams', id: e.item.id, grams: Math.round(ingredientTotal(ingredients) * 10) / 10 });
   };
 
   const pickIngredient = (food: Food, target: IngredientTarget, e: EditItem) => {
