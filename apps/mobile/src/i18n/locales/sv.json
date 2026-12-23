@@ -25,7 +25,6 @@
   "language.name.sv": "Svenska",
   "attribution.livsmedelsverket": "Livsmedelsdata från Livsmedelsverket, licensierade under CC BY 4.0.",
   "capture.choose": "Välj foto",
-  "capture.write": "Skriv i stället",
   "compose.label.photo": "Något att tillägga? (valfritt)",
   "compose.label.text": "Vad äter du?",
   "compose.recipe.reading": "Läser receptet…",
@@ -429,5 +428,6 @@
   "photos.recent.add": "Lägg till bilden",
   "label.sheet.title": "Bilder på förpackningen",
   "unit.toPieces": "Räkna i stycken",
-  "unit.toPortions": "Räkna i portioner"
+  "unit.toPortions": "Räkna i portioner",
+  "today.log": "Logga"
 }

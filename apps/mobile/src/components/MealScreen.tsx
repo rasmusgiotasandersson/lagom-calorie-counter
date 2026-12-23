@@ -8,7 +8,6 @@ import { withAllNutrients } from '../features/complete-products';
 import { isLocalDay, mealTimeForDay, stepDay } from '../features/days';
 import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem, type EditorAction } from '../features/editor';
 import { loadLookup, mergeLookup } from '../features/lookup';
-import { clearPendingPhotos, getPendingPhotos } from '../features/pending-photo';
 import { keepSource, loadSource } from '../features/photo-cache';
 import { allOptions, choicesOf } from '../features/products';
 import { withWords, type MealSource } from '../features/rerecognize';
@@ -100,9 +99,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
         const mealDay = isLocalDay(dayParam) && dayParam <= current ? dayParam : current;
         setDay(mealDay);
         setMeal({ id: newId(), createdAt: now, updatedAt: now, eatenAt: mealTimeForDay(mealDay, current, now), day: mealDay, items: [] });
-        const photos = getPendingPhotos();
-        clearPendingPhotos();
-        loadInputs({ source: null, photos });
+        loadInputs({ source: null, photos: [] });
         return;
       }
       const m = await data.getMeal(id);

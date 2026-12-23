@@ -17,7 +17,11 @@ export const source = {
   },
   'capture.button': {
     text: 'Take photo',
-    note: 'Label of the main button on the home screen that opens the camera to photograph a meal before eating it. Imperative, short (max 16 characters). The photo is only used for analysis and is not saved.',
+    note: 'Label of a button that opens the camera to photograph a meal. Imperative, short (max 16 characters). The photo is only used for analysis and is not saved.',
+  },
+  'today.log': {
+    text: 'Log',
+    note: 'The one button on the home screen for logging a meal: it opens the meal screen, where a photo, a barcode or words can be given. Verb, imperative, very short (max 12 characters).',
   },
   'capture.analyzing': {
     text: 'Analyzing photo…',
@@ -117,11 +121,7 @@ export const source = {
   },
   'capture.choose': {
     text: 'Choose photo',
-    note: 'Label of the secondary button on the home screen that opens the phone photo library so the user can pick an existing photo of a meal. Imperative, short (max 16 characters).',
-  },
-  'capture.write': {
-    text: 'Write instead',
-    note: 'Label of a button on the home screen, below the two photo buttons, that opens a text box where the user describes the meal in words with no photo. Imperative, short (max 18 characters).',
+    note: 'Label of a button that opens the phone photo library so the user can pick an existing photo of a meal. Imperative, short (max 16 characters).',
   },
   'compose.label.photo': {
     text: 'Anything to add? (optional)',
@@ -1257,7 +1257,7 @@ export const source = {
   },
   'scan.button': {
     text: 'Scan barcode',
-    note: 'Button on the home screen that opens the barcode scanner, for logging a packaged food by its barcode. Imperative, max 24 characters.',
+    note: 'Button that opens the barcode scanner, for logging a packaged food by its barcode. Imperative, max 24 characters.',
   },
   'scan.hint': {
     text: 'Point the camera at the barcode on the package.',

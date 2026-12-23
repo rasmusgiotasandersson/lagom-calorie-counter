@@ -1,5 +1,5 @@
 /**
- * Getting a photo from the camera or library, downscaled for the model, into the in-memory pending store.
+ * Getting a photo from the camera or library, downscaled for the model.
  * Only base64 in memory is kept here; the cache files the picker and manipulator write are deleted.
  */
 
@@ -7,9 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
 import { keepRecent } from './recent-photos';
-import { MAX_PHOTOS, detailsOf, setPendingPhotos, type PendingPhoto } from './pending-photo';
-
-export type CaptureResult = 'ok' | 'canceled' | 'denied' | 'failed';
+import { MAX_PHOTOS, detailsOf, type PendingPhoto } from './pending-photo';
 
 /**
  * The size the model benchmark measured, and its gram correction with it: Nutrition5k's overhead photos are 640×480,
@@ -86,10 +84,3 @@ export async function captureImages(source: 'camera' | 'library', multiple = fal
 }
 
 export { detailsOf };
-
-export async function capturePhoto(source: 'camera' | 'library'): Promise<CaptureResult> {
-  const r = await captureImages(source, true);
-  if (r.status !== 'ok') return r.status;
-  setPendingPhotos(r.images);
-  return 'ok';
-}

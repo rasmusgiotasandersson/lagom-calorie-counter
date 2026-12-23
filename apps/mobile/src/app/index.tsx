@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { getLocales } from 'expo-localization';
 import { loadCarbStyle, shownCarbs, type CarbStyle } from '../features/carbs';
@@ -16,7 +16,6 @@ import { WeekSoFarCard } from '../components/WeekSoFarCard';
 import { BaselineCard, SetupCard, TargetCard } from '../components/PlanCards';
 import { radius, spacing, useTheme } from '../components/theme';
 import { formatDate, formatDay, formatNumber } from '../i18n';
-import { capturePhoto } from '../features/capture';
 import { stepDay } from '../features/days';
 import { loadHome, mealsOfDay, type HomeData } from '../features/plan';
 import { dayTotals, mealTotals } from '../features/totals';
@@ -33,7 +32,6 @@ export default function Today() {
   /** The day being browsed; null means today (which can change at the day switch time). */
   const [viewed, setViewed] = useState<LocalDay | null>(null);
   const [hasKey, setHasKey] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState(false);
   const [carbStyle, setCarbStyle] = useState<CarbStyle>('available');
   const alive = useRef(true);
 
@@ -64,18 +62,6 @@ export default function Today() {
   const today = home?.today;
   const day = viewed ?? today;
   const isToday = day !== undefined && day === today;
-
-  const capture = async (source: 'camera' | 'library') => {
-    setBusy(true);
-    try {
-      const result = await capturePhoto(source);
-      if (result === 'ok') router.push({ pathname: '/review', params: isToday || !day ? {} : { day } });
-      else if (result === 'denied') Alert.alert(t('capture.permissionDenied'), undefined, [{ text: t('common.cancel') }, { text: t('settings.open'), onPress: () => void Linking.openSettings() }]);
-      else if (result === 'failed') Alert.alert(t('capture.failed'));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const scan = () => router.push({ pathname: '/review', params: { scan: '1', ...(isToday || !day ? {} : { day }) } });
 
@@ -148,12 +134,7 @@ export default function Today() {
           <Button title={t('settings.open')} onPress={() => router.push('/settings')} />
         </Card>
       ) : hasKey ? (
-        <View style={{ gap: spacing.sm }}>
-          <Button title={t('capture.button')} busy={busy} onPress={() => void capture('camera')} />
-          <Button title={t('capture.choose')} variant="secondary" disabled={busy} onPress={() => void capture('library')} />
-          <Button title={t('scan.button')} variant="secondary" disabled={busy} onPress={scan} />
-          <Button title={t('capture.write')} variant="secondary" disabled={busy} onPress={write} />
-        </View>
+        <Button title={t('today.log')} onPress={write} />
       ) : null}
       {hasKey === false ? <Button title={t('scan.button')} variant="secondary" onPress={scan} /> : null}
 
