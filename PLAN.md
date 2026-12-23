@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #47 The model settles whether it is pieces or portions, and what a portion is (agent). → [plan](plans/47-the-model-settles-pieces-or-portions.md)
+
 ## Next
 
 ## Waiting on
