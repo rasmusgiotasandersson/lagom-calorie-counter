@@ -388,6 +388,11 @@ describe('units: what one step of an amount is', () => {
     expect(s.items[0]!.item).toMatchObject({ grams: 23.2, unit: { kind: 'piece', grams: 5.8 } });
   });
 
+  it('counts one of a recipe that makes pieces as a piece, from its link alone', async () => {
+    const s = await suggestFromRecipe(deps(), { title: 'kolor', servings: 75, inPieces: true, ingredients: [{ name: 'kokt potatis', grams: 433 }] }, 'sv');
+    expect(s.items[0]!.item).toMatchObject({ grams: 5.8, unit: { kind: 'piece', grams: 5.8 } });
+  });
+
   it('keeps the model\'s own weight when a known piece weight falls outside its range, unless the product is standardized', async () => {
     const bun = { name: 'kaffe', grams: 70, pieces: 1, repeats: 1, amountFrom: 'words' };
     const items = (await run([

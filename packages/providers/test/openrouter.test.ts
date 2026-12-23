@@ -246,7 +246,8 @@ describe('parseWeekAdvice', () => {
 describe('recipe reading', () => {
   it('parses a found recipe, dropping unusable ingredients and capping servings', () => {
     expect(parseRecipeReading({ found: true, title: ' Pasta ', servings: 4, ingredients: [{ name: 'pasta, cooked', grams: 600 }, { name: '', grams: 5 }, { name: 'salt', grams: 0 }, { name: 'cream', grams: 'x' }] })).toEqual({ title: 'Pasta', servings: 4, ingredients: [{ name: 'pasta, cooked', grams: 600 }] });
-    expect(parseRecipeReading({ found: true, title: 'A', servings: 500, ingredients: [{ name: 'x', grams: 1 }] })?.servings).toBe(100);
+    expect(parseRecipeReading({ found: true, title: 'A', servings: 5000, ingredients: [{ name: 'x', grams: 1 }] })?.servings).toBe(1000);
+    expect(parseRecipeReading({ found: true, title: 'kolor', servings: 150, servingsArePieces: true, ingredients: [{ name: 'x', grams: 1 }] })).toMatchObject({ servings: 150, inPieces: true });
     expect(parseRecipeReading({ found: true, title: 'A', servings: 0, ingredients: [{ name: 'x', grams: 1 }] })).not.toHaveProperty('servings');
   });
   it('gives none when not found, untitled or without usable ingredients', () => {

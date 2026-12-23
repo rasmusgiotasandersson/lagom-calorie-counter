@@ -670,7 +670,11 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: piece } } };
     }
     if (recipe && i === recipeAt && recipe.servings !== undefined && recipe.servings > 0 && item.ref?.kind === 'recipe') {
-      return { ...s, item: { ...item, unit: { kind: 'portion' as const, grams: recipeServingGrams(recipe) } } };
+      const one = recipeServingGrams(recipe);
+      if (!recipe.inPieces) return { ...s, item: { ...item, unit: { kind: 'portion' as const, grams: one } } };
+      // One piece from a link alone was rounded to whole grams on the way here; it weighs what the recipe says.
+      const grams = r.amountFrom === 'stated' && Math.abs(item.grams - one) <= 0.5 ? one : item.grams;
+      return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: one } } };
     }
     const unit = unitFor(item.grams, r, fits ? repeatedUnit : undefined);
     return { ...s, item: unit ? { ...item, unit } : item };

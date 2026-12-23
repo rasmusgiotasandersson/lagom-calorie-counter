@@ -453,7 +453,8 @@ export function recipeReaderSystemPrompt(locale: Locale): string {
     '- recipeImages: the numbers, from 1 in the order given, of the pictures that show the recipe or product page itself (its text, ingredient list or nutrition table). A photo of food or of a package is not one of them. Empty when there are no pictures.',
     '- nutrition: the nutrition values shown for the dish or product, as one entry with item 1; empty when none are shown. Copy the numbers; never estimate or calculate one, and null for any not shown; ingredients is the ingredient list shown for it, copied as written, "" when there is none. per: "portion" when they are for one serving or piece, "100g" per 100 g or 100 ml, "total" for the whole recipe or package.',
     `- title: the dish's short everyday name in ${language}, without the site name and without adjectives like "best" or "easy".`,
-    '- servings: the number of servings the recipe makes, as the recipe states it (for "makes 4 portions", 4). A range takes its lower number. 0 when it does not say; never invent one.',
+    '- servings: the number of servings the recipe makes, as the recipe states it (for "makes 4 portions", 4; for "about 75 toffees" or "ca 75 st", 75). A range takes its lower number. 0 when it does not say; never invent one.',
+    '- servingsArePieces: true when that number counts separate pieces one picks up and eats (toffees, cookies, buns, pralines, meatballs, "st"), not portions of a meal.',
     `- ingredients: for the WHOLE recipe, each with a name in ${language} as a food composition database would list it (e.g. "pasta, cooked", "olive oil", "cream 13% fat") and its weight in grams. Convert every unit (dl, msk, tsk, cups, pieces, cloves) to grams using the usual density or size of that food. Use exactly the quantities the recipe gives and never adjust them.`,
     '  Name and weigh each ingredient in the state it has in the FINISHED dish. Dry rice or pasta that is boiled in the recipe is listed as the boiled food at its boiled weight, so that the listed grams add up to the weight of the finished dish. An ingredient that is only a garnish "to taste" with no amount gets a small typical amount. Leave out water that is only used for boiling and drained, and anything inedible.',
     'Answer with JSON only, matching the schema.',
@@ -482,11 +483,12 @@ export const RECIPE_SCHEMA = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['found', 'title', 'servings', 'ingredients', 'readyMade', 'servingGrams', 'nutrition', 'recipeImages'],
+    required: ['found', 'title', 'servings', 'servingsArePieces', 'ingredients', 'readyMade', 'servingGrams', 'nutrition', 'recipeImages'],
     properties: {
       found: { type: 'boolean' },
       title: { type: 'string' },
       servings: { type: 'number' },
+      servingsArePieces: { type: 'boolean' },
       readyMade: { type: 'boolean' },
       servingGrams: { type: 'number' },
       nutrition: STATED,

@@ -462,7 +462,7 @@ export function parseRecipeReading(json: unknown): RecipeReading | undefined {
   if (!title || (!ingredients.length && !nutrition)) return undefined;
   return {
     title,
-    ...(finite(json.servings) && json.servings > 0 ? { servings: Math.min(100, json.servings) } : {}),
+    ...(finite(json.servings) && json.servings > 0 ? { servings: Math.min(1000, json.servings), ...(json.servingsArePieces === true ? { inPieces: true } : {}) } : {}),
     ingredients,
     ...(json.readyMade === true ? { readyMade: true } : {}),
     ...(finite(json.servingGrams) && json.servingGrams > 0 && json.servingGrams <= 3000 ? { servingGrams: json.servingGrams } : {}),

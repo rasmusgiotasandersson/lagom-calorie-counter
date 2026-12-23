@@ -251,6 +251,8 @@ export interface RecipeReading {
   /** How many servings the recipe makes, when it says so. */
   readonly servings?: number;
   readonly ingredients: readonly { readonly name: string; readonly grams: number }[];
+  /** The servings are pieces (75 toffees), so one is counted as a piece. */
+  readonly inPieces?: boolean;
   /** A finished product sold by the serving (a restaurant's burger), not something cooked: eaten by the whole, so a photo does not set its amount. */
   readonly readyMade?: boolean;
   /** The reader's estimate of what one serving weighs, for when there are no ingredients to add up. */

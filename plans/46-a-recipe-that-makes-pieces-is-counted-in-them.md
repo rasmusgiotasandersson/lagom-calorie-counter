@@ -8,3 +8,4 @@ The recipe reader says whether what the recipe makes is pieces, and then one of 
 
 ## Outcome
 
+Built as planned (2026-12-23). Tried on the real reader ($0.0013 of a $0.05 cap): a toffee recipe that says "Ca 75 st" gave 75 pieces, a soup for 4 gave portions. A recipe already saved or already read for a meal keeps being counted as before. Not tried on a phone.
