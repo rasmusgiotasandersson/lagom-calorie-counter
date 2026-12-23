@@ -109,11 +109,11 @@ describe('units', () => {
     s = editorReducer(s, { type: 'setBase', id: 'a', grams: 350, kind: 'portion' });
     expect(built(s).items[0]!.unit).toEqual({ kind: 'portion', grams: 350 });
   });
-  it('switches between pieces and portions without changing the amount', () => {
+  it('switches between pieces and portions without changing the count or what one weighs', () => {
     let s = editorReducer(initialState([toEditItem(pieces(18))]), { type: 'setUnit', id: 'a', kind: 'portion' });
-    expect([s.items[0]!.unitKind, s.items[0]!.baseGrams, s.items[0]!.item.grams]).toEqual(['portion', 18, 18]);
+    expect([s.items[0]!.unitKind, s.items[0]!.baseGrams, s.items[0]!.item.grams]).toEqual(['portion', 9, 18]);
     s = editorReducer(s, { type: 'setUnit', id: 'a', kind: 'piece' });
-    expect([s.items[0]!.unitKind, s.items[0]!.baseGrams, s.items[0]!.item.grams]).toEqual(['piece', 18, 18]);
+    expect([s.items[0]!.unitKind, s.items[0]!.baseGrams, s.items[0]!.item.grams]).toEqual(['piece', 9, 18]);
   });
 
   it('typed grams become the step of a single food, and not of a dish', () => {

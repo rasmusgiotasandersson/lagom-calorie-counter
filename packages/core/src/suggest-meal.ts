@@ -661,6 +661,14 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       const grams = r.amountFrom === 'stated' ? item.grams : Math.round(r.pieces * known * 10) / 10;
       return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: known } } };
     }
+    // The words counted pieces of what the recipe makes (four of 75 toffees): counted in those, not in its servings.
+    if (recipe && i === recipeAt && item.ref?.kind === 'recipe' && r.pieces !== undefined && r.pieces > 0) {
+      const serving = recipe.servings !== undefined && recipe.servings > 0 ? recipeServingGrams(recipe) : undefined;
+      const usesServing = r.amountFrom !== 'stated' && serving !== undefined && holds(i, serving, item);
+      const piece = Math.round((usesServing ? serving : item.grams / r.pieces) * 10) / 10;
+      const grams = usesServing ? Math.round(r.pieces * serving * 10) / 10 : item.grams;
+      return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: piece } } };
+    }
     if (recipe && i === recipeAt && recipe.servings !== undefined && recipe.servings > 0 && item.ref?.kind === 'recipe') {
       return { ...s, item: { ...item, unit: { kind: 'portion' as const, grams: recipeServingGrams(recipe) } } };
     }

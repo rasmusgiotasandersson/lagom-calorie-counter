@@ -381,6 +381,13 @@ describe('units: what one step of an amount is', () => {
     expect(judged.items[0]!.item).toMatchObject({ ref: { foodId: 'product:9' }, grams: 16, unit: { kind: 'piece', grams: 8 } });
   });
 
+  it('counts a recipe\'s dish in the pieces the words count, not in its servings', async () => {
+    const toffee = { title: 'kolor', servings: 75, ingredients: [{ name: 'kokt potatis', grams: 433 }] };
+    const recall = { async recall() { return { modelId: 'v', usage, items: [{ name: 'kolor', grams: 24, confidence: 1, kind: 'composite' as const, amountFrom: 'words' as const, pieces: 4, range: { low: 20, high: 28 } }] }; } };
+    const s = await suggestFromRecall({ ...deps(), recall }, { text: 'fyra kolor', images: [], locale: 'sv', hints: [] }, {}, toffee);
+    expect(s.items[0]!.item).toMatchObject({ grams: 23.2, unit: { kind: 'piece', grams: 5.8 } });
+  });
+
   it('keeps the model\'s own weight when a known piece weight falls outside its range, unless the product is standardized', async () => {
     const bun = { name: 'kaffe', grams: 70, pieces: 1, repeats: 1, amountFrom: 'words' };
     const items = (await run([

@@ -37,9 +37,9 @@ export type EditorAction =
   | { type: 'multiply'; id: string; factor: number }
   /** Set what one step is, e.g. a whole package (a piece, the default) or a dish's ingredient total (a portion). */
   | { type: 'setBase'; id: string; grams: number; kind?: 'piece' | 'portion' }
-  /** Set the weight of one piece: the count stays (served grams over the old weight) and the amount follows. */
+  /** Set the weight of one piece or portion: the count stays (served grams over the old weight) and the amount follows. */
   | { type: 'setPiece'; id: string; grams: number }
-  /** Count the item in pieces (one is the amount it has now, until its weight is set) or in portions of that amount. */
+  /** Call what is counted pieces or portions. */
   | { type: 'setUnit'; id: string; kind: 'piece' | 'portion' }
   | { type: 'remove'; id: string }
   | { type: 'add'; item: MealItem; unsized?: boolean }
@@ -92,10 +92,11 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     case 'setLabel':
       return update(state, action.id, (e) => ({ ...e, item: { ...e.item, label: action.label } }));
     case 'setGrams':
-      // Grams typed for a single food become its portion, so that − and + step by what was typed. A dish keeps its
-      // plate or serving as the step, and a piece keeps its weight.
+      // While a single food counts as one, grams typed are what one weighs, so that − and + step by them. Otherwise,
+      // and for a dish (its plate or serving), one keeps its weight and the count follows.
       return update(state, action.id, (e) => {
-        const step = e.unitKind === 'portion' && e.kind === 'primitive' && sanitizeGrams(action.grams) > 0;
+        const one = Math.abs(servedGrams(e.item) - e.baseGrams) < 0.05;
+        const step = one && e.kind === 'primitive' && sanitizeGrams(action.grams) > 0;
         return { ...e, touched: true, ...(step ? { baseGrams: action.grams } : {}), item: withAmount(e.item, action.grams, e.share) };
       });
     case 'multiply':
@@ -107,12 +108,13 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
         const grams = sanitizeGrams(action.grams);
         if (!(grams > 0)) return e;
         const count = e.baseGrams > 0 ? servedGrams(e.item) / e.baseGrams : 1;
-        return { ...e, touched: true, pieceSet: true, baseGrams: grams, unitKind: 'piece', item: withAmount(e.item, Math.round(count * grams * 10) / 10, e.share) };
+        return { ...e, touched: true, ...(e.unitKind === 'piece' ? { pieceSet: true } : {}), baseGrams: grams, item: withAmount(e.item, Math.round(count * grams * 10) / 10, e.share) };
       });
     case 'setUnit':
       return update(state, action.id, (e) => {
         const { pieceSet: _, ...rest } = e;
-        return { ...rest, touched: true, unitKind: action.kind, baseGrams: servedGrams(e.item) };
+        // Only the word changes: the count and what one weighs are the same thing under either.
+        return { ...rest, touched: true, unitKind: action.kind };
       });
     case 'remove':
       return { items: state.items.filter((e) => e.item.id !== action.id) };

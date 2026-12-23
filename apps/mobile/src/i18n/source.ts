@@ -55,10 +55,6 @@ export const source = {
     text: 'Weight of one piece',
     note: 'Screen-reader label of the small number field that holds the weight of one piece (biscuit, slice) on a food item counted in pieces; the user can correct it, e.g. to 4,5 g. Not shown on screen. Max 28 characters.',
   },
-  'portion.summary.portion': {
-    text: '= {{amount}} {{unit}} · {{kcal}} kcal',
-    note: 'Summary on the same row as the portion stepper, after "portions": what the whole count amounts to in weight and energy, e.g. "= 350 g · 480 kcal". {{amount}} and {{kcal}} are numbers already formatted for the active locale; {{unit}} is g or ml. Keep the "=" and the middle dot, max 30 characters.',
-  },
   'portion.less.piece': {
     text: 'One piece less',
     note: 'Screen-reader label of the minus button in the stepper on a food item counted in pieces; it lowers the number of pieces. Not shown on screen. Max 24 characters.',
@@ -82,6 +78,10 @@ export const source = {
   'portion.count.field': {
     text: 'Number of portions',
     note: 'Screen-reader label of the number field in the portion stepper on a food item. The field takes decimals and fractions such as 1,5 or 1/2. Not shown on screen. Max 28 characters.',
+  },
+  'portion.weight.field': {
+    text: 'Weight of one portion',
+    note: 'Screen-reader label of the small number field that holds the weight of one portion of a food item counted in portions; the user can correct it. Not shown on screen. Max 28 characters.',
   },
   'portion.grams': {
     text: 'grams',

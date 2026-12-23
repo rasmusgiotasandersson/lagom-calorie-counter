@@ -203,12 +203,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, sizing
   const piece = edit.unitKind === 'piece';
   const unit = product?.basis === 'ml' ? 'ml' : 'g';
   const servedKcal = kcal !== undefined && leftover && item.grams > 0 ? (kcal * shown) / item.grams : kcal;
-  const summary =
-    servedKcal === undefined
-      ? undefined
-      : piece
-        ? t('portion.summary.piece.suffix', { amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) })
-        : t('portion.summary.portion', { amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) });
+  const summary = servedKcal === undefined ? undefined : t('portion.summary.piece.suffix', { amount: fmtGrams(shown), unit, kcal: fmtKcal(servedKcal) });
 
   return (
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
@@ -250,15 +245,13 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, sizing
         <View style={[styles.rowTop, { flexWrap: 'wrap' }]}>
           <PortionStepper count={shown / edit.baseGrams} piece={piece} onChange={(factor) => dispatch({ type: 'multiply', id: item.id, factor })} />
           <Text style={{ color: c.muted }}>{t(piece ? 'portion.count.pieces' : 'portion.count')}</Text>
-          {summary && piece ? (
+          {summary ? (
             // "à [25] g = …" moves to the next line as one group, so the unit never leaves its field.
             <View style={[styles.rowTop, { flexShrink: 1 }]}>
               <Text style={{ color: c.muted }}>{t('portion.summary.piece.prefix')}</Text>
-              <GramsField small grams={edit.baseGrams} label={t('portion.piece.weight.field')} onChange={(g) => dispatch({ type: 'setPiece', id: item.id, grams: g })} />
+              <GramsField small grams={edit.baseGrams} label={t(piece ? 'portion.piece.weight.field' : 'portion.weight.field')} onChange={(g) => dispatch({ type: 'setPiece', id: item.id, grams: g })} />
               <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text>
             </View>
-          ) : summary ? (
-            <Text style={{ color: c.muted, flexShrink: 1 }}>{summary}</Text>
           ) : null}
         </View>
       ) : null}

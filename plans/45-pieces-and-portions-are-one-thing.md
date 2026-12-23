@@ -12,3 +12,4 @@ One row for both: count, unit word, weight of one, total. Switching the word cha
 
 ## Outcome
 
+Built as planned (2026-12-23), with no change to what is stored. The portion summary text of its own is gone, and a portion's weight has its screen-reader label (translations reviewed, $0.0056). A weight set on portions is not taught to a product as its piece weight. The toffee logging was saved as one portion of 24 g; the resolution reproduced from the model's answers gives 5.8 g servings, so the one portion most likely came from switching the word, which then reset the count. All tests pass; not tried on a phone.

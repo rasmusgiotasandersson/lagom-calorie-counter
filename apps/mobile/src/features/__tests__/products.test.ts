@@ -23,7 +23,8 @@ describe('products', () => {
     expect(productsToSave(initialState([toEditItem({ ...item, ref: { kind: 'food', foodId: 'lmv:1' } })]), choices, new Map(), 9, new Map())).toEqual([]);
   });
   it('teaches the product the weight of one piece the user set', () => {
-    let state = editorReducer(initialState([toEditItem(item)]), { type: 'setPiece', id: 'a', grams: 4.5 });
+    const counted = { ...item, unit: { kind: 'piece' as const, grams: 5 } };
+    let state = editorReducer(initialState([toEditItem(counted)]), { type: 'setPiece', id: 'a', grams: 4.5 });
     expect(productsToSave(state, new Map(), new Map([[p.id, p]]), 9, new Map())[0]).toMatchObject({ id: p.id, pieceGrams: 4.5 });
     state = initialState([toEditItem(item)]);
     expect(productsToSave(state, new Map(), new Map([[p.id, p]]), 9, new Map())[0]).not.toHaveProperty('pieceGrams');
