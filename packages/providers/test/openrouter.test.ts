@@ -112,8 +112,8 @@ describe('prompts', () => {
     const earlier = { now: 'now', meals: [{ when: 'yesterday 12:00', text: 'julkalendergodis', items: [{ item: item('Bülow Lakrids', 10) }] }], usual };
     const withWords = recognitionUserText([], 'pepparkaka', earlier);
     expect(withWords).toContain('Meal A, yesterday 12:00 (they wrote: "julkalendergodis"): A1 Bülow Lakrids 10 g');
-    expect(withWords).toContain('U1 Annas Pepparkakor, usually 9 g, 14 times\n');
-    expect(withWords).toContain('U2 Bülow Lakrids, usually 10 g, 5 times, when they wrote "julkalendergodis", "jul \'x\'"');
+    expect(withWords).toContain('U1 Annas Pepparkakor, 14 times\n');
+    expect(withWords).toContain('U2 Bülow Lakrids, 5 times, when they wrote "julkalendergodis", "jul \'x\'"');
     expect(withWords).toContain('Read their words the way someone who knows their habits would');
     expect(withWords).toContain('In the photo, when a food you see matches');
     expect(withWords).toContain('For every other item, repeats is "".');
@@ -180,7 +180,10 @@ describe('prompts', () => {
       { item: item('Lasagne', 300, { kind: 'portion', grams: 300 }), count: 2, words: [] },
     ];
     const earlier = { now: 'now', meals: [{ when: 'yesterday 12:00', items: [{ item: item('Annas Pepparkakor', 18, unit) }, { item: item('Lasagne', 300) }] }], usual };
-    const text = recognitionUserText([], 'pepparkaka', earlier);
+    const text = recallUserText('pepparkaka', [], earlier);
+    // With a photo the model gets no usual weight to copy.
+    expect(recognitionUserText([], 'pepparkaka', earlier)).toContain('U1 Annas Pepparkakor, 14 times');
+    expect(recallUserText('pepparkaka', [], earlier, undefined, undefined, 1)).toContain('U1 Annas Pepparkakor, 14 times');
     expect(text).toContain('A1 Annas Pepparkakor 18 g (2 pieces)');
     expect(text).toContain('A2 Lasagne 300 g');
     expect(text).not.toContain('A2 Lasagne 300 g (');

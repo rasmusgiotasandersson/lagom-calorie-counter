@@ -105,7 +105,7 @@ function usualAmount(item: Parameters<typeof piecesOf>[0]): string {
  * referring back to one ("en till skorpa") can be answered with the item itself (only with words), and what they usually
  * have and the dishes they have saved as recipes, so that "pepparkaka" means the gingerbread they always log, and a photo of it is named the same. Empty without any.
  */
-export function earlierText(earlier: Earlier | undefined, withWords: boolean): string[] {
+export function earlierText(earlier: Earlier | undefined, withWords: boolean, withPhoto = false): string[] {
   if (!hasEarlier(earlier, withWords)) return [];
   const labels = earlierLabels(earlier);
   const out: string[] = [];
@@ -125,14 +125,14 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
   if (usual.length) {
     out.push(
       'What the person usually has, most often first, with how many times and in their own words:',
-      ...usual.map((u, i) => `U${i + 1} ${u.item.label}, ${usualAmount(u.item)}, ${u.count} times${u.words.length ? `, when they wrote ${u.words.map(quoted).join(', ')}` : ''}`),
+      ...usual.map((u, i) => `U${i + 1} ${u.item.label}${withPhoto ? '' : `, ${usualAmount(u.item)}`}, ${u.count} times${u.words.length ? `, when they wrote ${u.words.map(quoted).join(', ')}` : ''}`),
     );
     if (withWords) {
       out.push(
         'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean what those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give, or its usual weight when they give none. For an item counted in pieces, grams is the number of pieces times its piece weight, unless the photo shows otherwise or it is something baked, cooked or cut, whose size differs from one maker to the next: then judge it. Words that say otherwise win. A brand, chain, maker or shop they name is never an item of another one, however often they have that item: a chain\'s fries are not the frozen fries they buy, and repeats is "". So too when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
       );
     }
-    out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, but judge the weight from the photo: the listed weight is no evidence of how big this one is.');
+    out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, and judge the weight from the photo.');
   }
   const saved = earlier.saved ?? [];
   if (saved.length) {
@@ -152,7 +152,7 @@ export const recipeTitleText = (title: string, whole?: { readonly grams: number;
   `The dish was made from the recipe ${quoted(title)}. List it as exactly one composite item named exactly ${quoted(title)}, with kind composite, and judge its weight like any other food; everything else on the plate is listed as usual.`;
 
 export function recognitionUserText(hints: readonly string[], note?: string, earlier?: Earlier, recipeTitle?: string): string {
-  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`] : []), ...earlierText(earlier, !!note), ...(recipeTitle ? [recipeTitleText(recipeTitle)] : [])];
+  const ask = ['Estimate the food in this photo.', ...(note ? [`The person's note about it: ${note}`] : []), ...earlierText(earlier, !!note, true), ...(recipeTitle ? [recipeTitleText(recipeTitle)] : [])];
   if (hints.length === 0) return ask.join('\n');
   return [
     ...ask,
@@ -208,10 +208,10 @@ export function recallSystemPrompt(locale: Locale): string {
   ].join('\n');
 }
 
-export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier, recipeTitle?: string, recipeWhole?: Parameters<typeof recipeTitleText>[1]): string {
+export function recallUserText(text: string, hints: readonly string[], earlier?: Earlier, recipeTitle?: string, recipeWhole?: Parameters<typeof recipeTitleText>[1], photos = 0): string {
   return [
     `What the person wrote:\n${text.trim() || '(no text, see the photos)'}`,
-    ...(hasEarlier(earlier, text.trim() !== '') ? [earlierText(earlier, text.trim() !== '').join('\n')] : []),
+    ...(hasEarlier(earlier, text.trim() !== '') ? [earlierText(earlier, text.trim() !== '', photos > 0).join('\n')] : []),
     ...(recipeTitle ? [recipeTitleText(recipeTitle, recipeWhole)] : []),
     ...(hints.length ? [`For reference, the person often logs: ${hints.join('; ')}. These are hints for naming only.`] : []),
   ].join('\n\n');

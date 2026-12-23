@@ -7,3 +7,7 @@ Scope: project
 ## How it will be checked
 
 Tests of the prompt's text. What the model estimates from a photo without the number shows on the phone.
+
+## Outcome
+
+Built as planned (2026-12-23): `earlierText` leaves the weights out of the usual items when the request has a photo, in recognition and in recall with pictures. Weights of recent meals (sent only with words) and of saved recipes are still listed. Not tried against the real model: no photo of the food is kept, so the phone shows it.

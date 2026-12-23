@@ -219,7 +219,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: [recallSystemPrompt(request.locale), ...(request.findRecipe ? [FIND_RECIPE_RULE] : [])].join('\n') },
-        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier, request.recipeTitle, request.recipeWhole) }, ...(request.findRecipe && request.images.length > 1 ? numberedParts(request.images) : request.images.map(imagePart))] },
+        { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier, request.recipeTitle, request.recipeWhole, request.images.length) }, ...(request.findRecipe && request.images.length > 1 ? numberedParts(request.images) : request.images.map(imagePart))] },
       ],
       itemSchema('food_recall', { amountFrom: true, packages: true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true }),
     );
