@@ -32,7 +32,9 @@ Your meals and weigh-ins are stored on the phone, with no account and no server 
 
 ## Get it running
 
-**Closed beta, Android phones for now.** The easiest way in is to ask: [open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) saying you would like to try it, or write to me on [LinkedIn](https://www.linkedin.com/in/rasmusanderssongbg/), and you will get an install link and a key for the AI service the app uses, set up for you. Access is handed out a few people at a time, in the order people ask. If you would rather not wait, or want to set up the key yourself, the step-by-step guide for building and running it on your own is [INSTALL.md](INSTALL.md), including how to get your own key.
+You can start today with a key of your own for the AI service: make a free account at OpenRouter, add a few dollars of credit (a meal costs about a fifth of a cent, so it lasts), and follow the step-by-step guide, [INSTALL.md](INSTALL.md). It takes about twenty minutes the first time, on Android, and an AI agent such as Claude Code or Codex can follow the guide for you. The guide shows how to get the key too.
+
+**Stuck, or would rather not do it alone?** [Open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) or write to me on [LinkedIn](https://www.linkedin.com/in/rasmusanderssongbg/) and I will help you get started: where it helps I can send you an install link for the Android app and a key set up for you.
 
 ## Where it stands
 

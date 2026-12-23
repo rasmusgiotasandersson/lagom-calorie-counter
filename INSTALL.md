@@ -1,6 +1,6 @@
 # Install Lagom Calorie Counter
 
-**The easier way:** [open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) and ask for access to the beta; you get an install link and a key, and can skip this whole guide. The rest of this page is for building and running it yourself.
+**Stuck, or would rather not do it alone?** [Open an issue](https://github.com/rasmusgiotasandersson/lagom-calorie-counter/issues/new) or write to me on [LinkedIn](https://www.linkedin.com/in/rasmusanderssongbg/) and I will help you get started; where it helps I can send you an install link for the Android app and a key set up for you. The rest of this page is for building and running it yourself.
 
 There is no app-store release yet, so for now you run Lagom from its source code on your computer and open it on your phone through a free app called Expo Go. It takes about twenty minutes the first time. (If you would rather not do it yourself, open an AI agent such as Claude Code or Codex in the downloaded folder and ask it to follow this guide for you.)
 
