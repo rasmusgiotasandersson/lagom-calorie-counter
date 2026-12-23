@@ -42,7 +42,9 @@ export const STATED_RULES = [
 ];
 
 export const PIECES_RULE =
-  '- pieces: how many separate pieces the amount is when the food is naturally counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.';
+  '- pieces: how many separate pieces the amount is when the food is naturally counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.\n' +
+  '- gramsLow and gramsHigh: the least and the most all of it could plausibly weigh, by what you see and read. A weight listed from before does not narrow it for anything whose size differs between makers.\n' +
+  '- standard: true only for a factory-made product whose every piece weighs the same (a named packaged biscuit, bar or slice). false for anything baked, cooked or cut in a bakery, café or home, also when they have had it before.';
 
 /** With a note the prompt gains rules for using it; without one it is exactly the prompt the benchmark measured. */
 export function recognitionSystemPrompt(locale: Locale, withNote = false, withPackages = false): string {
@@ -127,10 +129,10 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean): s
     );
     if (withWords) {
       out.push(
-        'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean what those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give, or its usual weight when they give none. For an item counted in pieces, grams is the number of pieces times its piece weight, unless the photo shows otherwise. Words that say otherwise win. A brand, chain, maker or shop they name is never an item of another one, however often they have that item: a chain\'s fries are not the frozen fries they buy, and repeats is "". So too when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
+        'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean what those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give, or its usual weight when they give none. For an item counted in pieces, grams is the number of pieces times its piece weight, unless the photo shows otherwise or it is something baked, cooked or cut, whose size differs from one maker to the next: then judge it. Words that say otherwise win. A brand, chain, maker or shop they name is never an item of another one, however often they have that item: a chain\'s fries are not the frozen fries they buy, and repeats is "". So too when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
       );
     }
-    out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, but judge the weight from the photo.');
+    out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, but judge the weight from the photo: the listed weight is no evidence of how big this one is.');
   }
   const saved = earlier.saved ?? [];
   if (saved.length) {
@@ -245,6 +247,9 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     ...(add.packages ? PACKAGE_FIELDS : {}),
     ...(add.repeats ? { repeats: { type: 'string' } } : {}),
     pieces: { type: 'number' },
+    gramsLow: { type: 'number' },
+    gramsHigh: { type: 'number' },
+    standard: { type: 'boolean' },
   };
   return {
     name,

@@ -378,6 +378,21 @@ describe('units: what one step of an amount is', () => {
     expect(withProduct.items[0]!.item).toMatchObject({ ref: { foodId: 'product:9' }, grams: 9, unit: { kind: 'piece', grams: 4.5 } });
   });
 
+  it('keeps the model\'s own weight when a known piece weight falls outside its range, unless the product is standardized', async () => {
+    const bun = { name: 'kaffe', grams: 70, pieces: 1, repeats: 1, amountFrom: 'words' };
+    const items = (await run([
+      { ...bun, range: { low: 55, high: 85 } },
+      { ...bun, range: { low: 55, high: 120 } },
+      { ...bun, range: { low: 55, high: 85 }, standard: true },
+      { ...bun, pieces: undefined, range: { low: 55, high: 85 } },
+    ], true)).items.map((i) => i.item);
+    // 70 g by words, with the range scaled like the estimate; the earlier piece weighed 100 g.
+    expect(items[0]).toMatchObject({ grams: 70, unit: { kind: 'piece', grams: 70 } });
+    expect(items[1]).toMatchObject({ grams: 100, unit: { kind: 'piece', grams: 100 } });
+    expect(items[2]).toMatchObject({ grams: 100, unit: { kind: 'piece', grams: 100 } });
+    expect(items[3]!.unit).toEqual({ kind: 'portion', grams: items[3]!.grams });
+  });
+
   it('measures the unit on the final grams, after the correction', async () => {
     const s = await suggestMeal(deps({ vision: { modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ name: 'kokt potatis', grams: 100, confidence: 1, kind: 'primitive', pieces: 2 }] }; } } }), request);
     expect(s.items[0]!.item).toMatchObject({ grams: 112, unit: { kind: 'piece', grams: 56 } });

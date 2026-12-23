@@ -492,6 +492,19 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     return f === undefined ? item : { ...item, grams: Math.round(item.suggested.grams * f) };
   };
 
+  /**
+   * Whether a piece weight known from before (an earlier item, a product) holds for this one. It does for a
+   * standardized product; otherwise only when it gives a weight the model itself finds plausible, since the same kind
+   * of bake says nothing about its size. The model's range is scaled as its estimate was (corrections, learned factor).
+   */
+  const holds = (i: number, pieceGrams: number, item: MealItem): boolean => {
+    const r = recognition.items[i]!;
+    if (r.standard || !r.range) return true;
+    const scale = item.grams / r.grams;
+    const total = (r.pieces ?? r.pack?.count ?? 1) * pieceGrams;
+    return total >= r.range.low * scale && total <= r.range.high * scale;
+  };
+
   /** The one item that takes the recipe's ingredients: the first composite named exactly by its title (the model was told it). */
   const recipeTitle = recipe?.title.trim().toLowerCase();
   let recipeAt: number | undefined;
@@ -531,7 +544,7 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
       }
       const from = repeats !== undefined ? before[repeats - 1] : undefined;
       if (!from && !pack && own) {
-        const grams = r.amountFrom !== 'stated' && own.pieceGrams !== undefined ? Math.round(count * own.pieceGrams) : item.grams;
+        const grams = r.amountFrom !== 'stated' && own.pieceGrams !== undefined && holds(i, own.pieceGrams, learn(item, i)) ? Math.round(count * own.pieceGrams) : item.grams;
         return { done: { item: { ...item, grams, ref: { kind: 'food', foodId: own.id } }, kind: 'primitive', candidates: [], products: [own] } };
       }
       if (from) {
@@ -640,14 +653,15 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     const repeatedUnit = r.repeats !== undefined ? before[r.repeats - 1]?.item.unit : undefined;
     const ref = item.ref;
     const known = repeatedUnit?.kind === 'piece' ? repeatedUnit.grams : ref?.kind === 'food' ? productById.get(ref.foodId)?.pieceGrams : undefined;
-    if (known !== undefined && known > 0 && r.pieces !== undefined && r.pieces > 0 && item.grams > 0) {
+    const fits = known !== undefined && known > 0 && item.grams > 0 && holds(i, known, item);
+    if (fits && r.pieces !== undefined && r.pieces > 0) {
       const grams = r.amountFrom === 'stated' ? item.grams : Math.round(r.pieces * known * 10) / 10;
       return { ...s, item: { ...item, grams, unit: { kind: 'piece' as const, grams: known } } };
     }
     if (recipe && i === recipeAt && recipe.servings !== undefined && recipe.servings > 0 && item.ref?.kind === 'recipe') {
       return { ...s, item: { ...item, unit: { kind: 'portion' as const, grams: recipeServingGrams(recipe) } } };
     }
-    const unit = unitFor(item.grams, r, repeatedUnit);
+    const unit = unitFor(item.grams, r, fits ? repeatedUnit : undefined);
     return { ...s, item: unit ? { ...item, unit } : item };
   });
 

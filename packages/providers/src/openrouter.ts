@@ -350,6 +350,8 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
       kind: it.kind === 'composite' ? 'composite' : 'primitive',
       ...(it.amountFrom === 'photo' || it.amountFrom === 'words' || it.amountFrom === 'stated' ? { amountFrom: it.amountFrom } : {}),
       ...(finite(it.pieces) && it.pieces > 0 ? { pieces: it.pieces } : {}),
+      ...(finite(it.gramsLow) && finite(it.gramsHigh) && it.gramsLow > 0 && it.gramsHigh >= it.gramsLow ? { range: { low: it.gramsLow, high: it.gramsHigh } } : {}),
+      ...(it.standard === true ? { standard: true } : {}),
       ...repeatOf(it.repeats, labels),
       ...parsePackage(it),
       ...(stated.has(i + 1) ? { stated: stated.get(i + 1)! } : {}),

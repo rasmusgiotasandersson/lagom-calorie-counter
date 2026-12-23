@@ -28,6 +28,10 @@ export interface RecognizedItem {
   readonly pack?: PackageReading;
   /** How many separate pieces the amount is, for food that is counted (biscuits, slices, eggs, packages); absent when it is not counted that way. */
   readonly pieces?: number;
+  /** The lowest and highest `grams` could plausibly be, by what the model saw and read. */
+  readonly range?: { readonly low: number; readonly high: number };
+  /** A factory-made product whose every piece weighs the same, so a known piece weight holds for it. */
+  readonly standard?: boolean;
   /** The user's words refer back to this earlier item ("en till skorpa"): its number in the request's `earlier`, from 1. */
   readonly repeats?: number;
   /** Nutrition values the user gave for it. They are logged as they stand, in place of any database food or estimate. */

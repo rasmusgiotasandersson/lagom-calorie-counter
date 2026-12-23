@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-23** · Rasmus · A piece weight known from before is used only when it lies within the range the model estimates, or the food is clearly the same standardized product. Why: every bakery and home baker has its own size, so the same kind of bake says nothing about the weight. → spec.md, Remembering amounts
+
 - **2026-12-22** · Rasmus, on Claude's proposal · Everything can be done at any time on the meal screen, but only what is needed shows: inputs fold once there are items, photos are chosen in a sheet, hint texts are gone. Why: showing every control at once confused even Rasmus, who had asked for the one flow. → spec.md, Core user flow
 
 - **2026-12-22** · Rasmus, on Claude's report · A photo taken with the camera in the app is kept for 48 hours even when no meal is saved. Why: the point of the row of recent photos is to get back a picture already taken, and it is gone after the same short time as other photos. → spec.md, Core user flow
