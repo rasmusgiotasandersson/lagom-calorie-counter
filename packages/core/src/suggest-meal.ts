@@ -494,12 +494,15 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
 
   /**
    * Whether a piece weight known from before (an earlier item, a product) holds for this one. It does for a
-   * standardized product; otherwise only when it gives a weight the model itself finds plausible, since the same kind
-   * of bake says nothing about its size. The model's range is scaled as its estimate was (corrections, learned factor).
+   * standardized product. Otherwise never with a photo, which says more about this one's size than any earlier one;
+   * without one it is the best there is, unless it gives a weight the model finds implausible ("a big one"). The
+   * model's range is scaled as its estimate was (corrections, learned factor).
    */
   const holds = (i: number, pieceGrams: number, item: MealItem): boolean => {
     const r = recognition.items[i]!;
-    if (r.standard || !r.range) return true;
+    if (r.standard) return true;
+    if (purpose === 'recognize') return false;
+    if (!r.range) return true;
     const scale = item.grams / r.grams;
     const total = (r.pieces ?? r.pack?.count ?? 1) * pieceGrams;
     return total >= r.range.low * scale && total <= r.range.high * scale;

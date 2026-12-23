@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-23** · Rasmus · With a photo, only a standardized product keeps a known size; without one, the known size is used. Why: a Snickers is always the same, while cooked food, fruit and cakes are judged better from the picture and no size can be hard-coded. → spec.md, Remembering amounts
+
 - **2026-12-23** · Rasmus · The model estimates every amount; a food or ingredient the user adds is estimated from the photo too. Why: a fixed starting value put 100 g of cheese on a family member's sandwich. → spec.md, Core user flow
 
 - **2026-12-23** · Rasmus · Today has one button, Log, in place of take a photo, choose, scan and write. Why: they all led to the same meal screen, and choosing a photo from Today missed the photos the app keeps. → spec.md, Core user flow

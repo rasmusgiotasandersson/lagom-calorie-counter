@@ -9,3 +9,7 @@ So a piece weight known from before (an earlier item, a product) replaces the es
 ## How it will be checked
 
 Tests of the resolution, with and without a photo.
+
+## Outcome
+
+Built as planned (2026-12-23): `holds` gives a known piece weight to a photographed item only when the model calls it standardized. The weights of recent meals, listed when a photo comes with words, are unchanged in the prompt. This does not change the soup: there the model itself answered 450 g both times, with nothing known to copy.

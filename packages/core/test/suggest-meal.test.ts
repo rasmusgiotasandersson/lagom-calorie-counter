@@ -367,15 +367,18 @@ describe('units: what one step of an amount is', () => {
     expect(coffee!.grams).toBe(300);
   });
 
-  it('a known weight of one piece wins over the model\'s: the repeated item\'s, else the product\'s; a stated amount stays', async () => {
+  it('a known weight of one piece wins over the model\'s from words; a stated amount stays, and from a photo only a standardized product\'s holds', async () => {
     const s = await run([{ name: 'kaffe', grams: 300, pieces: 2, repeats: 1, amountFrom: 'photo' }, { name: 'kaffe', grams: 450, pieces: 3, repeats: 1, amountFrom: 'stated' }], true);
     expect(s.items[0]!.item).toMatchObject({ grams: 200, unit: { kind: 'piece', grams: 100 } });
     expect(s.items[1]!.item).toMatchObject({ grams: 450, unit: { kind: 'piece', grams: 100 } });
     const pepparkaka: Product = { id: 'product:9', name: 'Annas pepparkakor', basis: 'g', pieceGrams: 4.5, per100g: { ENERC_KCAL: 450 }, source: 'label', aliases: [], createdAt: 1, updatedAt: 1 };
     const products = { own: async () => [pepparkaka], source: { search: async () => [], byBarcode: async () => undefined } };
-    const vision = (pieces?: number) => ({ modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ name: 'pepparkaka', grams: 14, confidence: 1, kind: 'primitive' as const, pack: { product: 'Annas pepparkakor', showsLabel: false }, ...(pieces ? { pieces } : {}) }] }; } });
-    const withProduct = await suggestMeal(deps({ vision: vision(2), products }), request);
+    const vision = (pieces?: number, standard?: boolean) => ({ modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ ...(standard ? { standard } : {}), name: 'pepparkaka', grams: 14, confidence: 1, kind: 'primitive' as const, pack: { product: 'Annas pepparkakor', showsLabel: false }, ...(pieces ? { pieces } : {}) }] }; } });
+    const withProduct = await suggestMeal(deps({ vision: vision(2, true), products }), request);
     expect(withProduct.items[0]!.item).toMatchObject({ ref: { foodId: 'product:9' }, grams: 9, unit: { kind: 'piece', grams: 4.5 } });
+    // Not standardized: the photo's weight stands, though the model gave no range to test the known one against.
+    const judged = await suggestMeal(deps({ vision: vision(2), products }), request);
+    expect(judged.items[0]!.item).toMatchObject({ ref: { foodId: 'product:9' }, grams: 16, unit: { kind: 'piece', grams: 8 } });
   });
 
   it('keeps the model\'s own weight when a known piece weight falls outside its range, unless the product is standardized', async () => {
