@@ -53,3 +53,7 @@ Built as proposed on 2026-12-22, with (b) for the photos (Rasmus). Not yet tried
 ### After trying it (2026-12-22)
 
 Rasmus found the screen confusing, "a whole cockpit of controls", with no need for it to be more complicated than before. The first version had read "never lose a control" as "show them all". Now a new meal is a text field, Photo, Scan and Estimate; photos are chosen in a sheet; once there are items the inputs fold to one line; the hint texts are gone and the day is one line. The food rows are unchanged. Not seen on a screen by the agent.
+
+## One button on Today (2026-12-23)
+
+Rasmus: with one meal screen, Today needs one button, "Log", not take a photo, choose, scan and write. "Choose photo" there opened the phone's gallery, which does not hold the photos taken in the app; the meal screen offers them. Without a key, Scan barcode stays as before.
