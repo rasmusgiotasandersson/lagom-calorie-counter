@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #42 With a photo, the model is given no earlier weights (agent). → [plan](plans/42-no-earlier-weights-with-a-photo.md)
 
 ## Next
 
