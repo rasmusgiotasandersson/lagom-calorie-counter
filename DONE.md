@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-23** · Done · #42 With a photo, the model is given no earlier weights (agent). → [plan](plans/42-no-earlier-weights-with-a-photo.md)
 - **2026-12-23** · Done · #41 A known piece weight never overrides what the model judges (agent). → [plan](plans/41-a-known-piece-weight-never-overrides-the-estimate.md)
 - **2026-12-22** · Done · #37 A backup can be saved on the phone (Claude). → [plan](plans/37-save-a-backup-on-the-phone.md)
 - **2026-12-21** · Done · #24 Before publishing: decide whether the aggregate figures from Rasmus's own weigh-ins stay in the plan pages, and check that the bundled Nutrition5k photos and food database may be redistributed (Rasmus). → [plan](plans/24-before-publishing-decide-whether-the-aggregate.md)
