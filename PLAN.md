@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #41 A known piece weight never overrides what the model judges (agent). → [plan](plans/41-a-known-piece-weight-never-overrides-the-estimate.md)
-
 ## Next
 
 ## Waiting on
