@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-23** · Done · #45 Pieces and portions are one thing with a unit word (agent). → [plan](plans/45-pieces-and-portions-are-one-thing.md)
 - **2026-12-23** · Done · #44 With a photo, only a standardized product keeps a known size (agent). → [plan](plans/44-with-a-photo-only-standardized-products-keep-a-known-size.md)
 - **2026-12-23** · Done · #43 An added food's amount is estimated by the model (agent). → [plan](plans/43-added-items-are-sized-by-the-model.md)
 - **2026-12-23** · Done · #42 With a photo, the model is given no earlier weights (agent). → [plan](plans/42-no-earlier-weights-with-a-photo.md)
