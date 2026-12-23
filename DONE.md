@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-23** · Done · #43 An added food's amount is estimated by the model (agent). → [plan](plans/43-added-items-are-sized-by-the-model.md)
 - **2026-12-23** · Done · #42 With a photo, the model is given no earlier weights (agent). → [plan](plans/42-no-earlier-weights-with-a-photo.md)
 - **2026-12-23** · Done · #41 A known piece weight never overrides what the model judges (agent). → [plan](plans/41-a-known-piece-weight-never-overrides-the-estimate.md)
 - **2026-12-22** · Done · #37 A backup can be saved on the phone (Claude). → [plan](plans/37-save-a-backup-on-the-phone.md)

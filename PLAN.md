@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #43 An added food's amount is estimated by the model (agent). → [plan](plans/43-added-items-are-sized-by-the-model.md)
-
 ## Next
 
 ## Waiting on
