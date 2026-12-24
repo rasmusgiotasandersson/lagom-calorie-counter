@@ -228,3 +228,14 @@ describe('the whole meal', () => {
     expect(answered(typed, [], 'Gröt')).toMatchObject({ title: 'Frukost' });
   });
 });
+
+describe('an item added by hand', () => {
+  it('waits for the model through the choice of its food, and takes its amount and unit', () => {
+    let s = editorReducer(initialState(), { type: 'add', item: manualItem('n'), unsized: true });
+    s = editorReducer(s, { type: 'link', id: 'n', ref: { kind: 'food', foodId: 'lmv:1' }, label: 'Matfettsblandning' });
+    expect(s.items[0]!.unsized).toBe(true);
+    s = editorReducer(s, { type: 'sized', id: 'n', grams: 10, unit: { kind: 'portion', grams: 5 } });
+    expect(s.items[0]!.item.grams).toBe(10);
+    expect(s.items[0]!.baseGrams).toBe(5);
+  });
+});

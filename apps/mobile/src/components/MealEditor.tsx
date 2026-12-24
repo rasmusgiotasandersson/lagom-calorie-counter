@@ -127,7 +127,8 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
 
   const addItem = () => {
     const item = manualItem(newId());
-    dispatch({ type: 'add', item });
+    // Its amount is the model's to estimate once it has a food; without a key the starting amount stays.
+    dispatch({ type: 'add', item, unsized: true });
     setPicking({ id: item.id, query: '' });
   };
 

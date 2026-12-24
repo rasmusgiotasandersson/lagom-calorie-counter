@@ -12,3 +12,7 @@ Reported by Rasmus (in chat): a spread added by hand starts at 100 g. The practi
 ## Checked by
 
 Unit test of the editor and a live trial with a stated spend cap.
+
+## Outcome
+
+The add button never asked the model (only dish ingredients and scanned products did), so its 100 g stood; it does now. Both prompts say what the unit is for spreads, toppings and sliced cheese. Live trial, words only ($0.0036 of a $0.02 cap): a spread 5 g, mustard 5 g, cheese 2 slices of 10 g, meatballs 150 g, milk 250 g. Not tried with a photo or on a phone.
