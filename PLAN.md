@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #48 A meal has a name and an amount of its own (agent). → [plan](plans/48-a-meal-has-a-name-and-an-amount-of-its-own.md)
+
 ## Next
 
 ## Waiting on
@@ -14,4 +16,4 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Later
 
-- #11 Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027; on 2026-12-14 there were just over two), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/1-calibration-by-maximum-likelihood.md#outcome)
+- #11 Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/1-calibration-by-maximum-likelihood.md#outcome)
