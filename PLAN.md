@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #49 An item added by hand gets the model's amount and a practical unit (agent). → [plan](plans/49-an-item-added-by-hand-gets-the-models-amount-and-a-practical-unit.md)
-
 ## Next
 
 ## Waiting on
