@@ -161,7 +161,7 @@ export default function Today() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ color: c.muted }}>{formatDate(m.eatenAt, { timeStyle: 'short' })}</Text>
                 <Text style={{ color: c.text }} numberOfLines={2}>
-                  {m.items.length === 0 ? t('meal.noItems') : m.items.map((i) => i.label).join(', ')}
+                  {m.items.length === 0 ? t('meal.noItems') : (m.items.length > 1 && m.title) || m.items.map((i) => i.label).join(', ')}
                 </Text>
               </View>
               <Text style={{ color: c.text, fontWeight: '700' }}>{t('kcal.value', { kcal: fmt0(mt.kcal) })}</Text>

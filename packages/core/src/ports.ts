@@ -139,6 +139,8 @@ export interface RecipeFound {
 
 export interface RecognitionResult {
   readonly items: readonly RecognizedItem[];
+  /** What the meal as a whole is called; absent for a single item. */
+  readonly title?: string;
   /** Only when asked for (`findRecipe`) and there is one. */
   readonly recipeFound?: RecipeFound;
   readonly modelId: string;

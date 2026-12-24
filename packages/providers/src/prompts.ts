@@ -69,6 +69,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
         ]
       : []),
     ...(withNote || withPackages ? [PIECES_RULE] : []),
+    mealNameRule(language),
     ...(withPackages ? PACKAGE_RULES : []),
     ...(withNote || withPackages ? STATED_RULES : []),
     'Answer with JSON only, matching the schema.',
@@ -162,14 +163,19 @@ export function recognitionUserText(hints: readonly string[], note?: string, ear
   ].join('\n');
 }
 
+/** Added to the prompts that read a meal. */
+export const mealNameRule = (language: string): string =>
+  `- mealName (once, beside the items): what a person would call this meal as a whole, a few words in ${language}, as said at home or written on a menu: bread with its toppings is named as that sandwich, a plate by its main dish and what it comes with. "" when there is only one item.`;
+
 export const RECOGNITION_SCHEMA = {
   name: 'food_recognition',
   strict: true,
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['items'],
+    required: ['mealName', 'items'],
     properties: {
+      mealName: { type: 'string' },
       items: {
         type: 'array',
         items: {
@@ -203,6 +209,7 @@ export function recallSystemPrompt(locale: Locale): string {
     '',
     'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
     PIECES_RULE,
+    mealNameRule(language),
     ...PACKAGE_RULES,
     ...STATED_RULES,
     'Answer with JSON only, matching the schema.',
@@ -259,8 +266,8 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['items', 'nutrition', ...(add.findRecipe ? ['recipe'] : [])],
-      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED, ...(add.findRecipe ? { recipe: RECIPE_FOUND } : {}) },
+      required: ['mealName', 'items', 'nutrition', ...(add.findRecipe ? ['recipe'] : [])],
+      properties: { mealName: { type: 'string' }, items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED, ...(add.findRecipe ? { recipe: RECIPE_FOUND } : {}) },
     },
   };
 }

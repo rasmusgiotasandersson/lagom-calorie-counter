@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { earlierItems, earlierLabels } from '@scc/core';
-import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseAmount, amountUserText, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseMealName, parseAmount, amountUserText, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -325,5 +325,13 @@ describe('the amount of an added food', () => {
     expect(parseAmount({ grams: 25, stated: false })).toEqual({ grams: 25, stated: false });
     expect(parseAmount({ grams: 0, stated: true })).toEqual({ stated: true });
     expect(() => parseAmount('x')).toThrow(ProviderError);
+  });
+});
+
+describe('parseMealName', () => {
+  it('takes the trimmed name, and none when it is empty or missing', () => {
+    expect(parseMealName({ mealName: ' Skinkmacka ', items: [] })).toEqual({ title: 'Skinkmacka' });
+    expect(parseMealName({ mealName: '', items: [] })).toEqual({});
+    expect(parseMealName({ items: [] })).toEqual({});
   });
 });

@@ -13,6 +13,8 @@ interface MealRow {
   day: string;
   model_id: string | null;
   text: string | null;
+  title: string | null;
+  portions: number | null;
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
@@ -122,6 +124,8 @@ function toMeal(r: MealRow, items: readonly MealItem[]): Meal {
     updatedAt: r.updated_at,
     ...(r.model_id !== null ? { modelId: r.model_id } : {}),
     ...(r.text !== null ? { text: r.text } : {}),
+    ...(r.title !== null ? { title: r.title } : {}),
+    ...(r.portions !== null ? { portions: r.portions } : {}),
     ...(r.deleted_at !== null ? { deletedAt: r.deleted_at } : {}),
   };
 }
@@ -187,10 +191,11 @@ export class SqlAppData implements AppData {
       for (const p of products) await upsertProduct(tx, p);
 
       await tx.run(
-        `INSERT INTO meals (id, eaten_at, day, model_id, text, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO meals (id, eaten_at, day, model_id, text, title, portions, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET eaten_at = excluded.eaten_at, day = excluded.day, model_id = excluded.model_id, text = excluded.text,
+           title = excluded.title, portions = excluded.portions,
            updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-        [meal.id, meal.eatenAt, meal.day, meal.modelId ?? null, meal.text ?? null, meal.createdAt, meal.updatedAt, meal.deletedAt ?? null],
+        [meal.id, meal.eatenAt, meal.day, meal.modelId ?? null, meal.text ?? null, meal.title ?? null, meal.portions ?? null, meal.createdAt, meal.updatedAt, meal.deletedAt ?? null],
       );
       await tx.run('DELETE FROM meal_items WHERE meal_id = ?', [meal.id]);
       let position = 0;

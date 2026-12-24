@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MealItem, Recipe } from '@scc/core';
-import { buildMeal, editorReducer, initialState, manualItem, needsRematch, referencedRecipes, toEditItem, withAmount } from '../editor';
+import { answered, buildMeal, editorReducer, initialState, manualItem, needsRematch, referencedRecipes, toEditItem, withAmount } from '../editor';
 
 const item = (id: string, grams: number, label = id): MealItem => ({ id, label, grams, via: 'live', loggedAt: 1 });
 const start = () => initialState([toEditItem(item('a', 100)), toEditItem(item('b', 40))]);
@@ -199,5 +199,32 @@ describe('an item added by hand, waiting for the model', () => {
     const s = editorReducer(added, { type: 'sized', id: 'a' });
     expect(s.items[0]!.item.grams).toBe(100);
     expect(s.items[0]!.unsized).toBeUndefined();
+  });
+});
+
+describe('the whole meal', () => {
+  const amounts = (s: ReturnType<typeof start>) => s.items.map((e) => e.item.grams);
+  it('scales every item by the change in count, and back again', () => {
+    let s = editorReducer(initialState([toEditItem(item('a', 33)), toEditItem(item('b', 5))]), { type: 'scaleMeal', portions: 0.5 });
+    expect(amounts(s)).toEqual([16.5, 2.5]);
+    expect(s.items.map((e) => e.baseGrams)).toEqual([33, 5]);
+    s = editorReducer(s, { type: 'scaleMeal', portions: 2 });
+    expect(amounts(s)).toEqual([66, 10]);
+    expect(editorReducer(s, { type: 'scaleMeal', portions: 0 })).toBe(s);
+    expect(amounts(editorReducer(s, { type: 'scaleMeal', portions: 1 }))).toEqual([33, 5]);
+  });
+  it('keeps the name and count through item edits and saves them', () => {
+    let s = editorReducer(start(), { type: 'setTitle', title: ' Skinkmacka ' });
+    s = editorReducer(s, { type: 'scaleMeal', portions: 2 });
+    s = editorReducer(s, { type: 'setGrams', id: 'a', grams: 10 });
+    s = editorReducer(s, { type: 'remove', id: 'b' });
+    const saved = buildMeal({ id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 1, day: '2026-12-24', items: [] }, s, 2, 'x');
+    expect(saved).toMatchObject({ title: 'Skinkmacka', portions: 2 });
+    expect(initialState([], saved)).toMatchObject({ title: 'Skinkmacka', portions: 2 });
+  });
+  it('takes the name from a new answer unless the person has typed one', () => {
+    expect(answered(initialState([], { title: 'Macka', portions: 2 }), [], 'Gröt')).toEqual({ items: [], title: 'Gröt' });
+    const typed = editorReducer(start(), { type: 'setTitle', title: 'Frukost' });
+    expect(answered(typed, [], 'Gröt')).toMatchObject({ title: 'Frukost' });
   });
 });

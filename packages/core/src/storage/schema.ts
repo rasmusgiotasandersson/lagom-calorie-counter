@@ -265,6 +265,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   -- before this was recorded, and on those not completed yet.
   ALTER TABLE products ADD COLUMN completed_from TEXT;
   `,
+  `
+  -- What the meal as a whole is called, and how many of it was logged (1 when null).
+  ALTER TABLE meals ADD COLUMN title TEXT;
+  ALTER TABLE meals ADD COLUMN portions REAL;
+  `,
 ];
 
 /** Migrations still to run for a database at `currentVersion` (its PRAGMA user_version). */

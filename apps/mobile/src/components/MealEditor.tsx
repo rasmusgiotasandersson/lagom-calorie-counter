@@ -134,6 +134,7 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
   return (
     <View style={{ gap: spacing.md }}>
       <Text style={[styles.heading, { color: c.text }]}>{t('items.heading')}</Text>
+      {state.items.length > 1 ? <WholeMeal state={state} dispatch={dispatch} /> : null}
       {state.items.map((e) => (
         <ItemRow
           key={e.item.id}
@@ -158,6 +159,35 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
       {children}
       <PhotoSheet request={products.asking && products.asking.from !== PICKER ? products.asking : null} />
       <FoodPicker visible={picking !== null} initialQuery={picking?.query ?? ''} foods={foods} onPick={pick} onPickProduct={pickProduct} readPackage={(hint) => products.readPackage(hint)} asking={products.asking?.from === PICKER ? products.asking : null} onClose={() => setPicking(null)} />
+    </View>
+  );
+}
+
+/** The meal as one thing: what it is called, and how many of it, which scales every item. */
+function WholeMeal({ state, dispatch }: { state: EditorState; dispatch: Dispatch<EditorAction> }) {
+  const { t } = useTranslation();
+  const c = useTheme();
+  const count = state.portions ?? 1;
+  const total = state.items.reduce((sum, e) => sum + (e.item.servedGrams ?? e.item.grams), 0);
+  return (
+    <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
+      <TextInput
+        value={state.title ?? ''}
+        onChangeText={(title) => dispatch({ type: 'setTitle', title })}
+        placeholder={t('meal.name')}
+        accessibilityLabel={t('meal.name')}
+        placeholderTextColor={c.placeholder}
+        multiline
+        style={[styles.title, { color: c.text, borderColor: c.border, backgroundColor: c.inputBg }]}
+      />
+      <Text style={{ color: c.muted }}>{t('meal.whole')}</Text>
+      <View style={[styles.rowTop, { flexWrap: 'wrap' }]}>
+        <PortionStepper count={count} piece={false} onChange={(portions) => dispatch({ type: 'scaleMeal', portions })} />
+        <View style={styles.rowTop}>
+          <GramsField small grams={Math.round(total * 10) / 10} label={t('meal.whole.weight')} onChange={(g) => total > 0 && g > 0 && dispatch({ type: 'scaleMeal', portions: (count * g) / total })} />
+          <Text style={{ color: c.muted }}>{t('portion.grams')}</Text>
+        </View>
+      </View>
     </View>
   );
 }
@@ -455,6 +485,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius, padding: spacing.md, gap: spacing.sm },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   label: { flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16 },
+  title: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 18, fontWeight: '600' },
   remove: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   grams: { width: 84, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16, textAlign: 'right' },
   gramsSmall: { width: 64, minHeight: TOUCH, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.sm, fontSize: 16, textAlign: 'right' },

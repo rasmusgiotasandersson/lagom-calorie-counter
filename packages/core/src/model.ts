@@ -100,6 +100,10 @@ export interface Meal extends RecordMeta {
   readonly items: readonly MealItem[];
   /** The model that produced the suggestion, if any. */
   readonly modelId?: string;
+  /** What the meal as a whole is called, such as a sandwich with its toppings; from the model or the user. */
+  readonly title?: string;
+  /** How many of the whole meal this is, set with the meal's own stepper; 1 when absent. The items' amounts include it. */
+  readonly portions?: number;
   /** The user's own words for the meal as last used for recognition (not the generated corrections); absent when none. */
   readonly text?: string;
 }

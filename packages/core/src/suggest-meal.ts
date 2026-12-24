@@ -67,6 +67,8 @@ export interface SuggestedItem {
 
 export interface MealSuggestion {
   readonly items: readonly SuggestedItem[];
+  /** What the meal as a whole is called; only for two or more items. */
+  readonly title?: string;
   /** New recipes for composite dishes; save them together with the meal. */
   readonly recipes: readonly Recipe[];
   /** Foods estimated by the model for names no food fitted (source "estimate"); items and recipes may point at them. */
@@ -681,7 +683,7 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     return { ...s, item: unit ? { ...item, unit } : item };
   });
 
-  return { items: withUnits, recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
+  return { items: withUnits, ...(recognition.title && withUnits.length > 1 ? { title: recognition.title } : {}), recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
 }
 
 /**

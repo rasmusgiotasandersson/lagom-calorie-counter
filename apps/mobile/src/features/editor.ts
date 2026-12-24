@@ -30,6 +30,12 @@ export interface EditItem {
 
 export interface EditorState {
   readonly items: readonly EditItem[];
+  /** The meal's name, from the model or typed. */
+  readonly title?: string;
+  /** The person typed the name, so a new answer does not replace it. */
+  readonly titled?: boolean;
+  /** How many of the whole meal is logged; 1 when absent. */
+  readonly portions?: number;
 }
 
 export type EditorAction =
@@ -42,6 +48,9 @@ export type EditorAction =
   /** Set the weight of one piece or portion: the count stays (served grams over the old weight) and the amount follows. */
   | { type: 'setPiece'; id: string; grams: number }
   | { type: 'remove'; id: string }
+  | { type: 'setTitle'; title: string }
+  /** Change how many of the whole meal it is: every item's amount changes by the same factor. */
+  | { type: 'scaleMeal'; portions: number }
   | { type: 'add'; item: MealItem; unsized?: boolean }
   /** The model's amount for an added item; ignored once the person has set one. Without `grams`, none is coming. */
   | { type: 'sized'; id: string; grams?: number; suggested?: MealItem['suggested']; unit?: MealItem['unit'] }
@@ -54,7 +63,17 @@ export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'pr
   return { item, baseGrams: item.unit?.grams ?? servedGrams(item), unitKind: item.unit?.kind ?? 'portion', share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind, touched };
 }
 
-export const initialState = (items: readonly EditItem[] = []): EditorState => ({ items });
+export const initialState = (items: readonly EditItem[] = [], meal: Pick<Meal, 'title' | 'portions'> = {}): EditorState => ({
+  items,
+  ...(meal.title ? { title: meal.title } : {}),
+  ...(meal.portions ? { portions: meal.portions } : {}),
+});
+
+/** A new answer in place of the items: it names the meal unless the person has, and counts it as one. */
+export const answered = (state: EditorState, items: readonly EditItem[], title: string | undefined): EditorState => {
+  const kept = state.titled ? state.title : (title ?? state.title);
+  return { items, ...(kept !== undefined ? { title: kept } : {}), ...(state.titled ? { titled: true } : {}) };
+};
 
 /** Grams must be finite and non-negative (core's scaleTo throws otherwise). */
 export function sanitizeGrams(grams: number): number {
@@ -74,6 +93,7 @@ export function withAmount(item: MealItem, amount: number, share = eatenShare(it
 }
 
 const update = (state: EditorState, id: string, fn: (e: EditItem) => EditItem): EditorState => ({
+  ...state,
   items: state.items.map((e) => (e.item.id === id ? fn(e) : e)),
 });
 
@@ -110,9 +130,17 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
         return { ...e, touched: true, ...(e.unitKind === 'piece' ? { pieceSet: true } : {}), baseGrams: grams, item: withAmount(e.item, Math.round(count * grams * 10) / 10, e.share) };
       });
     case 'remove':
-      return { items: state.items.filter((e) => e.item.id !== action.id) };
+      return { ...state, items: state.items.filter((e) => e.item.id !== action.id) };
     case 'add':
-      return { items: [...state.items, { ...toEditItem(action.item), ...(action.item.unit ? {} : { open: true }), ...(action.unsized ? { unsized: true } : {}) }] };
+      return { ...state, items: [...state.items, { ...toEditItem(action.item), ...(action.item.unit ? {} : { open: true }), ...(action.unsized ? { unsized: true } : {}) }] };
+    case 'setTitle':
+      return { ...state, title: action.title, titled: true };
+    case 'scaleMeal': {
+      if (!(sanitizeGrams(action.portions) > 0)) return state;
+      const factor = action.portions / (state.portions ?? 1);
+      // Kept to a thousandth, so that stepping there and back gives the same amounts.
+      return { ...state, portions: action.portions, items: state.items.map((e) => ({ ...sized(e), touched: true, item: withAmount(e.item, Math.round(servedGrams(e.item) * factor * 1000) / 1000, e.share) })) };
+    }
     case 'sized':
       return update(state, action.id, (e) => {
         if (!e.unsized) return e;
@@ -173,8 +201,12 @@ export const manualItem = (id: string, label = '', grams = 100, now = Date.now()
 
 /** The meal to save from the edited state. Labels are trimmed; items with an empty label fall back to `fallbackLabel`. */
 export function buildMeal(base: Meal, state: EditorState, now: number, fallbackLabel: string): Meal {
+  const { title: _, portions: __, ...rest } = base;
+  const title = state.title?.trim();
   return {
-    ...base,
+    ...rest,
+    ...(title ? { title } : {}),
+    ...(state.portions !== undefined && state.portions !== 1 ? { portions: state.portions } : {}),
     updatedAt: now,
     items: state.items.map((e) => {
       const { unit: _, ...item } = e.item;

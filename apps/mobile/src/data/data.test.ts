@@ -81,6 +81,14 @@ describe('meals', () => {
     expect(await ctx.data.getRecipes(['r1', 'nope'])).toEqual(new Map([['r1', recipe]]));
   });
 
+  it('keeps the name and count of the whole meal', async () => {
+    const named = meal({ title: 'Skinkmacka', portions: 1.5 });
+    await ctx.data.saveMeal(named, [recipe]);
+    expect(await ctx.data.getMeal('m1')).toEqual(named);
+    await ctx.data.saveMeal(meal(), []);
+    expect(await ctx.data.getMeal('m1')).toEqual(meal());
+  });
+
   it('lists saved recipes newest first, without deleted ones, up to a limit, with their ingredients', async () => {
     const mk = (id: string, updatedAt: number, over: Partial<Recipe> = {}): Recipe => ({ ...recipe, id, updatedAt, ...over });
     await ctx.data.saveMeal(meal({ items: [] }), [mk('a', 10), mk('b', 30), mk('c', 20), mk('d', 40, { deletedAt: 50 }), mk('e', 30)]);

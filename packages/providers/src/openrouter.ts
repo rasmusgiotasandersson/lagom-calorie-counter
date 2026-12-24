@@ -156,7 +156,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       note || request.packages || earlier || request.findRecipe ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true }) : RECOGNITION_SCHEMA,
     );
     const recipeFound = request.findRecipe ? parseRecipeFound(json, 1 + (request.more?.length ?? 0)) : undefined;
-    return { items: parseRecognition(json, earlier), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
+    return { items: parseRecognition(json, earlier), ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
   }
 
   async decompose(request: DecompositionRequest): Promise<DecompositionResult> {
@@ -235,7 +235,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       return { ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: from };
     });
     const recipeFound = request.findRecipe ? parseRecipeFound(json, request.images.length) : undefined;
-    return { items, ...(recipeFound ? { recipeFound } : {}), modelId, usage };
+    return { items, ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
   }
 
   async readLabel(request: { readonly images: readonly ImageInput[]; readonly locale: Locale }): Promise<LabelResult> {
@@ -351,6 +351,11 @@ export function parseJsonContent(content: string): unknown {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+export function parseMealName(json: unknown): { title?: string } {
+  const name = isObj(json) && typeof json.mealName === 'string' ? json.mealName.trim() : '';
+  return name ? { title: name.slice(0, 80) } : {};
+}
 
 /** Validate and clamp; drop items that cannot be used rather than failing the whole photo. */
 export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedItem[] {

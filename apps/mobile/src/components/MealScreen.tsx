@@ -110,7 +110,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
       const [l, source] = await Promise.all([loadLookup(data, [m]), loadSource(m.id)]);
       setDay(m.day);
       setLookup(l);
-      load({ type: 'reset', state: initialState(m.items.map((i) => toEditItem(i, 'primitive', source?.touched.includes(i.id) ?? false))) });
+      load({ type: 'reset', state: initialState(m.items.map((i) => toEditItem(i, 'primitive', source?.touched.includes(i.id) ?? false)), m) });
       // With the photos gone, what is there stays, and new words or photos add to it.
       loadInputs({
         source,

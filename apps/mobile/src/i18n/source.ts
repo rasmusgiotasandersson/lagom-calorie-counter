@@ -359,6 +359,18 @@ export const source = {
     text: 'Delete meal',
     note: 'Destructive button on the meal screen that removes the saved meal from the food log. Imperative, max 20 characters.',
   },
+  'meal.name': {
+    text: 'Name of the meal',
+    note: 'Placeholder in the field at the top of a meal of several foods, where its name is shown and typed (such as "ham sandwich"). Max 25 characters.',
+  },
+  'meal.whole': {
+    text: 'The whole meal',
+    note: 'Caption above the minus/plus stepper that changes how many of the whole meal were eaten, scaling every food in it at once. Max 25 characters.',
+  },
+  'meal.whole.weight': {
+    text: 'Weight of the whole meal in grams',
+    note: 'Screen reader label of the number field with the total weight of the meal.',
+  },
   'meal.saveFailed': {
     text: 'Could not save the meal. Try again.',
     note: 'Error shown when saving a meal to the on-device database fails. Short, neutral. One line.',

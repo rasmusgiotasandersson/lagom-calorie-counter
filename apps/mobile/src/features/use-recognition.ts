@@ -7,7 +7,7 @@ import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
 import { detailsOf } from './capture';
-import type { EditorAction, EditorState } from './editor';
+import { answered, type EditorAction, type EditorState } from './editor';
 import { loadEarlier } from './earlier';
 import type { PendingPhoto } from './pending-photo';
 import { useReadRecipe } from './use-recipe';
@@ -240,7 +240,7 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
       }
       await apply(suggestion);
       const items = mergeRecognized(latest.current, suggestion.items, fixed);
-      dispatch({ type: 'reset', state: { items } });
+      dispatch({ type: 'reset', state: answered(latest.current, items, suggestion.title) });
       setKnown(items.filter((e) => !isOwn(e, fixed)).map((e) => e.item.label));
     } catch (e) {
       console.warn('Recognition failed:', e); // the message shown is generic; the dev log tells which

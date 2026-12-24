@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-24** · Rasmus · A meal has a name ("skinkmacka") and an amount that can be stepped as a whole, not only item by item. Why: a list of ingredients is not what was eaten, and changing how much means changing every row. → spec.md, Core user flow
+
 - **2026-12-23** · Rasmus · The model settles pieces or portions, with no switch in the app; a portion is the producer's serving, else a usual helping. Why: a switch that only renames confuses, and a portion that is just whatever was on the plate means nothing. → spec.md, Core user flow
 
 - **2026-12-23** · Rasmus · Pieces and portions are one thing, a count times what one weighs, with the word saved. Why: two ways of counting the same thing behaved differently and lost a count of four toffees. → spec.md, Core user flow
