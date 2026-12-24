@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #48 A meal has a name and an amount of its own (agent). → [plan](plans/48-a-meal-has-a-name-and-an-amount-of-its-own.md)
-
 ## Next
 
 ## Waiting on
