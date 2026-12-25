@@ -583,6 +583,66 @@ export const source = {
     text: 'Weight & energy needs',
     note: 'Button on the home screen that opens the screen with weigh-ins, the weight trend and the estimate of the user\'s daily energy needs. A noun phrase, not imperative. Max 26 characters.',
   },
+  'history.open': {
+    text: 'Calorie history',
+    note: "Button on the home screen that opens the chart of calories eaten per day over time. A noun phrase, not imperative. Max 26 characters.",
+  },
+  'history.title': {
+    text: 'Calorie history',
+    note: "Title of the screen with the chart of calories eaten per day over time. Max 20 characters.",
+  },
+  'history.range.weeks': {
+    text: '2 weeks',
+    note: "Chip selecting the period the calorie chart covers. Max 12 characters.",
+  },
+  'history.range.month': {
+    text: '1 month',
+    note: "Chip selecting the period the calorie chart covers (30 days). Max 12 characters.",
+  },
+  'history.range.quarter': {
+    text: '3 months',
+    note: "Chip selecting the period the calorie chart covers (90 days). Max 12 characters.",
+  },
+  'history.average': {
+    text: '{{kcal}} kcal a day on average',
+    note: "Heading above the calorie chart: the mean intake per day in the chosen period. One line.",
+  },
+  'history.average.days': {
+    text: 'Days ticked complete: {{days}}',
+    note: "Under the average: how many days it is computed from, those the user ticked as fully logged.",
+  },
+  'history.average.none': {
+    text: 'No day in this period is ticked as complete, so there is no average.',
+    note: "Shown instead of the average when the period has no day the user ticked as fully logged.",
+  },
+  'history.day': {
+    text: '{{date}}: {{kcal}} kcal',
+    note: "The figures of the day selected in the calorie chart.",
+  },
+  'history.day.target': {
+    text: '{{date}}: {{kcal}} kcal, target {{target}}',
+    note: "The figures of the selected day, with the daily calorie target it had.",
+  },
+  'history.day.none': {
+    text: '{{date}}: nothing logged',
+    note: "The selected day in the calorie chart has no meals.",
+  },
+  'history.legend.intake': {
+    text: 'Eaten',
+    note: "Legend of the calorie chart: bars of days ticked as fully logged. Max 20 characters.",
+  },
+  'history.legend.incomplete': {
+    text: 'Not ticked complete',
+    note: "Legend of the calorie chart: faded bars of days not ticked as fully logged, which the average leaves out. Max 26 characters.",
+  },
+  'history.legend.target': {
+    text: 'Daily target',
+    note: "Legend of the calorie chart: the line showing each day's calorie target. Max 20 characters.",
+  },
+  'history.legend.average': {
+    text: 'Average',
+    note: "Legend of the calorie chart: the dashed line at the average intake of the period. Max 20 characters.",
+  },
   'weight.log': {
     text: 'Log weight',
     note: 'Button that opens the weight screen where the user enters a weigh-in (a measurement of body weight). Imperative, max 18 characters.',

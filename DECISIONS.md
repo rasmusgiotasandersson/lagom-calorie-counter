@@ -6,6 +6,9 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-25** · Rasmus · Intake history is shown as daily bars against the daily target, with an average line. Why: seeing how days compare with the target over time. → spec.md, Calorie history
+- **2026-12-25** · agent alone · The average is one figure for the chosen period, over days ticked complete only. Why: an unfinished day would pull it down, and calibration leaves such days out too. → spec.md, Calorie history
+
 - **2026-12-24** · Rasmus · The unit of a spread is a thin layer on a slice of bread (about 5 g), of cheese one thin slice. Why: a unit is only practical if it is the amount one adds at a time. → spec.md, Core user flow
 
 - **2026-12-24** · Rasmus · A meal has a name ("skinkmacka") and an amount that can be stepped as a whole, not only item by item. Why: a list of ingredients is not what was eaten, and changing how much means changing every row. → spec.md, Core user flow

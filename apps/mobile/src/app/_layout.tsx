@@ -90,6 +90,7 @@ function Screens() {
         <Stack.Screen name="feedback" options={{ title: t('feedback.title') }} />
         <Stack.Screen name="leftovers" options={{ title: t('leftovers.title') }} />
         <Stack.Screen name="profile" options={{ title: t('profile.title') }} />
+        <Stack.Screen name="history" options={{ title: t('history.title') }} />
         <Stack.Screen name="weight" options={{ title: t('weight.title') }} />
         <Stack.Screen name="week/[start]" options={{ title: t('week.title') }} />
       </Stack>

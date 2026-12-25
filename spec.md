@@ -166,6 +166,10 @@ People log food in their native language, so localization is built in from the f
 - A morning weigh-in belongs to the day that has just started, and reflects what was eaten up to the day before.
 - A day can be ticked as complete from its evening onwards, with no deadline. The morning after, the app offers to tick the day before if it is still unchecked.
 
+### Calorie history
+
+A screen of its own, opened from Today (2026-12-25): a bar for each day's intake over two weeks, a month or three months, the daily target that day was steered by as a stepped line, and the period's average as a dashed line. Only days ticked as complete count in the average, as in the calibration; the other days' bars are faded. Tapping a day shows its figures. Days of the baseline period have no target.
+
 ### Day completion
 
 - Each day has a checkbox, "everything I ate and drank is logged", unchecked until the user ticks it. Only a checked day's total counts as that day's intake in the calibration. The rule is opt-in: silence never counts as a complete day.

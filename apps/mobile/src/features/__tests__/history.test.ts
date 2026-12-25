@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import type { DayIntake } from '@scc/core';
+import { historyOf, targetFor } from '../history';
+
+const day = (kcal: number, complete: boolean): DayIntake => ({ kcal, complete });
+const intake = new Map([
+  ['2026-12-21', day(2000, true)],
+  ['2026-12-22', day(700, false)],
+  ['2026-12-23', day(2400, true)],
+]);
+
+describe('historyOf', () => {
+  it('lists every day of the period, from the first day at the earliest, and averages the complete ones', () => {
+    const h = historyOf({ today: '2026-12-24', firstDay: '2026-12-21', length: 14, intake, targetOf: () => 2500 });
+    expect(h.days.map((d) => d.kcal)).toEqual([2000, 700, 2400, undefined]);
+    expect(h.days.map((d) => d.complete)).toEqual([true, false, true, false]);
+    expect(h).toMatchObject({ average: 2200, completeDays: 2, max: 2500 });
+  });
+  it('cuts the period to its length, and has no average without a complete day', () => {
+    const h = historyOf({ today: '2026-12-24', firstDay: '2026-12-01', length: 3, intake: new Map(), targetOf: () => undefined });
+    expect(h.days.map((d) => d.day)).toEqual(['2026-12-22', '2026-12-23', '2026-12-24']);
+    expect(h).toMatchObject({ average: undefined, max: 0 });
+  });
+});
+
+describe('targetFor', () => {
+  // 2026-12-14 and 2026-12-21 are Mondays.
+  const of = targetFor(new Map([['2026-12-22', 2300]]), new Map([['2026-12-14', 2000], ['2026-12-21', 2100]]), 1, '2026-12-21');
+  it("takes the day's own target, else its week's, and none during the baseline", () => {
+    expect(of('2026-12-22')).toBe(2300);
+    expect(of('2026-12-23')).toBe(2100);
+    expect(of('2026-12-20')).toBeUndefined();
+  });
+});

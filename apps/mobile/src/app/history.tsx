@@ -1,0 +1,107 @@
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { addDays, weekOf, type LocalDay } from '@scc/core';
+import { useData } from '../data';
+import { Card } from '../components/Card';
+import { Chip } from '../components/Chip';
+import { HistoryChart } from '../components/HistoryChart';
+import { spacing, useTheme } from '../components/theme';
+import { historyOf, historyStart, targetFor } from '../features/history';
+import { loadHome, type HomeData } from '../features/plan';
+import { formatDay, formatNumber } from '../i18n';
+
+const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
+
+const PERIODS = [
+  { days: 14, label: 'history.range.weeks' },
+  { days: 30, label: 'history.range.month' },
+  { days: 90, label: 'history.range.quarter' },
+] as const;
+const LONGEST = 90;
+
+interface Loaded {
+  readonly home: HomeData;
+  readonly targetOf: (day: LocalDay) => number | undefined;
+}
+
+export default function HistoryScreen() {
+  const { t } = useTranslation();
+  const c = useTheme();
+  const data = useData();
+  const insets = useSafeAreaInsets();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [length, setLength] = useState<number>(PERIODS[0].days);
+  /** The day tapped; today until one is. */
+  const [picked, setPicked] = useState<LocalDay | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let stale = false;
+      void (async () => {
+        const home = await loadHome(data, Date.now());
+        const from = historyStart(home.today, home.firstDay, LONGEST);
+        const weeks: LocalDay[] = [];
+        for (let w = weekOf(from, home.prefs.weekStart)[0]!; w <= home.today; w = addDays(w, 7)) weeks.push(w);
+        const [perDay, saved] = await Promise.all([data.dayTargets(from, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
+        const perWeek = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.dailyKcal] as const] : [])));
+        const baselineEndsOn = home.result.ready ? home.result.plan.baseline.endsOn : undefined;
+        if (!stale) setLoaded({ home, targetOf: targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn) });
+      })().catch((e) => console.warn('Loading the history failed:', e));
+      return () => {
+        stale = true;
+      };
+    }, [data]),
+  );
+
+  if (!loaded) return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
+  const { home, targetOf } = loaded;
+  const history = historyOf({ today: home.today, firstDay: home.firstDay, length, intake: home.intake, targetOf });
+  const found = history.days.findIndex((d) => d.day === picked);
+  const selected = found >= 0 ? found : history.days.length - 1;
+
+  const dayLabel = (i: number) => {
+    const d = history.days[i]!;
+    const date = formatDay(d.day);
+    if (d.kcal === undefined) return t('history.day.none', { date });
+    const kcal = fmt0(d.kcal);
+    return d.target === undefined ? t('history.day', { date, kcal }) : t('history.day.target', { date, kcal, target: fmt0(d.target) });
+  };
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        {PERIODS.map((p) => (
+          <Chip key={p.days} label={t(p.label)} selected={length === p.days} onPress={() => setLength(p.days)} />
+        ))}
+      </View>
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.xs }}>
+          {history.average !== undefined ? (
+            <>
+              <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{t('history.average', { kcal: fmt0(history.average) })}</Text>
+              <Text style={{ color: c.muted }}>{t('history.average.days', { days: history.completeDays })}</Text>
+            </>
+          ) : (
+            <Text style={{ color: c.muted }}>{t('history.average.none')}</Text>
+          )}
+        </View>
+        <Text style={{ color: c.text }}>{dayLabel(selected)}</Text>
+        <HistoryChart
+          history={history}
+          selected={selected}
+          onSelect={(i) => setPicked(history.days[i]!.day)}
+          label={t('history.title')}
+          dayLabel={dayLabel}
+          legend={{ intake: t('history.legend.intake'), incomplete: t('history.legend.incomplete'), target: t('history.legend.target'), average: t('history.legend.average') }}
+        />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 52 }}>
+          <Text style={{ color: c.muted, fontSize: 12 }}>{formatDay(history.days[0]!.day)}</Text>
+          <Text style={{ color: c.muted, fontSize: 12 }}>{formatDay(history.days[history.days.length - 1]!.day)}</Text>
+        </View>
+      </Card>
+    </ScrollView>
+  );
+}

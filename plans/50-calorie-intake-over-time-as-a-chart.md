@@ -14,3 +14,7 @@ No new data: intake, completion marks and each day's saved target are already st
 ## Checked by
 
 Unit tests of the shaping of the data.
+
+## Outcome
+
+A screen `history` with `HistoryChart` (plain Views, like the weight chart) over `features/history.ts`. The average is one figure for the period, over complete days; a rolling average was not built. Translation review $0.0204. The chart was not looked at on a device or simulator before publishing: none with the current Expo version was at hand.
