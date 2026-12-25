@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #50 Calorie intake over time as a chart (agent). → [plan](plans/50-calorie-intake-over-time-as-a-chart.md)
+
 ## Next
 
 ## Waiting on
