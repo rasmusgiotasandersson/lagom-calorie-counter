@@ -14,4 +14,4 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Later
 
-- #11 Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/1-calibration-by-maximum-likelihood.md#outcome)
+- #11 Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/11-check-the-maximum-likelihood-calibration-on-a-l.md)
