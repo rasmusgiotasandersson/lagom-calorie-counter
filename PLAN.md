@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #53 The weight screen shows the rate of tissue change (agent). → [plan](plans/53-the-weight-screen-shows-the-rate-of-tissue-change.md)
-
 ## Next
 
 ## Waiting on
