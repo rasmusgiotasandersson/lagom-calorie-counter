@@ -1,21 +1,22 @@
-/** What the weight screen says about the fitted line, as a case and numbers; the wording is in the interface strings. Pure. */
+/** What the weight screen says about the fitted rate, as a case and numbers; the wording is in the interface strings. Pure. */
 
 import type { TrendFit } from '@scc/core';
 
 export type TrendStatement =
   | { readonly kind: 'tooFew' }
-  | { readonly kind: 'none'; readonly since: string }
   | {
-      readonly kind: 'down' | 'up';
+      readonly kind: 'down' | 'up' | 'level';
       readonly since: string;
       /** Pace as positive magnitudes, one decimal. */
       readonly week: string;
       readonly month: string;
       /** Signed, one decimal. */
       readonly change: string;
-      /** The pace per week plus and minus two standard errors, as positive magnitudes in the direction of the pace (a clear pace's range never crosses zero). */
-      readonly low: string;
-      readonly high: string;
+      /**
+       * Where the pace a week probably lies. `within`: the range stays on the side of the pace, `low` to `high` in its
+       * direction. `across`: it reaches both ways, `low` kg down to `high` kg up.
+       */
+      readonly range: { readonly kind: 'within' | 'across'; readonly low: string; readonly high: string };
     };
 
 export interface TrendFormat {
@@ -24,23 +25,19 @@ export interface TrendFormat {
   readonly day: (day: string) => string;
 }
 
-/** Which of the four statements applies to a fit, with its numbers formatted. */
+/** Which statement applies to a fit, with its numbers formatted. A rate is always stated, with its range. */
 export function trendStatement(fit: TrendFit | undefined, format: TrendFormat): TrendStatement {
   if (!fit) return { kind: 'tooFew' };
-  const since = format.day(fit.from);
+  const zero = format.magnitude(0);
+  const week = format.magnitude(Math.abs(fit.perWeek));
   // A pace that rounds to zero is no direction worth stating.
-  if (!fit.clear || format.magnitude(Math.abs(fit.perWeek)) === format.magnitude(0)) return { kind: 'none', since };
+  const kind = week === zero ? 'level' : fit.perWeek < 0 ? 'down' : 'up';
   const [a, b] = fit.perWeekRange;
-  const sign = fit.perWeek < 0 ? -1 : 1;
-  // Shown as the loss (or gain) a week, so a loss range reads low to high in the direction of the pace.
-  const [low, high] = sign < 0 ? [-b, -a] : [a, b];
-  return {
-    kind: sign < 0 ? 'down' : 'up',
-    since,
-    week: format.magnitude(Math.abs(fit.perWeek)),
-    month: format.magnitude(Math.abs(fit.perMonth)),
-    change: format.signed(fit.change),
-    low: format.magnitude(low),
-    high: format.magnitude(high),
-  };
+  // An end that rounds to zero reaches neither way.
+  const across = kind === 'level' || (format.magnitude(Math.abs(a)) !== zero && format.magnitude(Math.abs(b)) !== zero && a < 0 && b > 0);
+  const [near, far] = [Math.abs(a), Math.abs(b)].sort((x, y) => x - y) as [number, number];
+  const range = across
+    ? ({ kind: 'across', low: format.magnitude(Math.max(0, -a)), high: format.magnitude(Math.max(0, b)) } as const)
+    : ({ kind: 'within', low: format.magnitude(near), high: format.magnitude(far) } as const);
+  return { kind, since: format.day(fit.from), week, month: format.magnitude(Math.abs(fit.perMonth)), change: format.signed(fit.change), range };
 }

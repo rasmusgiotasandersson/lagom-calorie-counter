@@ -1,9 +1,9 @@
 /**
- * Which tells better how weight changed over a period: the fitted line of the weight screen, or the calibration filter,
- * which also reads the food log? Simulated people whose true change is known (plan 51). The truth is tissue weight.
+ * Which tells better how weight changed over a period: a plain fitted line, the weight screen's rate (the line with
+ * water taken out and nearby days partly shared), or the calibration filter, which also reads the calorie log? Simulated people whose true change is known (plan 51). The truth is tissue weight.
  * Run: pnpm --filter @scc/core exec tsx test/sim/change.ts
  */
-import { daysBetween, fitTrend } from '../../src';
+import { fitTrend } from '../../src';
 import { rng, simulateRun, type Sim } from './simulate';
 
 /** P(T ≤ t) for Student's t with `df` degrees of freedom, by integrating the density from 0. */
@@ -42,6 +42,9 @@ const KINDS: Record<string, Kind> = {
   'new, 16 days': { days: 16, period: 16 },
   'new, 42 days': { days: 42, period: 42 },
   '10 weeks in, last 16 days': { days: 70, period: 16 },
+  'new, a diet from day 1 of 16, low-carb': { days: 16, period: 16, change: () => ({ eat: () => 1900, carbShare: (i) => (i === 0 ? 0.45 : 0.12), waterKg: 1.8 }) },
+  '…10 weeks in, a diet starts with the period': { days: 70, period: 16, change: (_, start) => ({ eat: (i) => (i < start ? 2500 : 1900) }) },
+  '…10 weeks in, a low-carb diet starts': { days: 70, period: 16, change: (_, start) => ({ eat: (i) => (i < start ? 2500 : 1900), carbShare: (i) => (i < start ? 0.45 : 0.12) }) },
   '…forgets 400 kcal a day in them': { days: 70, period: 16, change: (_, start) => ({ unlogged: (i) => (i >= start ? 400 : 0) }) },
   '…3 feast days at the end, logged': { days: 70, period: 16, change: (s) => ({ eat: (i) => s.eat!(i) + (i >= 67 ? 1200 : 0), carbShare: (i) => (i >= 67 ? 0.55 : 0.45) }) },
   '…3 feast days at the end, not logged': { days: 70, period: 16, change: (s) => ({ eat: (i) => s.eat!(i) + (i >= 67 ? 1200 : 0), unlogged: (i) => (i >= 67 ? 1200 : 0) }) },
@@ -69,45 +72,7 @@ function person(kind: Kind, seed: number): Sim {
   return { ...base, ...kind.change?.(base, start) };
 }
 
-/** Solves C·v = b for a symmetric positive definite C, by Cholesky decomposition. */
-function solve(C: number[][], b: number[]): number[] {
-  const n = b.length;
-  const L = C.map((row) => row.map(() => 0));
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j <= i; j++) {
-      let v = C[i]![j]!;
-      for (let k = 0; k < j; k++) v -= L[i]![k]! * L[j]![k]!;
-      L[i]![j] = i === j ? Math.sqrt(v) : v / L[j]![j]!;
-    }
-  const y: number[] = [];
-  for (let i = 0; i < n; i++) y.push((b[i]! - y.reduce((a, v, k) => a + L[i]![k]! * v, 0)) / L[i]![i]!);
-  const x = new Array<number>(n).fill(0);
-  for (let i = n - 1; i >= 0; i--) {
-    let v = y[i]!;
-    for (let k = i + 1; k < n; k++) v -= L[k]![i]! * x[k]!;
-    x[i] = v / L[i]![i]!;
-  }
-  return x;
-}
-
-/**
- * One slope over the weigh-ins, where two days' deviations from the line share what lingers between them
- * (generalized least squares): the maximum-likelihood slope given the scatter and lingering levels, taken as known.
- */
-function slope(days: number[], kg: number[], scatter: number, linger: number, persistence: number): { perDay: number; se: number } {
-  const C = days.map((a) => days.map((b) => linger ** 2 * persistence ** Math.abs(a - b) + (a === b ? scatter ** 2 : 0)));
-  const dot = (u: number[], v: number[]) => u.reduce((a, x, i) => a + x * v[i]!, 0);
-  const one = days.map(() => 1);
-  const c1 = solve(C, one);
-  const cx = solve(C, days);
-  const s11 = dot(one, c1);
-  const s1x = dot(one, cx);
-  const sxx = dot(days, cx);
-  const det = s11 * sxx - s1x ** 2;
-  return { perDay: (s11 * dot(cx, kg) - s1x * dot(c1, kg)) / det, se: Math.sqrt(s11 / det) };
-}
-
-function methods(kind: Kind, seed: number): { truth: number; line: Estimate; slope: Estimate; model: Estimate } {
+function methods(kind: Kind, seed: number): { truth: number; line: Estimate; tissue: Estimate; model: Estimate } {
   const run = simulateRun(person(kind, seed), seed);
   const to = run.weighIns[run.weighIns.length - 1]!.day;
   const fit = fitTrend(run.weighIns, run.since, to)!;
@@ -125,26 +90,26 @@ function methods(kind: Kind, seed: number): { truth: number; line: Estimate; slo
   })();
   // A line with a flat prior: the slope's posterior is Student's t around the fit.
   const line = { kg: fit.change, down: tCdf(-fit.perDay / fit.se, fit.n - 2), low: fit.change - q * half, high: fit.change + q * half, says: fit.clear };
-  const inPeriod = run.weighIns.filter((w) => w.day >= run.since);
-  const noise = run.result.fit!;
-  const g = slope(inPeriod.map((w) => daysBetween(run.since, w.day)), inPeriod.map((w) => w.kg), noise.morningSdKg, noise.lingering.sdKg, noise.lingering.persistence);
-  const gDown = normalCdf(-g.perDay / g.se);
-  const weighed = { kg: g.perDay * span, down: gDown, low: (g.perDay - 1.96 * g.se) * span, high: (g.perDay + 1.96 * g.se) * span, says: gDown >= 0.975 || gDown <= 0.025 };
+  // What the app shows.
+  const shown = fitTrend(run.weighIns, run.since, to, run.result.fit)!;
+  const tissueDown = tCdf(-shown.perDay / shown.se, shown.n - 2);
+  const per = shown.change / shown.perWeek;
+  const tissue = { kg: shown.change, down: tissueDown, low: shown.perWeekRange[0] * per, high: shown.perWeekRange[1] * per, says: shown.clear };
   const c = run.result.change!;
   const down = normalCdf(-c.kg / c.sd);
   const model = { kg: c.kg, down, low: c.kg - 1.96 * c.sd, high: c.kg + 1.96 * c.sd, says: down >= 0.975 || down <= 0.025 };
-  return { truth: run.change, line, slope: weighed, model };
+  return { truth: run.change, line, tissue, model };
 }
 
 const N = Number(process.env.N ?? 500);
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '–');
 
 console.log(`${N} simulated people per row.\n`);
-console.log('| kind of person | method | typical error, kg | 95% range holds truth | says ≥80% sure | …and is right | says ≥97.5% sure (the line: 2 standard errors) | …and is right |');
+console.log('| kind of person | method | typical error, kg | 95% range holds truth | says ≥80% sure | …and is right | says ≥97.5% sure (its range excludes zero) | …and is right |');
 console.log('|---|---|---|---|---|---|---|---|');
 for (const [name, kind] of Object.entries(KINDS)) {
   const rs = Array.from({ length: N }, (_, i) => methods(kind, i + 1));
-  for (const m of ['line', 'slope', 'model'] as const) {
+  for (const m of ['line', 'tissue', 'model'] as const) {
     const right = (r: (typeof rs)[number]) => r[m].down > 0.5 === r.truth < 0;
     const sure = rs.filter((r) => Math.max(r[m].down, 1 - r[m].down) >= 0.8);
     const said = rs.filter((r) => r[m].says);

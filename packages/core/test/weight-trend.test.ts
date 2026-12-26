@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, fitTrend, trendStart, type LocalDay } from '../src';
+import { addDays, fitTrend, trendStart, type CalibrationFit, type LocalDay } from '../src';
 
 const day0 = '2026-11-01';
 const series = (n: number, kg: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ day: addDays(day0, i), kg: kg(i) }));
@@ -55,6 +55,27 @@ describe('fitTrend', () => {
     const f = fitTrend(series(10, (i) => 80 - 0.1 * i), day0, addDays(day0, 29))!;
     expect(f.change).toBeCloseTo(-2.9, 10);
     expect(f.endKg).toBeCloseTo(77.1, 10);
+  });
+});
+
+describe('fitTrend with a calibration', () => {
+  const to = addDays(day0, 19);
+  const model = (water?: CalibrationFit['water'], persistence = 0): CalibrationFit => ({ weighIns: 19, morningSdKg: 0.3, lingering: { sdKg: 0.3, persistence }, innovations: [], logLikelihood: 0, ...(water ? { water } : {}) });
+  it('takes the water out, so a drop from less carbohydrate is not read as tissue', () => {
+    const signal = new Map(Array.from({ length: 20 }, (_, i) => [addDays(day0, i), i < 5 ? 0 : -1] as const));
+    const w = series(20, (i) => 80 - (i < 5 ? 0 : 1.5));
+    expect(fitTrend(w, day0, to)!.clear).toBe(true);
+    const f = fitTrend(w, day0, to, model({ kg: 1.5, sd: 0.1, signal }))!;
+    expect(f.perDay).toBeCloseTo(0, 10);
+    expect(f.startKg).toBeCloseTo(80, 10);
+  });
+  it('is less sure when deviations linger from day to day', () => {
+    const w = series(20, (i) => 80 - 0.05 * i);
+    expect(fitTrend(w, day0, to, model(undefined, 0.8))!.se).toBeGreaterThan(fitTrend(w, day0, to, model())!.se);
+  });
+  it('widens when the weigh-ins stray more than the learnt levels allow', () => {
+    const w = series(20, (i) => 80 + (i % 4 < 2 ? 2 : -2));
+    expect(fitTrend(w, day0, to, model())!.se).toBeGreaterThan(2 * fitTrend(series(20, () => 80), day0, to, model())!.se);
   });
 });
 

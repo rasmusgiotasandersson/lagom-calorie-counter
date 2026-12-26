@@ -6,6 +6,8 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-26** · Rasmus · The weight screen shows how fast body tissue is gained or lost, water and the like removed, explained for those who want it and not put in front of everyone. Why: that is what the person wants to know, and the detail would confuse normal users. → spec.md, Calibration loop
+- **2026-12-26** · agent alone · The rate is a slope fitted with the learnt water and lingering deviation, not the calibration filter's change. Why: the food log's calories cannot mislead it; the filter is more accurate when logging is honest. → [plan 53](plans/53-the-weight-screen-shows-the-rate-of-tissue-change.md)
 - **2026-12-26** · Rasmus · Whatever the method, what the weight screen tells the user is the best estimate of a single slope over the period, with error bars or the like. Why: a slope is what is communicated to users; how it is computed and worded is open. → [plan 52](plans/52-compare-a-slope-fitted-with-the-model-s-noise-levels.md)
 - **2026-12-25** · Rasmus · Intake history is shown as daily bars against the daily target, with an average line. Why: seeing how days compare with the target over time. → spec.md, Calorie history
 - **2026-12-25** · agent alone · The average is one figure for the chosen period, over days ticked complete only. Why: an unfinished day would pull it down, and calibration leaves such days out too. → spec.md, Calorie history

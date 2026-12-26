@@ -49,6 +49,7 @@ export default function WeightScreen() {
   const [defaultFrom, setDefaultFrom] = useState<LocalDay | undefined>();
   const [from, setFrom] = useState<LocalDay | undefined>();
   const [to, setTo] = useState<LocalDay | undefined>();
+  const [explain, setExplain] = useState(false);
   const [picking, setPicking] = useState<'from' | 'to' | null>(null);
 
   const load = useCallback(async () => {
@@ -161,7 +162,7 @@ export default function WeightScreen() {
   const list = [...home.weights].reverse();
   const rangeFrom = from ?? defaultFrom ?? today;
   const rangeTo = to ?? today;
-  const fit = fitTrend(home.weights, rangeFrom, rangeTo);
+  const fit = fitTrend(home.weights, rangeFrom, rangeTo, cal?.fit);
   const statement = trendStatement(fit, { magnitude: fmt1, signed: fmtSigned, day: (d) => shortDay(d, today) });
   const isDefault = rangeFrom === defaultFrom && rangeTo === today;
 
@@ -207,16 +208,21 @@ export default function WeightScreen() {
             <View style={{ gap: spacing.xs }}>
               {statement.kind === 'tooFew' ? (
                 <Text style={{ color: c.muted }}>{t('weight.trend.tooFew')}</Text>
-              ) : statement.kind === 'none' ? (
-                <>
-                  <Text style={[styles.heading, { color: c.text }]}>{t('weight.trend.none', { date: statement.since })}</Text>
-                  <Text style={{ color: c.muted }}>{t('weight.trend.none.hint')}</Text>
-                </>
               ) : (
                 <>
-                  <Text style={[styles.heading, { color: c.text }]}>{t(statement.kind === 'down' ? 'weight.trend.down' : 'weight.trend.up', { week: statement.week, month: statement.month })}</Text>
-                  <Text style={{ color: c.text }}>{t('weight.trend.change', { change: statement.change, date: statement.since })}</Text>
-                  <Text style={{ color: c.muted }}>{t('weight.trend.range', { low: statement.low, high: statement.high })}</Text>
+                  <Text style={[styles.heading, { color: c.text }]}>
+                    {statement.kind === 'level'
+                      ? t('weight.trend.level', { date: statement.since })
+                      : t(statement.kind === 'down' ? 'weight.trend.down' : 'weight.trend.up', { week: statement.week, month: statement.month })}
+                  </Text>
+                  {statement.kind === 'level' ? null : <Text style={{ color: c.text }}>{t('weight.trend.change', { change: statement.change, date: statement.since })}</Text>}
+                  <Text style={{ color: c.muted }}>
+                    {t(statement.range.kind === 'across' ? 'weight.trend.range.across' : 'weight.trend.range', { low: statement.range.low, high: statement.range.high })}
+                  </Text>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: explain }} onPress={() => setExplain(!explain)} style={{ minHeight: TOUCH, justifyContent: 'center' }}>
+                    <Text style={{ color: c.primary }}>{t('weight.trend.how')}</Text>
+                  </Pressable>
+                  {explain ? <Text style={{ color: c.muted }}>{t(cal?.fit ? 'weight.trend.how.text' : 'weight.trend.how.plain')}</Text> : null}
                 </>
               )}
             </View>

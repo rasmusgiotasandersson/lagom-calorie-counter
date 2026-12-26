@@ -124,7 +124,7 @@ export interface CalibrationFit {
   /** Day-to-day spread of what is eaten, from the complete days, used for days that are not complete, kcal; undefined when there is none. */
   readonly incompleteDaySdKcal?: number;
   /** The glycogen water learnt for this person, kg from usual carbohydrate to none, and its standard error. Undefined without carbohydrate in the log. */
-  readonly water?: { readonly kg: number; readonly sd: number };
+  readonly water?: { readonly kg: number; readonly sd: number; /** How far each day's water stood from usual, as a share of `kg`. */ readonly signal: ReadonlyMap<LocalDay, number> };
   /** Natural log of the likelihood at the fitted levels, for comparing models on the same data. */
   readonly logLikelihood: number;
 }
@@ -582,7 +582,7 @@ export function calibrate(input: CalibrationInput, settings: CalibrationSettings
       lingering: { sdKg: noise.lingerKg, persistence: noise.persistence },
       innovations: r.innovations,
       ...(incomplete ? { incompleteDaySdKcal: prep.spread } : {}),
-      ...(r.water ? { water: r.water } : {}),
+      ...(r.water ? { water: { ...r.water, signal: new Map(prep.days.map((d, i) => [d, prep.g[i]!])) } } : {}),
       logLikelihood: r.logLikelihood,
     },
     ...(r.change ? { change: r.change } : {}),

@@ -1101,15 +1101,27 @@ export const source = {
   },
   'weight.trend.range': {
     text: 'Probably between {{low}} and {{high}} kg a week',
-    note: 'Muted line under the weight statement giving the uncertainty of the weekly pace as a range. {{low}} and {{high}} are positive numbers with one decimal formatted for the locale, in the direction of the loss or gain stated above. One line.',
+    note: 'Under the headline on the weight screen: how uncertain the weekly pace of losing or gaining is. Both numbers are in the direction the headline states.',
   },
-  'weight.trend.none': {
-    text: 'No clear change in weight since {{date}}',
-    note: 'Main statement above the weight chart when the weigh-ins in the chosen period do not show a direction. {{date}} is the start of the period, e.g. "3 Nov". One line, may wrap to two.',
+  'weight.trend.range.across': {
+    text: 'Probably between {{low}} kg a week down and {{high}} kg a week up',
+    note: 'Under the headline on the weight screen, when the data cannot rule out either direction. low is the possible weekly loss, high the possible weekly gain.',
   },
-  'weight.trend.none.hint': {
-    text: 'The weigh-ins in this period are too scattered to show a direction',
-    note: 'Muted line under the \'no clear change\' statement saying why: day-to-day variation is larger than any change. Calm, one line, max about 60 characters.',
+  'weight.trend.level': {
+    text: 'Weight about level since {{date}}',
+    note: 'Headline on the weight screen when the pace of change rounds to zero.',
+  },
+  'weight.trend.how': {
+    text: 'How is this worked out?',
+    note: 'Link on the weight screen that unfolds an explanation of the pace of weight change.',
+  },
+  'weight.trend.how.text': {
+    text: 'The line is the steady rate that best fits your weigh-ins once temporary swings are allowed for: water that comes and goes with how much carbohydrate you eat, and ups and downs that last a few days. It aims to show what you gain or lose in body tissue, not what the scale did. It uses the carbohydrate in your food log, but not the calories. The range shows where the true rate most likely is.',
+    note: 'Unfolded explanation on the weight screen, for a curious reader. Body tissue means fat and muscle, as opposed to water and food in the gut.',
+  },
+  'weight.trend.how.plain': {
+    text: 'The line is the steady rate that best fits your weigh-ins. The range shows where the true rate most likely is.',
+    note: 'Unfolded explanation on the weight screen, before the app knows enough about the person to allow for water.',
   },
   'weight.trend.tooFew': {
     text: 'Too few weigh-ins in this period to show a trend: at least 3 over a week or more.',
