@@ -6,6 +6,7 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-26** · Rasmus · Whatever the method, what the weight screen tells the user is the best estimate of a single slope over the period, with error bars or the like. Why: a slope is what is communicated to users; how it is computed and worded is open. → [plan 52](plans/52-compare-a-slope-fitted-with-the-model-s-noise-levels.md)
 - **2026-12-25** · Rasmus · Intake history is shown as daily bars against the daily target, with an average line. Why: seeing how days compare with the target over time. → spec.md, Calorie history
 - **2026-12-25** · agent alone · The average is one figure for the chosen period, over days ticked complete only. Why: an unfinished day would pull it down, and calibration leaves such days out too. → spec.md, Calorie history
 
