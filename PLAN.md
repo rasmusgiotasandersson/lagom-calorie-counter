@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #51 Compare a model-based weight change with the fitted line on simulated people (agent). → [plan](plans/51-compare-a-model-based-weight-change-estimate-with-the-fitted-line.md)
+
 ## Next
 
 ## Waiting on
