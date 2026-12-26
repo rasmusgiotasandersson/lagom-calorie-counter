@@ -68,12 +68,20 @@ export interface Sim {
   shift?: (i: number) => number;
   /** How true maintenance changes per kg of weight, kcal/day; also handed to the filter. Default 0. */
   perKg?: number;
+  /** Energy eaten on day i and left out of the log, although the day is marked complete. Default 0. */
+  unlogged?: (i: number) => number;
+  /** Ask for the change in weight over the last this many days. */
+  changeDays?: number;
 }
 
 export interface Run {
   readonly result: Calibration;
   /** What maintenance should come out as today, in the app's own kcal: the true value times the logging factor. */
   readonly truth: number;
+  readonly weighIns: readonly WeighIn[];
+  /** True change in tissue weight over the last `changeDays`, kg. */
+  readonly change: number;
+  readonly since: LocalDay;
 }
 
 export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings): Run {
@@ -95,7 +103,12 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
   let water = 0;
   const phi = s.lingerPersistence ?? 0.5;
   let linger = s.lingerKg ? gauss(s.lingerKg) : 0;
+  const sinceDay = s.days - (s.changeDays ?? s.days);
+  let atSince = start;
+  let atEnd = start;
   for (let i = 0; i <= s.days; i++) {
+    if (i === sinceDay) atSince = w;
+    if (i === s.days) atEnd = w;
     const day = addDays(from, i);
     if (s.weigh?.(i) ?? true) {
       const morning = s.morning?.(i) ?? true;
@@ -107,7 +120,7 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
     const shown = complete ? 1 : (s.incompleteShare ?? 0.4);
     // Each meal logged with one error factor, which carries to its carbohydrate as well (a misjudged portion).
     const logged = Array.from({ length: meals }, () => {
-      const meal = (eaten * shown) / meals;
+      const meal = ((eaten - (s.unlogged?.(i) ?? 0)) * shown) / meals;
       return factor * (meal + gauss(share * meal));
     });
     const kcal = logged.reduce((a, x) => a + x, 0);
@@ -118,8 +131,9 @@ export function simulateRun(s: Sim, seed: number, settings?: CalibrationSettings
     w += (eaten - (m + (s.shift?.(i) ?? 0) + perKg * (w - start))) / 7700;
   }
   const first = weighIns[0]?.kg ?? start;
-  const result = calibrate({ from, today: addDays(from, s.days), intake, weighIns, priorMaintenance: s.prior + perKg * (first - start), maintenancePerKg: perKg }, settings);
-  return { result, truth: factor * (m + (s.shift?.(s.days) ?? 0) + perKg * (w - start)) };
+  const since = addDays(from, sinceDay);
+  const result = calibrate({ changeSince: since, from, today: addDays(from, s.days), intake, weighIns, priorMaintenance: s.prior + perKg * (first - start), maintenancePerKg: perKg }, settings);
+  return { result, weighIns, since, change: atEnd - atSince, truth: factor * (m + (s.shift?.(s.days) ?? 0) + perKg * (w - start)) };
 }
 
 export const simulate = (s: Sim, seed: number, settings?: CalibrationSettings): Calibration => simulateRun(s, seed, settings).result;

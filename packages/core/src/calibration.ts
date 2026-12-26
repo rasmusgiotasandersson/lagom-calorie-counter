@@ -14,7 +14,7 @@
  * before the filter runs, and S is how many kg the scale moves between the usual and none. Water carries no energy,
  * so W is tissue only. E is what makes the scale stay high or low for some days for reasons the log does not show
 (salt, gut content, training, a menstrual cycle), so that daily weigh-ins are not counted as more independent than
-they are. A Kalman filter over five unknowns computes this model exactly, one day at a time:
+they are. A Kalman filter over five unknowns (and, when a change is asked for, a kept copy of one) computes this model exactly, one day at a time:
  *
  *   W  tissue weight at the start of the day (kg)
  *   M  maintenance at the first weigh-in's weight, drifting (kcal/day as the app counts them)
@@ -102,6 +102,8 @@ export interface CalibrationInput {
   readonly priorMaintenance: number;
   /** How much the formula's estimate changes per kg of body weight, kcal/day (its slope at the first weigh-in). 0 when unknown. */
   readonly maintenancePerKg?: number;
+  /** When set, the result tells how tissue weight changed from the start of this day to today. */
+  readonly changeSince?: LocalDay;
 }
 
 /** The noise levels fitted to this person's data. */
@@ -141,6 +143,8 @@ export interface Calibration {
   readonly fit?: CalibrationFit;
   /** What a morning weigh-in today should show, predicted from the days before, and its spread, scatter included. For checking a new entry. */
   readonly expected?: { readonly kg: number; readonly sd: number };
+  /** Change in tissue weight (water and lingering deviations left out) from `changeSince` to today, and its standard error. */
+  readonly change?: { readonly kg: number; readonly sd: number };
 }
 
 /**
@@ -265,8 +269,9 @@ const PERSISTENCE_RANGE = [0, 0.95] as const;
 /** At most this many rounds of the search over the noise levels; on simulated people it settles in three to six. */
 const MAX_ROUNDS = 12;
 
-const DIM = 5;
-const [WI, MI, BI, SI, EI] = [0, 1, 2, 3, 4];
+// A is tissue weight as it was on `changeSince`: a copy that stays put, which later weigh-ins still inform.
+const DIM = 6;
+const [WI, MI, BI, SI, EI, AI] = [0, 1, 2, 3, 4, 5];
 
 interface Noise {
   readonly morningKg: number;
@@ -304,6 +309,7 @@ interface Run {
    */
   readonly expected?: { readonly kg: number; readonly variance: number };
   readonly water?: { readonly kg: number; readonly sd: number };
+  readonly change?: { readonly kg: number; readonly sd: number };
 }
 
 /** The complete days before today, their average and their spread (sample standard deviation; 0 with fewer than two). */
@@ -385,6 +391,14 @@ function runFilter(input: CalibrationInput, s: CalibrationSettings, prep: Prepar
   const innovations: number[] = [];
   let logLikelihood = 0;
   let expected: Run['expected'];
+  let anchored = false;
+  // Taken before that day's weigh-ins, or at the first weigh-in when the day is earlier than it.
+  const anchor = () => {
+    anchored = true;
+    x[AI] = x[WI]!;
+    for (let j = 0; j < DIM; j++) if (j !== AI) P[AI]![j] = P[j]![AI] = P[WI]![j]!;
+    P[AI]![AI] = P[WI]![WI]!;
+  };
   // The scale shows tissue, plus S times the signal, plus the lingering deviation.
   const observe = (g: number) => {
     h[WI] = 1;
@@ -405,6 +419,8 @@ function runFilter(input: CalibrationInput, s: CalibrationSettings, prep: Prepar
   for (let t = 0; t < prep.days.length; t++) {
     const day = prep.days[t]!;
     const g = prep.g[t]!;
+    const due = input.changeSince !== undefined && !anchored && day >= input.changeSince;
+    if (due && started) anchor();
     if (day === input.today && started) {
       const { hx, hPh } = observe(g);
       expected = { kg: hx, variance: hPh };
@@ -437,6 +453,7 @@ function runFilter(input: CalibrationInput, s: CalibrationSettings, prep: Prepar
       for (let i = 0; i < DIM; i++) for (let j = 0; j < DIM; j++) P[i]![j] = P[i]![j]! - (Ph[i]! * Ph[j]!) / v;
     }
     if (!started) continue;
+    if (due && !anchored) anchor();
     trend.push({ day, kg: x[WI]! + x[SI]! * g });
     if (day === input.today) break;
 
@@ -473,6 +490,7 @@ function runFilter(input: CalibrationInput, s: CalibrationSettings, prep: Prepar
     logLikelihood,
     innovations,
     ...(expected ? { expected } : {}),
+    ...(anchored ? { change: { kg: x[WI]! - x[AI]!, sd: Math.sqrt(Math.max(0, P[WI]![WI]! + P[AI]![AI]! - 2 * P[WI]![AI]!)) } } : {}),
     ...(prep.waterKnown ? { water: { kg: x[SI]!, sd: Math.sqrt(P[SI]![SI]!) } } : {}),
   };
 }
@@ -567,6 +585,7 @@ export function calibrate(input: CalibrationInput, settings: CalibrationSettings
       ...(r.water ? { water: r.water } : {}),
       logLikelihood: r.logLikelihood,
     },
+    ...(r.change ? { change: r.change } : {}),
     ...(r.expected ? { expected: { kg: r.expected.kg, sd: Math.sqrt(r.expected.variance + noise.morningKg ** 2) } } : {}),
   };
 }
