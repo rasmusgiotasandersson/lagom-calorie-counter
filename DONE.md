@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-26** · Done · #52 Compare a slope fitted with the model's noise levels (agent). → [plan](plans/52-compare-a-slope-fitted-with-the-model-s-noise-levels.md)
 - **2026-12-26** · Done · #51 Compare a model-based weight change with the fitted line on simulated people (agent). → [plan](plans/51-compare-a-model-based-weight-change-estimate-with-the-fitted-line.md)
 - **2026-12-25** · Done · #50 Calorie intake over time as a chart (agent). → [plan](plans/50-calorie-intake-over-time-as-a-chart.md)
 - **2026-12-24** · Done · #49 An item added by hand gets the model's amount and a practical unit (agent). → [plan](plans/49-an-item-added-by-hand-gets-the-models-amount-and-a-practical-unit.md)

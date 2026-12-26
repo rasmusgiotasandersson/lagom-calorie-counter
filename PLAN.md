@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #52 Compare a slope fitted with the model's noise levels (agent). → [plan](plans/52-compare-a-slope-fitted-with-the-model-s-noise-levels.md)
-
 ## Next
 
 ## Waiting on
