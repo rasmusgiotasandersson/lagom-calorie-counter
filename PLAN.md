@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #54 A sandwich named with its toppings gets its spread, and the kind of bread named (agent). → [plan](plans/54-a-named-sandwich-gets-its-spread-and-its-kind-of.md)
+
 ## Next
 
 ## Waiting on
