@@ -31,3 +31,5 @@ With the description asked for, the model wrote "square crispbread with a grid p
 
 - **Look first, match after (recommended).** The photo is read without the usual items, then a small text call matches what was seen to them, judging whether it is the same kind. Costs one more call per photo, and the habit can no longer help the model recognize what is in the picture, only what it described.
 - **No usual items for photos.** Simplest, but a photo of the usual gingerbread is no longer logged as that one.
+
+Rasmus, 2026-12-27: try "look first, match after". It applies to a photo without words; with words the list is still sent with the photo, since words can refer back to earlier meals.
