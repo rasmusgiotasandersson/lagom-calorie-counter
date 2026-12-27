@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #58 A photo with words is also read before the habits (agent). → [plan](plans/58-a-photo-with-words-is-also-read-before-the-habits.md)
-
 ## Next
 
 ## Waiting on

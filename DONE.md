@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-27** · Done · #58 A photo with words is also read before the habits (agent). → [plan](plans/58-a-photo-with-words-is-also-read-before-the-habits.md)
 - **2026-12-27** · Done · #57 Calorie history shows the energy need and the average deficit or surplus (agent). → [plan](plans/57-calorie-history-shows-the-energy-need.md)
 - **2026-12-27** · Done · #56 Every bread carries its kind (crisp or soft, white or coarse, flatbread or loaf), judged once, and matching never crosses it, with everyday names for foods (agent). → [plan](plans/56-every-bread-carries-its-kind-and-foods-have-everyday-names.md)
 - **2026-12-27** · Done · #55 A habit does not override the kind of food a photo shows (agent). → [plan](plans/55-a-photo-shows-what-kind-of-food-it-is.md)
