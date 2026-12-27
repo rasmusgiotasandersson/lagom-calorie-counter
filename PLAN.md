@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #57 Calorie history shows the energy need and the average deficit or surplus (agent). → [plan](plans/57-calorie-history-shows-the-energy-need.md)
+
 ## Next
 
 1. #56 Every bread carries its kind (crisp or soft, white or coarse, flatbread or loaf), judged once, and matching never crosses it: Rasmus's proposal, 2026-12-27, not yet started (agent).
