@@ -3,6 +3,7 @@
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
 - **2026-12-27** · Done · #57 Calorie history shows the energy need and the average deficit or surplus (agent). → [plan](plans/57-calorie-history-shows-the-energy-need.md)
+- **2026-12-27** · Done · #56 Every bread carries its kind (crisp or soft, white or coarse, flatbread or loaf), judged once, and matching never crosses it: Rasmus's proposal, 2026-12-27, not yet started (agent).
 - **2026-12-27** · Done · #55 A habit does not override the kind of food a photo shows (agent). → [plan](plans/55-a-photo-shows-what-kind-of-food-it-is.md)
 - **2026-12-27** · Done · #54 A sandwich named with its toppings gets its spread, and the kind of bread named (agent). → [plan](plans/54-a-named-sandwich-gets-its-spread-and-its-kind-of.md)
 - **2026-12-26** · Done · #53 The weight screen shows the rate of tissue change (agent). → [plan](plans/53-the-weight-screen-shows-the-rate-of-tissue-change.md)
