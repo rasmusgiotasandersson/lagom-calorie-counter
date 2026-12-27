@@ -8,7 +8,7 @@
  * because USDA has many near-twins of them.
  */
 
-import { foodMatchScore, parseName, wordMatch, type Food, type FoodDatabase, type FoodMatch, type FoodSource, type Locale, type NutrientVector } from '@scc/core';
+import { foodMatchScore, parseName, wordMatch, type BreadKind, type Food, type FoodDatabase, type FoodMatch, type FoodSource, type Locale, type NutrientVector } from '@scc/core';
 import type { Db } from './db';
 
 interface NameRow {
@@ -23,6 +23,7 @@ interface FoodRow {
   source: string;
   scientific_name: string | null;
   per100g: string;
+  bread: string | null;
 }
 
 interface Entry {
@@ -58,6 +59,7 @@ export class SqlFoodDatabase implements FoodDatabase {
     private readonly names: ReadonlyMap<string, ReadonlyMap<string, NameRow>>,
     private readonly byLocale: ReadonlyMap<Locale, readonly Entry[]>,
     private readonly aliases: ReadonlyMap<string, Readonly<Record<Locale, string[]>>>,
+    private readonly everyday: ReadonlyMap<string, Readonly<Record<Locale, string[]>>>,
   ) {}
 
   static async open(db: Db): Promise<SqlFoodDatabase> {
@@ -85,7 +87,17 @@ export class SqlFoodDatabase implements FoodDatabase {
       entries.push({ foodId, name: r.name, words: [...parsed.head, ...parsed.side] });
       byLocale.set(r.locale, entries);
     }
-    return new SqlFoodDatabase(db, names, byLocale, aliases);
+    const everyday = new Map<string, Record<Locale, string[]>>();
+    for (const r of await db.all<{ food_id: string; locale: string; name: string }>('SELECT food_id, locale, name FROM food_everyday_names')) {
+      const of = everyday.get(r.food_id) ?? {};
+      (of[r.locale] ??= []).push(r.name);
+      everyday.set(r.food_id, of);
+      const parsed = parseName(r.name);
+      const entries = byLocale.get(r.locale) ?? [];
+      entries.push({ foodId: r.food_id, name: r.name, words: [...parsed.head, ...parsed.side] });
+      byLocale.set(r.locale, entries);
+    }
+    return new SqlFoodDatabase(db, names, byLocale, aliases, everyday);
   }
 
   async search(query: string, locale: Locale, limit = 50): Promise<readonly FoodMatch[]> {
@@ -141,7 +153,7 @@ export class SqlFoodDatabase implements FoodDatabase {
     for (let i = 0; i < unique.length; i += CHUNK) {
       const chunk = unique.slice(i, i + CHUNK);
       const rows = await this.db.all<FoodRow>(
-        `SELECT id, source, scientific_name, per100g FROM foods WHERE id IN (${chunk.map(() => '?').join(',')})`,
+        `SELECT id, source, scientific_name, per100g, bread FROM foods WHERE id IN (${chunk.map(() => '?').join(',')})`,
         chunk,
       );
       for (const r of rows) result.set(r.id, this.build(r));
@@ -164,6 +176,8 @@ export class SqlFoodDatabase implements FoodDatabase {
       ...(r.scientific_name ? { scientificName: r.scientific_name } : {}),
       ...(Object.keys(category).length > 0 ? { category } : {}),
       ...(this.aliases.has(r.id) ? { aliases: this.aliases.get(r.id)! } : {}),
+      ...(this.everyday.has(r.id) ? { everydayNames: this.everyday.get(r.id)! } : {}),
+      ...(r.bread ? { bread: JSON.parse(r.bread) as BreadKind } : {}),
     };
   }
 }

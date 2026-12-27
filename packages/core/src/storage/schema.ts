@@ -41,6 +41,16 @@ export const FOODS_MIGRATIONS: readonly string[] = [
   -- that linked it keep their values, left out of search so each food is offered once, with the primary source's values.
   ALTER TABLE foods ADD COLUMN twin_of TEXT REFERENCES foods(id);
   `,
+  `
+  -- What a model said of each food, once (tools/food-import): a bread's kind, and everyday names to find foods by.
+  ALTER TABLE foods ADD COLUMN bread TEXT;             -- JSON BreadKind, NULL for what is not bread
+  CREATE TABLE food_everyday_names (
+    food_id TEXT NOT NULL REFERENCES foods(id),
+    locale TEXT NOT NULL,
+    name TEXT NOT NULL,
+    PRIMARY KEY (food_id, locale, name)
+  );
+  `,
 ];
 
 export const USER_MIGRATIONS: readonly string[] = [

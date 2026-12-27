@@ -3,6 +3,7 @@
  * a schema migration (spec: Architecture). Times are epoch milliseconds (UTC).
  */
 
+import type { BreadKind } from './bread';
 import type { LocalDay } from './days';
 import type { NutrientVector } from './nutrients';
 
@@ -44,6 +45,13 @@ export interface Food {
    * "Tomato, paste, canned" for Livsmedelsverket's "Tomato purée conc. canned"). Matching reads them like the name.
    */
   readonly aliases?: Readonly<Record<Locale, readonly string[]>>;
+  /**
+   * What people call it ("rostbröd" for a white formfranska), written by a model for the bundled database. Searched
+   * like its names, but never enough to link without a judgement: unlike a name or alias, several foods may share one.
+   */
+  readonly everydayNames?: Readonly<Record<Locale, readonly string[]>>;
+  /** Set on bread in the bundled database. */
+  readonly bread?: BreadKind;
 }
 
 export interface RecipeIngredient {

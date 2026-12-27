@@ -1,3 +1,4 @@
+export * from './bread';
 export * from './nutrients';
 export * from './model';
 export * from './ports';

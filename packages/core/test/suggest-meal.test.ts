@@ -583,3 +583,24 @@ describe('a photo read before the usual foods are brought in', () => {
     expect(asked[0]!.earlier).toBe(earlier);
   });
 });
+
+describe('bread of one kind is never taken for another', () => {
+  const polar = { item: { id: 'u1', via: 'live' as const, loggedAt: 1, label: 'Polarbröd', grams: 35, ref: { kind: 'food' as const, foodId: 'own' } }, count: 9, words: ['macka'] };
+  const earlier = { now: 'today 09:00', meals: [], usual: [polar] };
+  const said = (bread: object) => ({
+    recall: { async recall() { return { modelId: 'v', usage, items: [{ name: 'Polarbröd', ownName: 'rostbröd', grams: 35, confidence: 1, kind: 'primitive' as const, amountFrom: 'words' as const, repeats: 1, bread }] }; } },
+    breadKindOf: async () => ({ texture: 'soft' as const, shape: 'flat' as const }),
+  });
+  const run = (bread: object) => suggestFromRecall(deps(said(bread) as Partial<SuggestDeps>) as never, { text: 'en rostmacka', images: [], locale: 'sv', hints: [], earlier });
+
+  it('drops the habit and keeps the name of what was said', async () => {
+    const s = await run({ texture: 'soft', shape: 'loaf' });
+    expect(s.items[0]!.item.label).toBe('rostbröd');
+    expect(s.items[0]!.item.ref).not.toEqual(polar.item.ref);
+  });
+
+  it('keeps the habit when nothing said speaks against it', async () => {
+    const s = await run({ texture: 'soft' });
+    expect(s.items[0]!.item).toMatchObject({ label: 'Polarbröd', ref: polar.item.ref });
+  });
+});

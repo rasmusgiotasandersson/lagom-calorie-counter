@@ -7,6 +7,7 @@ import { ATTRIBUTION_USDA, writeFoodsDb } from './db';
 import { mapFood, newStats, type ApiClassification, type ApiFoodSummary, type ApiNutrientValue, type MappedFood } from './map';
 import { mapUsdaFood, newUsdaStats, selectFoods } from './usda';
 import { TRANSLATIONS_FILE, loadTranslations, loadUsda } from './usda-load';
+import { applyTags, loadTags } from './tags';
 import { loadTwins, markTwins } from './twins';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -82,7 +83,8 @@ async function main() {
   const fingerprint = createHash('sha256').update(JSON.stringify(mapped)).digest('hex').slice(0, 8);
   const dataVersion = `${new Date().toISOString().slice(0, 10)}+${fingerprint}`;
   writeFoodsDb(OUT, mapped, dataVersion, usdaDir ? { usdaAttribution: ATTRIBUTION_USDA } : {});
-  writeFileSync(VERSION_OUT, JSON.stringify({ dataVersion }, null, 2) + '\n');
+  // Bread kinds and everyday names, which a model gave once (tag-foods.ts, which also asks about new foods).
+  writeFileSync(VERSION_OUT, JSON.stringify({ dataVersion: applyTags(OUT, loadTags()) }, null, 2) + '\n');
 
   const fmt = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(', ') || '(none)';
   console.log(`Wrote ${OUT}: ${mapped.length} foods (${lmvCount} lmv), data_version ${dataVersion}`);

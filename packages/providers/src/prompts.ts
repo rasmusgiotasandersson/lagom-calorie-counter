@@ -45,6 +45,26 @@ export const STATED_RULES = [
 const UNIT_EXAMPLES =
   'The unit is what the person will count in, so make it the amount added at one time: for a spread or topping what goes on one slice of bread (butter or margarine spread thinly is about 5 g); sliced cheese is counted in thin slices as cut with a cheese slicer (about 10 g each), also when the slices cannot be told apart.';
 
+/** Read where bread is, so that code can keep a habit or the database from swapping one kind for another. */
+export const BREAD_RULE =
+  '- breadTexture, breadGrain, breadShape: only for an item that is itself bread, as the words or the photo show it, else "" for all three. breadTexture: "crisp" (crispbread, rusk) or "soft" (also toasted soft bread; a toast or "rostmacka" is soft). breadGrain: "white" or "coarse" (wholemeal, wholegrain, rye, bran), only when the words say it ("vitt", "grovt", "råg", "fullkorn") or the photo plainly shows it; otherwise "", also when you know what such a bread is usually made of. breadShape, for soft bread: "flat" (flatbread such as tunnbröd, polarbröd, pita) or "loaf" (a loaf, its slices and rolls; toast is loaf), "" if unsure or crisp.';
+
+const word = (values: readonly string[]) => ({ type: 'string', enum: values });
+const BREAD_FIELDS = { breadTexture: word(['crisp', 'soft', '']), breadGrain: word(['white', 'coarse', '']), breadShape: word(['flat', 'loaf', '']) };
+
+export const BREAD_SYSTEM_PROMPT = [
+  'You classify one food name for a nutrition-tracking app: a product or dish a person has logged before.',
+  '- bread: true only if the food is itself a bread (loaf, roll, flatbread, crispbread, rusk), not a sandwich or a dish.',
+  '- breadTexture, breadGrain, breadShape: for bread, "crisp" or "soft"; "white" or "coarse" (wholemeal, wholegrain, rye, bran), only when the name itself says which, never from what such a product is usually made of; for soft bread "flat" (flatbread) or "loaf". "" when the food is not bread or you do not know.',
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+export const BREAD_SCHEMA = {
+  name: 'bread_kind',
+  strict: true,
+  schema: { type: 'object', additionalProperties: false, required: ['bread', 'breadTexture', 'breadGrain', 'breadShape'], properties: { bread: { type: 'boolean' }, ...BREAD_FIELDS } },
+} as const;
+
 export const PIECES_RULE =
   '- pieces: how many separate pieces the amount is when one piece of the food is a clear thing that is counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.\n' +
   '- portionGrams: for food not counted in pieces, what one ordinary helping of it at one occasion weighs: the serving its producer states when you know the product, else a usual one by what you know of the food. It is a fact about the food, not about this meal: answer it as if you had not seen or read how much there was, so that a large or a second helping gives grams well above it and a taste well below (a bowl of meat soup is about 350 g, also when this one holds 600 g). 0 when pieces is above 0. ' + UNIT_EXAMPLES + '\n' +
@@ -73,7 +93,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
           '- amountFrom: "stated" if the note gives the weight or volume of that food (grams, decilitres and the like), converted exactly; "words" if it gives the amount another way (pieces, slices, a cup, a pack) and you judged the weight of exactly that amount from the usual size; otherwise "photo".',
         ]
       : []),
-    ...(withNote || withPackages ? [PIECES_RULE] : []),
+    ...(withNote || withPackages ? [PIECES_RULE, BREAD_RULE] : []),
     mealNameRule(language),
     ...(withPackages ? PACKAGE_RULES : []),
     ...(withNote || withPackages ? STATED_RULES : []),
@@ -149,7 +169,7 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean, wi
       'When the words or the photo show one of these dishes, it is that dish, whatever the differences of singular and plural, spelling or capital letters ("julmustfralla" is "Julmustfrallor"): list it once, with its name exactly as listed, repeats set to its label (such as R2), and grams for the amount, judged from the photo or given by the words, not the recipe\'s total. But words naming another dish, brand or kind ("från Ikea", "köpt") say it is not that dish, and repeats is "".',
     );
   }
-  out.push('For every other item, repeats is "".');
+  out.push('For every other item, repeats is "". ownName: for an item with repeats, the name you would give it without this list, by what the words or the photo say ("rostbröd"); else "".');
   return out;
 }
 
@@ -215,6 +235,7 @@ export function recallSystemPrompt(locale: Locale): string {
     'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
     'One thing goes without saying: a slice of bread, roll or crispbread eaten with a topping such as cheese or ham has butter or margarine spread on it. List that too, as its own item in the usual thin amount, also when they name the toppings one by one, unless they say it had none. Not when something they name is itself spread on the bread, such as hummus, peanut butter, cream cheese, liver pâté or mashed avocado: that takes the place of the butter.',
     PIECES_RULE,
+    BREAD_RULE,
     mealNameRule(language),
     ...PACKAGE_RULES,
     ...STATED_RULES,
@@ -259,7 +280,8 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     ...base,
     ...(add.amountFrom ? { amountFrom: { type: 'string', enum: ['photo', 'words', 'stated'] } } : {}),
     ...(add.packages ? PACKAGE_FIELDS : {}),
-    ...(add.repeats ? { repeats: { type: 'string' } } : {}),
+    ...(add.repeats ? { repeats: { type: 'string' }, ownName: { type: 'string' } } : {}),
+    ...BREAD_FIELDS,
     pieces: { type: 'number' },
     portionGrams: { type: 'number' },
     gramsLow: { type: 'number' },
@@ -530,6 +552,7 @@ export const LINK_SYSTEM_PROMPT = [
   'A name may give, in brackets, what was eaten when it is itself the plainer name of it: pick for what was eaten.',
   'A name marked (package) was read off a package, with its brand, and its list holds products from a product database. Give the number of the one that is the same product: brand words and word order may differ, and so may the package size, but the variant must be the same (Zero, light, sugar-free, lactose-free, flavour, fat content). Give 0 if none is, with plainer as above for the generic food it is.',
   'A name marked (products) is a generic food with no match among generic foods, and its list holds products from a product database. Give the number of a product that is that food itself, of any brand: never one that only contains it or tastes of it (cherries: not a cherry yoghurt). Give 0 if none is.',
+  'A food may list in brackets after "also:" what people call it.',
   'Names may be abbreviated: in Swedish "m." is with, "u." is without, "el." is or; in English "w/" is with, "w/o" is without.',
   'A food marked (chosen before for "...") is the one the user chose for that other name. Take it when the two names mean the same food; otherwise judge it like the rest.',
   'Answer with JSON only, matching the schema.',

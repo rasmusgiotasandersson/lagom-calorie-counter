@@ -15,3 +15,15 @@ Rasmus, 2026-12-27: bread should be classified as crisp or soft and then white o
 ## How it is checked
 
 Tests; the classes of the Swedish breads read through; the hard set of names from the linking comparison, before and after; the rostmacka and crispbread cases through the real chain. Spend cap $1.50 for the pass over the database, $0.15 for the checks.
+
+## Outcome
+
+Done on 2026-12-27.
+
+- All 8,182 foods asked about ($0.63): 224 breads have a kind, and 357 Livsmedelsverket foods have everyday names. Read through by eye, not judged: the breads are mostly right (a graham scone came out as white). Some names are wrong ("macka" on a filled baguette, "cornflakes" on puffed rice); a name only puts a food on the list the linking model picks from.
+- The USDA source files are no longer on the computer, so the tags were written into the existing `foods.db` (`apply-tags.ts`) rather than by a full rebuild.
+- The 164 hard names, one run before and one after: 35 links differ. "rostbröd", "rostat bröd" and "vitt formbröd" now give the white formfranska loaf instead of a wheat toast of another source. The English names, which got no everyday names, differ too, so much of the difference is the linking model varying between runs; no blind judging was done, so there is no score.
+- Real chain with made-up habits: a rostmacka no longer takes polarbröd or Falu rågrut, a polarkaka still takes polarbröd, and the screenshot crop is not read as the crispbread. The first version lost the polarkaka, because white or coarse was judged differently in two calls; it now counts only when said or plainly seen.
+- Not solved: a photo **with** words, where the list goes with the photo, still gave the crispbread (3 of 3). The kind of bread is then said by the same reading the list has already swayed, so the guard sees nothing wrong.
+- "ett knäckebröd med ost" does not take the usual Falu rågrut, as before this change.
+- Checks cost about $0.09.

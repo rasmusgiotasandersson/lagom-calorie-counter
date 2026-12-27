@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { Keyboard } from 'react-native';
-import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestFromRecipe, suggestMeal, suggestNamed, type Locale, type MealSuggestion } from '@scc/core';
+import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestFromRecipe, suggestMeal, suggestNamed, type BreadKind, type Locale, type MealSuggestion } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
@@ -25,8 +25,18 @@ const loadPastAmounts = async (data: ReturnType<typeof useData>) => {
 
 type AppData = ReturnType<typeof useData>;
 
+/** The kind of bread a product or saved dish is, asked of the model the first time and remembered. */
+async function breadKindOf(data: AppData, model: OpenRouterModel, name: string): Promise<BreadKind> {
+  const key = name.trim().toLowerCase();
+  const known = (await data.getSetting('breadKinds')) ?? {};
+  if (known[key]) return known[key];
+  const { bread } = await model.classifyBread({ name });
+  await data.setSetting('breadKinds', { ...(await data.getSetting('breadKinds')), [key]: bread });
+  return bread;
+}
+
 /** What resolving names needs, around one model; the same for a whole meal and for one renamed item. */
-const resolveDeps = (data: AppData, model: OpenRouterModel) => ({ decomposer: model, linker: model, matcher: model, estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n), pastAmounts: () => loadPastAmounts(data) });
+const resolveDeps = (data: AppData, model: OpenRouterModel) => ({ decomposer: model, linker: model, matcher: model, breadKindOf: (name: string) => breadKindOf(data, model, name), estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, ownRecipe: (n: string) => data.ownRecipe(n), pastAmounts: () => loadPastAmounts(data) });
 
 /** Spent tokens go to the ledger, and estimates are kept and remembered by their names, so the same name is the same food next time. */
 async function keepResult(data: AppData, suggestion: MealSuggestion, locale: Locale): Promise<void> {

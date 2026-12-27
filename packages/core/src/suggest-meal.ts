@@ -17,6 +17,7 @@
  * Every model call's usage is returned, for the usage ledger.
  */
 
+import { otherBread, type BreadKind } from './bread';
 import { learnedFactor, nameWords, type PastAmount } from './amounts';
 import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
@@ -33,6 +34,8 @@ export interface SuggestDeps {
   readonly linker?: FoodLinker;
   /** With it, a photo without words is read before what the person usually has is brought in. */
   readonly matcher?: UsualMatcher;
+  /** The kind of bread of something the database has no kind for, so that the wrong bread is not copied from a habit. */
+  readonly breadKindOf?: (name: string) => Promise<BreadKind | undefined>;
   readonly foods: FoodDatabase;
   readonly profile: ModelProfile;
   readonly products?: { own(): Promise<readonly Product[]>; readonly source: ProductSource };
@@ -100,7 +103,7 @@ export async function findFoods(foods: FoodDatabase, name: string, locale: Local
       const names = Object.values(m.food.names);
       const own = m.food.names[locale];
       const rate = (n: string) => (withProducts ? Math.max(nameMatchScore(name, n), foodMatchScore(name, n)) : foodMatchScore(name, n));
-      const score = Math.max(own !== undefined ? rate(own) : Math.max(0, ...names.map(rate)), ...(m.food.aliases?.[locale] ?? []).map(rate));
+      const score = Math.max(own !== undefined ? rate(own) : Math.max(0, ...names.map(rate)), ...(m.food.aliases?.[locale] ?? []).map(rate), ...(m.food.everydayNames?.[locale] ?? []).map(rate));
       return { food: m.food, score };
     })
     .filter((m) => m.score > 0)
@@ -293,6 +296,8 @@ interface Link {
 const words = nameWords;
 /** The food's name and its aliases (a repeating food's names) in the locale. */
 const namesIn = (food: Food, locale: Locale): string[] => [foodName(food, locale), ...(food.aliases?.[locale] ?? [])];
+/** Also what people call it: enough to be offered, not to be linked without a judgement. */
+const searchNames = (food: Food, locale: Locale): string[] => [...namesIn(food, locale), ...(food.everydayNames?.[locale] ?? [])];
 const sameWords = (name: string, food: FoodMatch | undefined, locale: Locale): boolean =>
   food !== undefined && namesIn(food.food, locale).some((n) => words(name) === words(n));
 const BY_KIND = 8;
@@ -337,6 +342,8 @@ async function linkFoods(
   productAsks: readonly ProductAsk[] = [],
   /** Names of items rather than ingredients: those may become a product when no database food is them. */
   items: ReadonlySet<string> = new Set(),
+  /** By name: the kind of bread it is, so that no other kind is offered for it. */
+  breads: ReadonlyMap<string, BreadKind> = new Map(),
 ): Promise<{
   readonly links: ReadonlyMap<string, Link>;
   /** By draft: the product the model chose, or the generic food it named when none is the same product. */
@@ -355,11 +362,11 @@ async function linkFoods(
   // The primary source's list as it always was, then USDA's best few, which fill its gaps (tamarind, black pepper) and
   // never crowd it out (spec: Food database).
   const shortlist = async (name: string): Promise<FoodMatch[]> => {
-    const all = await findFoods(deps.foods, name, locale, 70);
+    const all = (await findFoods(deps.foods, name, locale, 70)).filter((m) => !otherBread(breads.get(name), m.food.bread));
     const found = all.filter((m) => m.food.source !== 'usda');
     const kind = found.slice(0, BY_KIND);
     const alike = found
-      .map((m) => ({ m, s: Math.max(...namesIn(m.food, locale).map((n) => nameMatchScore(name, n))) }))
+      .map((m) => ({ m, s: Math.max(...searchNames(m.food, locale).map((n) => nameMatchScore(name, n))) }))
       .filter((x) => x.s > 0 && !kind.includes(x.m))
       .sort((a, b) => b.s - a.s)
       .slice(0, BY_NAME);
@@ -388,7 +395,9 @@ async function linkFoods(
   });
   const option = (name: string, m: FoodMatch) => {
     const was = notes.get(name)?.get(m.food.id);
-    return was ? `${foodName(m.food, locale)} (chosen before for "${was}")` : foodName(m.food, locale);
+    const called = m.food.everydayNames?.[locale];
+    const named = called?.length ? `${foodName(m.food, locale)} (also: ${called.join(', ')})` : foodName(m.food, locale);
+    return was ? `${named} (chosen before for "${was}")` : named;
   };
   // A food named with exactly the same words leaves nothing to choose, wherever it is in the list (the gap-filling
   // source's "Svartpeppar" after the primary source's dried spices); the primary source comes first, so it wins a tie.
@@ -479,6 +488,12 @@ async function linkFoods(
     }),
   );
   return { links, products: picked, plainer, generic };
+}
+
+/** The kind of bread an earlier item is: the database's for its food, else asked by its name. */
+async function kindOf(deps: ResolveDeps, from: EarlierItem): Promise<BreadKind | undefined> {
+  const food = from.item.ref?.kind === 'food' ? await deps.foods.get(from.item.ref.foodId) : undefined;
+  return food ? food.bread : deps.breadKindOf?.(from.item.label).catch(() => undefined);
 }
 
 /**
@@ -574,7 +589,12 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
         stated.set(i, given.product.pieceGrams!);
         return { done: { item: { ...item, grams: given.grams, ref: { kind: 'food', foodId: given.product.id } }, kind: 'primitive', candidates: [], pack: { product: item.label, count }, products: [given.product] } };
       }
-      const from = repeats !== undefined ? before[repeats - 1] : undefined;
+      let from = repeats !== undefined ? before[repeats - 1] : undefined;
+      // A habit never changes the kind of bread that was said or seen (a rostmacka is not the usual polarbröd).
+      if (from && r.bread && otherBread(r.bread, await kindOf(deps, from))) {
+        from = undefined;
+        item = { ...item, label: r.ownName ?? item.label };
+      }
       if (!from && !pack && own) {
         const grams = r.amountFrom !== 'stated' && own.pieceGrams !== undefined && holds(i, own.pieceGrams, learn(item, i)) ? Math.round(count * own.pieceGrams) : item.grams;
         return { done: { item: { ...item, grams, ref: { kind: 'food', foodId: own.id } }, kind: 'primitive', candidates: [], products: [own] } };
@@ -631,7 +651,8 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const asks = drafts.flatMap((d, i) => ('ask' in d && d.ask && d.extra.pack ? [{ at: i, pack: d.extra.pack, options: d.ask, stand: d.linkName ?? d.item.label }] : []));
   const itemNames = new Set(drafts.flatMap((d) => ('done' in d || d.ask || d.ingredients ? [] : [d.linkName ?? d.item.label])));
   const ingredientNames = new Set(drafts.flatMap((d) => ('done' in d || !d.ingredients ? [] : d.ingredients.map((x) => x.name))));
-  const linked = await linkFoods(deps, names, locale, calls, asks, itemNames);
+  const breads = new Map(drafts.flatMap((d, i) => ('done' in d || d.ask || d.ingredients || !recognition.items[i]!.bread ? [] : [[d.linkName ?? d.item.label, recognition.items[i]!.bread!] as const])));
+  const linked = await linkFoods(deps, names, locale, calls, asks, itemNames, breads);
   const { products, plainer, generic } = linked;
   // A name that became a product needs no estimate, unless a dish's breakdown uses it too.
   const { links, foods } = await estimateMissing(deps, linked.links, locale, calls, new Set([...generic.keys()].filter((n) => !ingredientNames.has(n))));

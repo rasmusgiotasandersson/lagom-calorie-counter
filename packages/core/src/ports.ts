@@ -3,6 +3,7 @@
  * on-device food database, a model-backed recipe decomposer. Core logic depends only on these shapes.
  */
 
+import type { BreadKind } from './bread';
 import type { Food, Locale, MealItem, Recipe } from './model';
 import type { LabelReading, PackageReading, Product } from './products';
 import type { NutrientVector } from './nutrients';
@@ -36,6 +37,10 @@ export interface RecognizedItem {
   readonly portion?: number;
   /** The user's words refer back to this earlier item ("en till skorpa"): its number in the request's `earlier`, from 1. */
   readonly repeats?: number;
+  /** With `repeats`: what the item would be called without the person's list, used when the list's item turns out to be another bread. */
+  readonly ownName?: string;
+  /** Of bread: its kind as the words or the photo give it. */
+  readonly bread?: BreadKind;
   /** Nutrition values the user gave for it. They are logged as they stand, in place of any database food or estimate. */
   readonly stated?: StatedNutrition;
 }
@@ -188,6 +193,11 @@ export interface UsualMatcher {
     readonly modelId: string;
     readonly usage: TokenUsage;
   }>;
+}
+
+/** The kind of bread a name means, for a product or saved dish, which the database has no kind for; {} when not bread. */
+export interface BreadClassifier {
+  classifyBread(request: { readonly name: string }): Promise<{ readonly bread: BreadKind; readonly modelId: string; readonly usage: TokenUsage }>;
 }
 
 /**

@@ -4,7 +4,7 @@
  */
 
 import type { CarbStyle } from '../features/carbs';
-import type { DayCompletion, DayTarget, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
+import type { BreadKind, DayCompletion, DayTarget, DayPrefs, Food, FoodDatabase, LinkChoice, Locale, LocalDay, Meal, ModelCall, Product, Profile, Recipe, WeekAdvice, WeekTarget, WeightEntry } from '@scc/core';
 
 export interface UsageEntry extends ModelCall {
   readonly at: number;
@@ -20,6 +20,8 @@ export interface Settings {
   goalRate: number;
   /** How carbohydrate is shown; unset means the default for the phone's region. */
   carbs: CarbStyle;
+  /** The kind of bread of products and saved dishes, by name, asked once each; {} for what is not bread. */
+  breadKinds: Readonly<Record<string, BreadKind>>;
 }
 
 /** The model's advice on a finished week, with what it was written from. */

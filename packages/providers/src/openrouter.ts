@@ -5,14 +5,14 @@
  * In the app this runs in BYOK mode with the user's key; the hosted proxy will later call the same code server-side.
  */
 
-import type {
+import type { BreadKind,
   Earlier,
   ActivityFields,
   ActivityReader,
   ActivityResult,
   DecompositionRequest,
   DecompositionResult,
-  FoodLinker, UsualMatcher,
+  FoodLinker, UsualMatcher, BreadClassifier,
   ImageInput,
   Intensity,
   LabelReader,
@@ -79,6 +79,8 @@ import {
   decompositionUserText,
   hasEarlier,
   itemSchema,
+  BREAD_SCHEMA,
+  BREAD_SYSTEM_PROMPT,
   MATCH_USUAL_SCHEMA,
   MATCH_USUAL_SYSTEM_PROMPT,
   matchUsualUserText,
@@ -131,7 +133,7 @@ export function parseRecipeFound(json: unknown, pictures: number): RecipeFound |
   return shown.length || inText ? { pictures: shown, inText, words: str(r.eaten) ?? '' } : undefined;
 }
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, UsualMatcher, NutrientEstimator, PortionEstimator, WeekReviewer {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, UsualMatcher, BreadClassifier, NutrientEstimator, PortionEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -197,6 +199,17 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       LINK_SCHEMA,
     );
     return { picks: parseLinks(json, request.items.map((i) => i.options.length)), modelId, usage };
+  }
+
+  async classifyBread(request: { readonly name: string }): ReturnType<BreadClassifier['classifyBread']> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: BREAD_SYSTEM_PROMPT },
+        { role: 'user', content: request.name },
+      ],
+      BREAD_SCHEMA,
+    );
+    return { bread: isObj(json) && json.bread === true ? (parseBread(json) ?? {}) : {}, modelId, usage };
   }
 
   async matchUsual(request: Parameters<UsualMatcher['matchUsual']>[0]): ReturnType<UsualMatcher['matchUsual']> {
@@ -390,6 +403,8 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
       ...(it.standard === true ? { standard: true } : {}),
       ...(finite(it.portionGrams) && it.portionGrams > 0 && it.portionGrams <= 3000 ? { portion: it.portionGrams } : {}),
       ...repeatOf(it.repeats, labels),
+      ...(str(it.ownName) ? { ownName: str(it.ownName)! } : {}),
+      ...(parseBread(it) ? { bread: parseBread(it)! } : {}),
       ...parsePackage(it),
       ...(stated.has(i + 1) ? { stated: stated.get(i + 1)! } : {}),
     });
@@ -520,6 +535,15 @@ export function parsePortion(json: unknown): number | undefined {
 }
 
 /** The choice by item; empty for none, or for a number outside the item's list. */
+/** The bread fields of an item; undefined when they say nothing. */
+function parseBread(it: Record<string, unknown>): BreadKind | undefined {
+  const one = <T extends string>(v: unknown, values: readonly T[]) => values.find((x) => x === v);
+  const texture = one(it.breadTexture, ['crisp', 'soft'] as const);
+  const grain = one(it.breadGrain, ['white', 'coarse'] as const);
+  const shape = one(it.breadShape, ['flat', 'loaf'] as const);
+  return texture || grain || shape ? { ...(texture ? { texture } : {}), ...(grain ? { grain } : {}), ...(shape ? { shape } : {}) } : undefined;
+}
+
 /** By position of the seen food: the usual one it is, from 0; numbers outside either list count as none. */
 export function parseMatches(json: unknown, seen: number, usual: number): (number | undefined)[] {
   const out = new Array<number | undefined>(seen).fill(undefined);
