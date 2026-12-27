@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #55 A habit does not override the kind of food a photo shows (agent). → [plan](plans/55-a-photo-shows-what-kind-of-food-it-is.md)
+
 ## Next
 
 ## Waiting on
