@@ -17,3 +17,4 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Later
 
 - #11 Check the maximum-likelihood calibration on a longer export of Rasmus's data (at least six weeks, so from mid-January 2027), and compare by likelihood with and without the water component, and read off the glycogen water it learns (agent, needs the export). → [plan](plans/11-check-the-maximum-likelihood-calibration-on-a-l.md)
+- #60 Find out why the water component worsens weight forecasts two months ahead, though it explains the weigh-ins (agent). → [plan](plans/60-why-the-water-component-worsens-long-forecasts.md)
