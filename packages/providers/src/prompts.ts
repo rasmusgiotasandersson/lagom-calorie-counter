@@ -3,7 +3,7 @@
  * asked. The benchmark imports these too, so it measures exactly what the app sends.
  */
 
-import { earlierLabels, type DecompositionRequest, type Earlier, type FormulaSex, type Locale, type WeekSummary } from '@scc/core';
+import { earlierLabels, type UsualName, type DecompositionRequest, type Earlier, type FormulaSex, type Locale, type WeekSummary } from '@scc/core';
 
 /** English name of a language, for telling the model what language to answer in. */
 export function languageName(locale: Locale): string {
@@ -65,11 +65,19 @@ export const BREAD_SCHEMA = {
   schema: { type: 'object', additionalProperties: false, required: ['bread', 'breadTexture', 'breadGrain', 'breadShape'], properties: { bread: { type: 'boolean' }, ...BREAD_FIELDS } },
 } as const;
 
+/** Asked when a photo with words is read without the person's list: whether it has to be read again with it. */
+export const REFERS_BACK_RULE =
+  '- refersBack (once, beside the items): true if their words point to something they ate or made before that cannot be known from the words and the photo alone: another one, more of the same, the same as yesterday, the usual (in Swedish "en till", "samma som igår", "det vanliga"). A food that is simply named is not that.';
+
 export const PIECES_RULE =
   '- pieces: how many separate pieces the amount is when one piece of the food is a clear thing that is counted: biscuits, buns, slices, eggs, fruit, sweets, packages, cups or glasses of a drink. 0 when it is not counted that way, such as a dish on a plate, rice, pasta, sauce, a bowl of porridge or soup. grams is for all the pieces together.\n' +
   '- portionGrams: for food not counted in pieces, what one ordinary helping of it at one occasion weighs: the serving its producer states when you know the product, else a usual one by what you know of the food. It is a fact about the food, not about this meal: answer it as if you had not seen or read how much there was, so that a large or a second helping gives grams well above it and a taste well below (a bowl of meat soup is about 350 g, also when this one holds 600 g). 0 when pieces is above 0. ' + UNIT_EXAMPLES + '\n' +
   '- gramsLow and gramsHigh: the least and the most all of it could plausibly weigh, by what you see and read. A weight listed from before does not narrow it for anything whose size differs between makers.\n' +
   '- standard: true only for a factory-made product whose every piece weighs the same (a named packaged biscuit, bar or slice). false for anything baked, cooked or cut in a bakery, café or home, also when they have had it before.';
+
+/** What a person leaves unsaid about a sandwich, and often cannot be seen under the topping. */
+const SPREAD_RULE =
+  'One thing goes without saying: a slice of bread, roll or crispbread eaten with a topping such as cheese or ham has butter or margarine spread on it. List that too, as its own item in the usual thin amount, also when they name the toppings one by one, unless they say it had none. Not when something they name is itself spread on the bread, such as hummus, peanut butter, cream cheese, liver pâté or mashed avocado: that takes the place of the butter.';
 
 /** With a note the prompt gains rules for using it; without one it is exactly the prompt the benchmark measured. */
 export function recognitionSystemPrompt(locale: Locale, withNote = false, withPackages = false, separate = false): string {
@@ -85,7 +93,9 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
     '- kind: "primitive" for a single food that a food composition database lists directly (including simple prepared forms such as "boiled pasta"); "composite" for a mixed dish that should be broken into ingredients (e.g. lasagne, stew, a dressed salad, a sandwich).',
     '',
     'Include visible sauces, dressings, butter, oil and drinks. Do not split a composite dish into its ingredients yourself; that happens later. If there is no food in the photo, return an empty list.',
-    ...(separate ? ['Bread with something on it is the exception: list the bread, what is spread on it and each topping as separate items of kind primitive, and name the bread by what it is, as seen, always saying whether it is soft or a crispbread (such as soft white bread, soft rye bread or rye crispbread).'] : []),
+    ...(separate
+      ? [`Bread with something on it is the exception: list the bread, what is spread on it and each topping as separate items of kind primitive, and name the bread in ${language} by what it is, as seen, always saying whether it is soft or a crispbread (in Swedish such as "mjukt vitt bröd", "mjukt rågbröd" or "knäckebröd").`, ...(withNote ? [SPREAD_RULE] : [])]
+      : []),
     ...(withNote
       ? [
           '',
@@ -95,6 +105,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
       : []),
     ...(withNote || withPackages ? [PIECES_RULE, BREAD_RULE] : []),
     mealNameRule(language),
+    ...(separate && withNote ? [REFERS_BACK_RULE] : []),
     ...(withPackages ? PACKAGE_RULES : []),
     ...(withNote || withPackages ? STATED_RULES : []),
     'Answer with JSON only, matching the schema.',
@@ -233,7 +244,7 @@ export function recallSystemPrompt(locale: Locale): string {
     '- kind: "primitive" for a single food that a food composition database lists directly; "composite" for a mixed dish that should be broken into ingredients.',
     '',
     'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
-    'One thing goes without saying: a slice of bread, roll or crispbread eaten with a topping such as cheese or ham has butter or margarine spread on it. List that too, as its own item in the usual thin amount, also when they name the toppings one by one, unless they say it had none. Not when something they name is itself spread on the bread, such as hummus, peanut butter, cream cheese, liver pâté or mashed avocado: that takes the place of the butter.',
+    SPREAD_RULE,
     PIECES_RULE,
     BREAD_RULE,
     mealNameRule(language),
@@ -274,7 +285,7 @@ const RECIPE_FOUND = {
   properties: { pictures: { type: 'array', items: { type: 'integer' } }, inText: { type: 'boolean' }, eaten: { type: 'string' } },
 };
 
-export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean; readonly findRecipe?: boolean }) {
+export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean; readonly findRecipe?: boolean; readonly refersBack?: boolean }) {
   const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
   const properties = {
     ...base,
@@ -294,8 +305,8 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['mealName', 'items', 'nutrition', ...(add.findRecipe ? ['recipe'] : [])],
-      properties: { mealName: { type: 'string' }, items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED, ...(add.findRecipe ? { recipe: RECIPE_FOUND } : {}) },
+      required: ['mealName', 'items', 'nutrition', ...(add.findRecipe ? ['recipe'] : []), ...(add.refersBack ? ['refersBack'] : [])],
+      properties: { mealName: { type: 'string' }, items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED, ...(add.findRecipe ? { recipe: RECIPE_FOUND } : {}), ...(add.refersBack ? { refersBack: { type: 'boolean' } } : {}) },
     },
   };
 }
@@ -561,12 +572,20 @@ export const LINK_SYSTEM_PROMPT = [
 export const MATCH_USUAL_SYSTEM_PROMPT = [
   'You match foods seen in a photo to what a person usually has, for a nutrition-tracking app. You get the foods seen and, numbered apart from them, the person\'s usual foods and saved dishes. For each seen food give the number of the usual one that is that food, or 0.',
   'It is that food when it is the same kind of food, and the usual one is the particular brand, variety or recipe the person has of it: a seen gingerbread biscuit is their Annas Pepparkakor, hard cheese is their usual hard cheese.',
+  'What they wrote about this meal says what the foods are and wins over habit: another brand, maker or kind named there is not their usual one. Words they have written before for a usual item help tell which they mean, but never make another kind of food the same.',
   'Another kind of food never is, however close: soft bread is not their crispbread or flatbread (polarbröd), also when the names share a word (soft rye bread is not a rye crispbread such as Falu rågrut), coffee with milk is not black coffee. When nothing fits, give 0.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
 
-export const matchUsualUserText = (seen: readonly string[], usual: readonly string[]): string =>
-  ['Seen in the photo:', ...seen.map((s, i) => `${i + 1}. ${s}`), '', 'What the person usually has:', ...usual.map((u, i) => `${i + 1}. ${u}`)].join('\n');
+export const matchUsualUserText = (seen: readonly string[], usual: readonly UsualName[], said?: string): string =>
+  [
+    'Seen in the photo:',
+    ...seen.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    'What the person usually has:',
+    ...usual.map((u, i) => `${i + 1}. ${u.name}${u.words.length ? ` (they have written: ${u.words.map(quoted).join(', ')})` : ''}`),
+    ...(said ? ['', `What the person wrote about this meal: ${quoted(said)}`] : []),
+  ].join('\n');
 
 export const MATCH_USUAL_SCHEMA = {
   name: 'usual_matches',

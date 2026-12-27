@@ -577,10 +577,21 @@ describe('a photo read before the usual foods are brought in', () => {
     expect(s.items.map((i) => i.item.label)).toEqual(['vitt bröd', 'brunsås']);
   });
 
-  it('sends the list with the photo when there are words, which may refer back', async () => {
+  it('looks without the list also with words, and gives the matcher the words', async () => {
     const asked: RecognitionRequest[] = [];
-    await suggestMeal(deps({ vision: seen(asked), matcher: { matchUsual: () => Promise.reject(new Error('not asked')) } }), { ...request, note: 'en till', earlier });
-    expect(asked[0]!.earlier).toBe(earlier);
+    const said: unknown[] = [];
+    await suggestMeal(deps({ vision: seen(asked), matcher: { matchUsual: async (r) => (said.push(r.said), { picks: [], modelId: 'm', usage }) } }), { ...request, note: 'macka', earlier });
+    expect(asked.map((r) => r.earlier)).toEqual([undefined]);
+    expect(said).toEqual(['macka']);
+  });
+
+  it('reads the photo again with the earlier meals when the words point back to them', async () => {
+    const asked: RecognitionRequest[] = [];
+    const looks = seen(asked);
+    const vision = { modelId: 'v', recognize: async (r: RecognitionRequest) => ({ ...(await looks.recognize(r)), ...(r.separate ? { refersBack: true } : {}) }) };
+    const s = await suggestMeal(deps({ vision, matcher: { matchUsual: () => Promise.reject(new Error('not asked')) } }), { ...request, note: 'en till', earlier });
+    expect(asked.map((r) => r.earlier)).toEqual([undefined, earlier]);
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'recognize']);
   });
 });
 

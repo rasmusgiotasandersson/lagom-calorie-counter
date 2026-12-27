@@ -23,7 +23,7 @@ import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type UsualMatcher, type VisionModel } from './ports';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type UsualMatcher, type UsualName, type VisionModel } from './ports';
 import { labelPer100, packageAmount, packageLabel, productFromLabel, productFromStated, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
@@ -123,24 +123,36 @@ export type ResolveDeps = Omit<SuggestDeps, 'vision'>;
 export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest, help: PackageHelp = {}, recipe?: RecipeReading): Promise<MealSuggestion> {
   const asked = recipe ? { ...request, recipeTitle: recipe.title } : request;
   const { earlier, ...blind } = asked;
-  // Words may refer back to an earlier meal, so with them the list goes with the photo.
-  const usual = !recipe && !request.note?.trim() && earlier ? [...(earlier.usual ?? []), ...(earlier.saved ?? [])] : [];
-  const matcher = usual.length ? deps.matcher : undefined;
-  const answer = await deps.vision.recognize(matcher ? { ...blind, separate: true } : asked);
+  const note = request.note?.trim();
+  // What could be read into the photo: the usual foods and saved dishes, and with words the recent meals too.
+  const usual = !recipe && earlier ? [...(earlier.usual ?? []), ...(earlier.saved ?? [])] : [];
+  const listed = usual.length > 0 || (!recipe && !!note && (earlier?.meals.length ?? 0) > 0);
+  const matcher = listed ? deps.matcher : undefined;
+  let answer = await deps.vision.recognize(matcher ? { ...blind, separate: true } : asked);
   if (!recipe && answer.recipeFound) return toRead(answer, 'recognize');
-  if (!matcher) return resolveSuggestion(deps, answer, request.locale, 'recognize', request.note, help, earlier, recipe);
-  const matched = await matchUsual(matcher, answer, usual.map((u) => u.item.label), request.locale);
+  const asBefore = () => resolveSuggestion(deps, answer, request.locale, 'recognize', request.note, help, earlier, recipe);
+  if (!matcher) return asBefore();
+  if (note && answer.refersBack) {
+    // "En till" says nothing without what came before, so the photo is read again with it.
+    const first: ModelCall = { purpose: 'recognize', modelId: answer.modelId, usage: answer.usage };
+    answer = await deps.vision.recognize(asked);
+    const suggestion = await asBefore();
+    return { ...suggestion, calls: [first, ...suggestion.calls] };
+  }
+  // Without words there is nothing the person's own words for a usual item could be matched with.
+  const offered = usual.map((u) => ({ name: u.item.label, words: note && 'words' in u ? (u.words as readonly string[]) : [] }));
+  const matched = await matchUsual(matcher, answer, offered, note, request.locale);
   // The picks count from the first usual item, so the recent meals are left out of what they are read against.
-  const suggestion = await resolveSuggestion(deps, matched.answer, request.locale, 'recognize', undefined, help, { ...earlier!, meals: [] });
+  const suggestion = await resolveSuggestion(deps, matched.answer, request.locale, 'recognize', request.note, help, earlier && { ...earlier, meals: [] });
   return matched.call ? { ...suggestion, calls: [...suggestion.calls, matched.call] } : suggestion;
 }
 
 /** Marks each seen food that is one of the usual ones as a repeat of it. Failing, the foods stay as they were seen. */
-async function matchUsual(matcher: UsualMatcher, answer: RecognitionResult, usual: readonly string[], locale: Locale): Promise<{ answer: RecognitionResult; call?: ModelCall }> {
-  if (!answer.items.length) return { answer };
+async function matchUsual(matcher: UsualMatcher, answer: RecognitionResult, usual: readonly UsualName[], said: string | undefined, locale: Locale): Promise<{ answer: RecognitionResult; call?: ModelCall }> {
+  if (!answer.items.length || !usual.length) return { answer };
   try {
     const seen = answer.items.map((i) => (i.pack ? `${i.name} (package: ${[i.pack.brand, i.pack.product].filter(Boolean).join(' ')})` : i.name));
-    const m = await matcher.matchUsual({ seen, usual, locale });
+    const m = await matcher.matchUsual({ seen, usual, ...(said ? { said } : {}), locale });
     const items = answer.items.map((item, i) => {
       const pick = m.picks[i];
       // A photographed label says more than a habit.

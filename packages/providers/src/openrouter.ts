@@ -158,10 +158,11 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
           ],
         },
       ],
-      note || request.packages || earlier || request.findRecipe ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true }) : RECOGNITION_SCHEMA,
+      note || request.packages || earlier || request.findRecipe ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true, refersBack: request.separate === true && note !== undefined }) : RECOGNITION_SCHEMA,
     );
     const recipeFound = request.findRecipe ? parseRecipeFound(json, 1 + (request.more?.length ?? 0)) : undefined;
-    return { items: parseRecognition(json, earlier), ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
+    const refersBack = isObj(json) && json.refersBack === true;
+    return { items: parseRecognition(json, earlier), ...(refersBack ? { refersBack } : {}), ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
   }
 
   async decompose(request: DecompositionRequest): Promise<DecompositionResult> {
@@ -216,7 +217,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: MATCH_USUAL_SYSTEM_PROMPT },
-        { role: 'user', content: matchUsualUserText(request.seen, request.usual) },
+        { role: 'user', content: matchUsualUserText(request.seen, request.usual, request.said) },
       ],
       MATCH_USUAL_SCHEMA,
     );

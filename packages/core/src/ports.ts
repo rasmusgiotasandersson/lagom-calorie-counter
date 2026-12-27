@@ -145,6 +145,8 @@ export interface RecipeFound {
 }
 
 export interface RecognitionResult {
+  /** With `separate` and a note: the words point back to something eaten before, which only the earlier meals tell. */
+  readonly refersBack?: boolean;
   readonly items: readonly RecognizedItem[];
   /** What the meal as a whole is called; absent for a single item. */
   readonly title?: string;
@@ -186,8 +188,14 @@ export interface RecipeDecomposer {
  * Which of the person's usual foods each food seen in a photo is. Asked after the photo has been read without the list:
  * given it, the model saw what was on it (soft bread logged as the usual crispbread, 2026-12-27).
  */
+export interface UsualName {
+  readonly name: string;
+  /** What the person has written for meals it was in; given only when they wrote something this time. */
+  readonly words: readonly string[];
+}
+
 export interface UsualMatcher {
-  matchUsual(request: { readonly seen: readonly string[]; readonly usual: readonly string[]; readonly locale: Locale }): Promise<{
+  matchUsual(request: { readonly seen: readonly string[]; readonly usual: readonly UsualName[]; /** What they wrote about this meal. */ readonly said?: string; readonly locale: Locale }): Promise<{
     /** By position of the seen food: an index into `usual`, or none. */
     readonly picks: readonly (number | undefined)[];
     readonly modelId: string;
