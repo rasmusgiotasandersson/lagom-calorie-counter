@@ -9,7 +9,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "calibration:sweep": "tsx test/sim/sweep.ts"
+    "calibration:sweep": "tsx test/sim/sweep.ts",
+    "calibration:published": "tsx test/sim/published.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

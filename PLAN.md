@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #59 Check the calibration on people who have published their data (agent). → [plan](plans/59-check-the-calibration-on-people-who-published-their-data.md)
-
 ## Next
 
 ## Waiting on

@@ -6,6 +6,7 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-27** · Rasmus · How long a deviation of the scale lingers (φ) stays fitted to each person, not fixed at a typical value as Claude had proposed. Why: nobody knew what the typical value was; published weights have since shown that people differ, and fixing it gains nothing. → [the calibration on published data](scratch/calibration-on-published-data.md)
 - **2026-12-26** · Rasmus · The weight screen shows how fast body tissue is gained or lost, water and the like removed, explained for those who want it and not put in front of everyone. Why: that is what the person wants to know, and the detail would confuse normal users. → spec.md, Calibration loop
 - **2026-12-26** · agent alone · The rate is a slope fitted with the learnt water and lingering deviation, not the calibration filter's change. Why: the food log's calories cannot mislead it; the filter is more accurate when logging is honest. → [plan 53](plans/53-the-weight-screen-shows-the-rate-of-tissue-change.md)
 - **2026-12-26** · Rasmus · Whatever the method, what the weight screen tells the user is the best estimate of a single slope over the period, with error bars or the like. Why: a slope is what is communicated to users; how it is computed and worded is open. → [plan 52](plans/52-compare-a-slope-fitted-with-the-model-s-noise-levels.md)

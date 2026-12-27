@@ -27,3 +27,11 @@ Decided before any result was seen. From a start every 30 days, 2020 to 2026, th
 The months on tirzepatide (a weight-loss drug, from 2024-09-17) are shown apart: they are a harder test, not typical use.
 
 Personal data stays out: the 13 others are given only as numbers, and nothing of Rasmus's own figures is used.
+
+## Outcome
+
+Done 2026-12-28. Results, method and limits are in [the calibration on published data](../scratch/calibration-on-published-data.md); the replay is `packages/core/test/sim/published.ts`.
+
+Against the five checks: (1) the forecasts beat the formula throughout from 30 days on, but beat "the weight stays" at 60 days only on the drug, when weight moved; (2) the 95% range held 86–100% of the weigh-ins on the record as it is, about right on the whole; (3) after 90 days maintenance is within about 136 kcal, with no steady error; (4) the water component helps the fit but worsens the 60-day forecasts, which became [plan 60](60-why-the-water-component-worsens-long-forecasts.md); (5) with photo-like logging the bias is gone after 90 days, not after 30.
+
+Different from the plan: the random meal errors are drawn five times, the direct measure's own error is allowed for in a column of its own, and two sections were added after the first results. The app is unchanged, so nothing was published to phones.
