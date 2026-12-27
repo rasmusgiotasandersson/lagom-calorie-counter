@@ -12,7 +12,7 @@ import type {
   ActivityResult,
   DecompositionRequest,
   DecompositionResult,
-  FoodLinker,
+  FoodLinker, UsualMatcher,
   ImageInput,
   Intensity,
   LabelReader,
@@ -79,6 +79,9 @@ import {
   decompositionUserText,
   hasEarlier,
   itemSchema,
+  MATCH_USUAL_SCHEMA,
+  MATCH_USUAL_SYSTEM_PROMPT,
+  matchUsualUserText,
   leftoversUserText,
   recallSystemPrompt,
   recallUserText,
@@ -128,7 +131,7 @@ export function parseRecipeFound(json: unknown, pictures: number): RecipeFound |
   return shown.length || inText ? { pictures: shown, inText, words: str(r.eaten) ?? '' } : undefined;
 }
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, NutrientEstimator, PortionEstimator, WeekReviewer {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, UsualMatcher, NutrientEstimator, PortionEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -144,7 +147,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const earlier = hasEarlier(request.earlier, note !== undefined) ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
-        { role: 'system', content: [recognitionSystemPrompt(locale, note !== undefined, request.packages), ...(request.findRecipe ? [FIND_RECIPE_RULE] : [])].join('\n') },
+        { role: 'system', content: [recognitionSystemPrompt(locale, note !== undefined, request.packages, request.separate), ...(request.findRecipe ? [FIND_RECIPE_RULE] : [])].join('\n') },
         {
           role: 'user',
           content: [
@@ -194,6 +197,17 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       LINK_SCHEMA,
     );
     return { picks: parseLinks(json, request.items.map((i) => i.options.length)), modelId, usage };
+  }
+
+  async matchUsual(request: Parameters<UsualMatcher['matchUsual']>[0]): ReturnType<UsualMatcher['matchUsual']> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: MATCH_USUAL_SYSTEM_PROMPT },
+        { role: 'user', content: matchUsualUserText(request.seen, request.usual) },
+      ],
+      MATCH_USUAL_SCHEMA,
+    );
+    return { picks: parseMatches(json, request.seen.length, request.usual.length), modelId, usage };
   }
 
   async estimate(request: Parameters<NutrientEstimator['estimate']>[0]): ReturnType<NutrientEstimator['estimate']> {
@@ -506,6 +520,16 @@ export function parsePortion(json: unknown): number | undefined {
 }
 
 /** The choice by item; empty for none, or for a number outside the item's list. */
+/** By position of the seen food: the usual one it is, from 0; numbers outside either list count as none. */
+export function parseMatches(json: unknown, seen: number, usual: number): (number | undefined)[] {
+  const out = new Array<number | undefined>(seen).fill(undefined);
+  if (!isObj(json) || !Array.isArray(json.matches)) throw new ProviderError('Match output has no matches array');
+  for (const m of json.matches) {
+    if (isObj(m) && Number.isInteger(m.seen) && Number.isInteger(m.usual) && (m.seen as number) >= 1 && (m.seen as number) <= seen && (m.usual as number) >= 1 && (m.usual as number) <= usual) out[(m.seen as number) - 1] = (m.usual as number) - 1;
+  }
+  return out;
+}
+
 export function parseLinks(json: unknown, optionCounts: readonly number[]): { option?: number; plainer?: string }[] {
   if (!isObj(json) || !Array.isArray(json.links)) throw new ProviderError('Link output has no links array');
   const out = optionCounts.map((): { option?: number; plainer?: string } => ({}));

@@ -52,7 +52,7 @@ export const PIECES_RULE =
   '- standard: true only for a factory-made product whose every piece weighs the same (a named packaged biscuit, bar or slice). false for anything baked, cooked or cut in a bakery, café or home, also when they have had it before.';
 
 /** With a note the prompt gains rules for using it; without one it is exactly the prompt the benchmark measured. */
-export function recognitionSystemPrompt(locale: Locale, withNote = false, withPackages = false): string {
+export function recognitionSystemPrompt(locale: Locale, withNote = false, withPackages = false, separate = false): string {
   const language = languageName(locale);
   return [
     'You estimate the food in a photo for a nutrition-tracking app. The person is about to eat what is shown.',
@@ -65,6 +65,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
     '- kind: "primitive" for a single food that a food composition database lists directly (including simple prepared forms such as "boiled pasta"); "composite" for a mixed dish that should be broken into ingredients (e.g. lasagne, stew, a dressed salad, a sandwich).',
     '',
     'Include visible sauces, dressings, butter, oil and drinks. Do not split a composite dish into its ingredients yourself; that happens later. If there is no food in the photo, return an empty list.',
+    ...(separate ? ['Bread with something on it is the exception: list the bread, what is spread on it and each topping as separate items of kind primitive, and name the bread by what it is, as seen, always saying whether it is soft or a crispbread (such as soft white bread, soft rye bread or rye crispbread).'] : []),
     ...(withNote
       ? [
           '',
@@ -533,6 +534,32 @@ export const LINK_SYSTEM_PROMPT = [
   'A food marked (chosen before for "...") is the one the user chose for that other name. Take it when the two names mean the same food; otherwise judge it like the rest.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
+
+export const MATCH_USUAL_SYSTEM_PROMPT = [
+  'You match foods seen in a photo to what a person usually has, for a nutrition-tracking app. You get the foods seen and, numbered apart from them, the person\'s usual foods and saved dishes. For each seen food give the number of the usual one that is that food, or 0.',
+  'It is that food when it is the same kind of food, and the usual one is the particular brand, variety or recipe the person has of it: a seen gingerbread biscuit is their Annas Pepparkakor, hard cheese is their usual hard cheese.',
+  'Another kind of food never is, however close: soft bread is not their crispbread or flatbread (polarbröd), also when the names share a word (soft rye bread is not a rye crispbread such as Falu rågrut), coffee with milk is not black coffee. When nothing fits, give 0.',
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+export const matchUsualUserText = (seen: readonly string[], usual: readonly string[]): string =>
+  ['Seen in the photo:', ...seen.map((s, i) => `${i + 1}. ${s}`), '', 'What the person usually has:', ...usual.map((u, i) => `${i + 1}. ${u}`)].join('\n');
+
+export const MATCH_USUAL_SCHEMA = {
+  name: 'usual_matches',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['matches'],
+    properties: {
+      matches: {
+        type: 'array',
+        items: { type: 'object', additionalProperties: false, required: ['seen', 'usual'], properties: { seen: { type: 'integer' }, usual: { type: 'integer' } } },
+      },
+    },
+  },
+} as const;
 
 export function linkUserText(items: readonly { readonly name: string; readonly options: readonly string[]; readonly product?: 'package' | 'food' }[]): string {
   return items.map((it, i) => [`${i + 1}. ${it.name}${it.product === 'package' ? ' (package)' : it.product === 'food' ? ' (products)' : ''}`, ...it.options.map((o, k) => `   ${k + 1}: ${o}`)].join('\n')).join('\n');

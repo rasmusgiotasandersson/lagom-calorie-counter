@@ -549,3 +549,37 @@ describe('a ready-made product from a link or screenshot', () => {
     expect((products![0]!.per100g.ENERC_KCAL! * item.grams) / 100).toBeCloseTo(1089, 1);
   });
 });
+
+describe('a photo read before the usual foods are brought in', () => {
+  const crispbread = { item: { id: 'u1', via: 'live' as const, loggedAt: 1, label: 'Knäckebröd', grams: 12, ref: { kind: 'food' as const, foodId: 'lmv:1' } }, count: 9, words: [] };
+  const sauce = { item: { id: 'u2', via: 'live' as const, loggedAt: 1, label: 'Sås', grams: 40, ref: { kind: 'food' as const, foodId: 'lmv:3' } }, count: 5, words: [] };
+  const earlier = { now: 'today 09:00', meals: [], usual: [crispbread, sauce] };
+  const seen = (asked: RecognitionRequest[]) => ({
+    modelId: 'v',
+    async recognize(r: RecognitionRequest) {
+      asked.push(r);
+      return { modelId: 'v', usage, items: [{ name: 'vitt bröd', grams: 30, confidence: 1, kind: 'primitive' as const }, { name: 'brunsås', grams: 50, confidence: 1, kind: 'primitive' as const }] };
+    },
+  });
+
+  it('looks without the list, then copies only what the matcher says is the same food', async () => {
+    const asked: RecognitionRequest[] = [];
+    const s = await suggestMeal(deps({ vision: seen(asked), matcher: { matchUsual: async () => ({ picks: [undefined, 1], modelId: 'm', usage }) } }), { ...request, earlier });
+    expect(asked[0]!.earlier).toBeUndefined();
+    expect(asked[0]!.separate).toBe(true);
+    expect(s.items[0]!.item.label).toBe('vitt bröd');
+    expect(s.items[1]!.item).toMatchObject({ label: 'Sås', ref: { kind: 'food', foodId: 'lmv:3' } });
+    expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'link']);
+  });
+
+  it('keeps the foods as seen when matching fails', async () => {
+    const s = await suggestMeal(deps({ vision: seen([]), matcher: { matchUsual: () => Promise.reject(new Error('offline')) } }), { ...request, earlier });
+    expect(s.items.map((i) => i.item.label)).toEqual(['vitt bröd', 'brunsås']);
+  });
+
+  it('sends the list with the photo when there are words, which may refer back', async () => {
+    const asked: RecognitionRequest[] = [];
+    await suggestMeal(deps({ vision: seen(asked), matcher: { matchUsual: () => Promise.reject(new Error('not asked')) } }), { ...request, note: 'en till', earlier });
+    expect(asked[0]!.earlier).toBe(earlier);
+  });
+});

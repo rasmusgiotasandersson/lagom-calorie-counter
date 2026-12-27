@@ -33,3 +33,7 @@ With the description asked for, the model wrote "square crispbread with a grid p
 - **No usual items for photos.** Simplest, but a photo of the usual gingerbread is no longer logged as that one.
 
 Rasmus, 2026-12-27: try "look first, match after". It applies to a photo without words; with words the list is still sent with the photo, since words can refer back to earlier meals.
+
+## Outcome
+
+Done on 2026-12-27: look first, match after, for a photo without words. `UsualMatcher` in core's ports, implemented by `OpenRouterModel.matchUsual`; `suggestMeal` uses it. The first try still gave the crispbread: looking without the list, the model said "rågbröd", which the matcher took for Falu rågrut. Asking the look to say whether bread is soft or crisp, and the matcher not to go by a shared word, fixed it. On the screenshot's crop with a made-up habit: 0 of 6 read as the crispbread (6 of 6 before), "mjukt ljust bröd". The matcher got 15 made-up cases right three times. Not tried on the original photo or on a photo that does show a crispbread. Spend for the item about $0.07, in runs each capped at $0.05. With words the list still goes with the photo, so the same miss can happen there.

@@ -114,6 +114,8 @@ export interface RecognitionRequest {
   readonly locale: Locale;
   /** What the user wrote about the photo, e.g. the dish's name. Authoritative about what the food is. */
   readonly note?: string;
+  /** List bread, what is spread on it and each topping as items of their own, so that each can be matched to what the person usually has. */
+  readonly separate?: boolean;
   /** Also read the packages in the photo. Off in the benchmark, whose photos have none. */
   readonly packages?: boolean;
   /** More photos of the same meal or package. */
@@ -173,6 +175,19 @@ export interface DecompositionResult {
 
 export interface RecipeDecomposer {
   decompose(request: DecompositionRequest): Promise<DecompositionResult>;
+}
+
+/**
+ * Which of the person's usual foods each food seen in a photo is. Asked after the photo has been read without the list:
+ * given it, the model saw what was on it (soft bread logged as the usual crispbread, 2026-12-27).
+ */
+export interface UsualMatcher {
+  matchUsual(request: { readonly seen: readonly string[]; readonly usual: readonly string[]; readonly locale: Locale }): Promise<{
+    /** By position of the seen food: an index into `usual`, or none. */
+    readonly picks: readonly (number | undefined)[];
+    readonly modelId: string;
+    readonly usage: TokenUsage;
+  }>;
 }
 
 /**

@@ -22,7 +22,7 @@ import { dryForCooked, foodMatchScore } from './food-match';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type VisionModel } from './ports';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type UsualMatcher, type VisionModel } from './ports';
 import { labelPer100, packageAmount, packageLabel, productFromLabel, productFromStated, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
@@ -31,6 +31,8 @@ export interface SuggestDeps {
   readonly vision: VisionModel;
   readonly decomposer: RecipeDecomposer;
   readonly linker?: FoodLinker;
+  /** With it, a photo without words is read before what the person usually has is brought in. */
+  readonly matcher?: UsualMatcher;
   readonly foods: FoodDatabase;
   readonly profile: ModelProfile;
   readonly products?: { own(): Promise<readonly Product[]>; readonly source: ProductSource };
@@ -117,9 +119,34 @@ export type ResolveDeps = Omit<SuggestDeps, 'vision'>;
 
 export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest, help: PackageHelp = {}, recipe?: RecipeReading): Promise<MealSuggestion> {
   const asked = recipe ? { ...request, recipeTitle: recipe.title } : request;
-  const answer = await deps.vision.recognize(asked);
+  const { earlier, ...blind } = asked;
+  // Words may refer back to an earlier meal, so with them the list goes with the photo.
+  const usual = !recipe && !request.note?.trim() && earlier ? [...(earlier.usual ?? []), ...(earlier.saved ?? [])] : [];
+  const matcher = usual.length ? deps.matcher : undefined;
+  const answer = await deps.vision.recognize(matcher ? { ...blind, separate: true } : asked);
   if (!recipe && answer.recipeFound) return toRead(answer, 'recognize');
-  return resolveSuggestion(deps, answer, request.locale, 'recognize', request.note, help, request.earlier, recipe);
+  if (!matcher) return resolveSuggestion(deps, answer, request.locale, 'recognize', request.note, help, earlier, recipe);
+  const matched = await matchUsual(matcher, answer, usual.map((u) => u.item.label), request.locale);
+  // The picks count from the first usual item, so the recent meals are left out of what they are read against.
+  const suggestion = await resolveSuggestion(deps, matched.answer, request.locale, 'recognize', undefined, help, { ...earlier!, meals: [] });
+  return matched.call ? { ...suggestion, calls: [...suggestion.calls, matched.call] } : suggestion;
+}
+
+/** Marks each seen food that is one of the usual ones as a repeat of it. Failing, the foods stay as they were seen. */
+async function matchUsual(matcher: UsualMatcher, answer: RecognitionResult, usual: readonly string[], locale: Locale): Promise<{ answer: RecognitionResult; call?: ModelCall }> {
+  if (!answer.items.length) return { answer };
+  try {
+    const seen = answer.items.map((i) => (i.pack ? `${i.name} (package: ${[i.pack.brand, i.pack.product].filter(Boolean).join(' ')})` : i.name));
+    const m = await matcher.matchUsual({ seen, usual, locale });
+    const items = answer.items.map((item, i) => {
+      const pick = m.picks[i];
+      // A photographed label says more than a habit.
+      return pick === undefined || item.pack?.showsLabel ? item : { ...item, repeats: pick + 1 };
+    });
+    return { answer: { ...answer, items }, call: { purpose: 'link', modelId: m.modelId, usage: m.usage } };
+  } catch {
+    return { answer };
+  }
 }
 
 const askedOf = (recipe: RecipeReading) => ({
