@@ -236,6 +236,7 @@ describe('day targets', () => {
     await data.saveDayTarget({ day: '2026-12-12', dailyKcal: 2470, maintenance: 2745 });
     await data.saveDayTarget({ day: '2026-12-18', dailyKcal: 2500, maintenance: 2775 });
     expect(await data.dayTargets('2026-12-11', '2026-12-17')).toEqual(new Map([['2026-12-11', 2400], ['2026-12-12', 2470]]));
+    expect(await data.dayNeeds('2026-12-11', '2026-12-17')).toEqual(new Map([['2026-12-11', 2675], ['2026-12-12', 2745]]));
   });
 });
 

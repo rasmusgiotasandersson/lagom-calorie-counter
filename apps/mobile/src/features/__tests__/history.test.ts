@@ -11,15 +11,15 @@ const intake = new Map([
 
 describe('historyOf', () => {
   it('lists every day of the period, from the first day at the earliest, and averages the complete ones', () => {
-    const h = historyOf({ today: '2026-12-24', firstDay: '2026-12-21', length: 14, intake, targetOf: () => 2500 });
+    const h = historyOf({ today: '2026-12-24', firstDay: '2026-12-21', length: 14, intake, targetOf: () => 2500, needOf: (d) => (d === '2026-12-23' ? undefined : 2600) });
     expect(h.days.map((d) => d.kcal)).toEqual([2000, 700, 2400, undefined]);
     expect(h.days.map((d) => d.complete)).toEqual([true, false, true, false]);
-    expect(h).toMatchObject({ average: 2200, completeDays: 2, max: 2500 });
+    expect(h).toMatchObject({ average: 2200, completeDays: 2, balance: -600, balanceDays: 1, max: 2600 });
   });
   it('cuts the period to its length, and has no average without a complete day', () => {
-    const h = historyOf({ today: '2026-12-24', firstDay: '2026-12-01', length: 3, intake: new Map(), targetOf: () => undefined });
+    const h = historyOf({ today: '2026-12-24', firstDay: '2026-12-01', length: 3, intake: new Map(), targetOf: () => undefined, needOf: () => undefined });
     expect(h.days.map((d) => d.day)).toEqual(['2026-12-22', '2026-12-23', '2026-12-24']);
-    expect(h).toMatchObject({ average: undefined, max: 0 });
+    expect(h).toMatchObject({ average: undefined, balance: undefined, max: 0 });
   });
 });
 

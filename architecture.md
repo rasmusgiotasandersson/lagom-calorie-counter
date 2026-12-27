@@ -15,7 +15,7 @@ simple-calorie-counter/
 │       │   ├── meal/[id].tsx A saved meal: MealScreen with its id
 │       │   ├── leftovers.tsx What was left of a meal: shares by hand or from a photo
 │       │   ├── profile.tsx  Profile, activity in words, goal
-│       │   ├── history.tsx  Calories a day as bars against each day's target and the average (features/history.ts shapes it)
+│       │   ├── history.tsx  Calories a day as bars against each day's target, its energy need and the average, with the average deficit or surplus (features/history.ts shapes it)
 │       │   ├── weight.tsx   Weigh-ins, fitted trend line over a chosen period, what calibration knows
 │       │   ├── week/[start].tsx Week in review: calories, nutrients against the Nordic recommendations, the model's advice
 │       │   └── settings.tsx Language, day switch, week start, OpenRouter key, model in use, data credits

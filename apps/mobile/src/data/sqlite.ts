@@ -383,6 +383,11 @@ export class SqlAppData implements AppData {
     return new Map(rows.map((r) => [r.day, r.daily_kcal]));
   }
 
+  async dayNeeds(from: LocalDay, to: LocalDay): Promise<Map<LocalDay, number>> {
+    const rows = await this.db.all<{ day: string; maintenance: number }>('SELECT day, maintenance FROM day_targets WHERE day >= ? AND day <= ?', [from, to]);
+    return new Map(rows.map((r) => [r.day, r.maintenance]));
+  }
+
   async saveDayTarget(t: DayTarget): Promise<void> {
     await this.db.run(
       `INSERT INTO day_targets (day, daily_kcal, maintenance, updated_at) VALUES (?, ?, ?, ?)

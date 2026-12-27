@@ -615,6 +615,26 @@ export const source = {
     text: 'No day in this period is ticked as complete, so there is no average.',
     note: "Shown instead of the average when the period has no day the user ticked as fully logged.",
   },
+  'history.balance.under': {
+    text: '{{kcal}} kcal a day under your energy need on average',
+    note: "Heading above the calorie chart, under the average intake: the user ate on average this much less per day than the calories that keep their weight stable (an average deficit). Factual, not praise. {{kcal}} is a whole number.",
+  },
+  'history.balance.over': {
+    text: '{{kcal}} kcal a day over your energy need on average',
+    note: "Heading above the calorie chart, under the average intake: the user ate on average this much more per day than the calories that keep their weight stable (an average surplus). Factual, not blame. {{kcal}} is a whole number.",
+  },
+  'history.balance.level': {
+    text: 'Level with your energy need on average',
+    note: "Shown instead of the over or under line above the calorie chart when the average intake equals the energy need (calories that keep weight stable).",
+  },
+  'history.balance.days': {
+    text: 'Compared over {{days}} of those days, the ones with a known need',
+    note: "Small line under the over or under figure, only when some complete days lack an estimate of energy need. {{days}} is a whole number, the count of days compared.",
+  },
+  'history.day.need': {
+    text: 'Energy need: about {{kcal}} kcal',
+    note: "Under the selected day's figures in the calorie chart: the estimated calories that would have kept weight stable that day. {{kcal}} is a whole number.",
+  },
   'history.day': {
     text: '{{date}}: {{kcal}} kcal',
     note: "The figures of the day selected in the calorie chart.",
@@ -638,6 +658,10 @@ export const source = {
   'history.legend.target': {
     text: 'Daily target',
     note: "Legend of the calorie chart: the line showing each day's calorie target. Max 20 characters.",
+  },
+  'history.legend.need': {
+    text: 'Energy need',
+    note: "Legend of the calorie chart: the line showing each day's estimated energy need, the calories that keep weight stable. Max 20 characters.",
   },
   'history.legend.average': {
     text: 'Average',

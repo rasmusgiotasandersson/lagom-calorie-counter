@@ -1,4 +1,4 @@
-/** Calorie intake day by day, against the target each day was steered by. Pure, so it is tested in Node. */
+/** Calorie intake day by day, against the target each day was steered by and the energy need of the day. Pure, so it is tested in Node. */
 
 import { addDays, weekOf, type DayIntake, type LocalDay } from '@scc/core';
 
@@ -8,6 +8,8 @@ export interface HistoryDay {
   readonly kcal: number | undefined;
   readonly complete: boolean;
   readonly target: number | undefined;
+  /** Maintenance: the calories that would have kept weight stable, as estimated then. */
+  readonly need: number | undefined;
 }
 
 export interface History {
@@ -15,6 +17,9 @@ export interface History {
   /** Mean of the days ticked complete, as calibration counts only those; undefined without one. */
   readonly average: number | undefined;
   readonly completeDays: number;
+  /** Mean of intake minus need over the complete days with a known need: below 0 is a deficit. Undefined without one. */
+  readonly balance: number | undefined;
+  readonly balanceDays: number;
   /** The highest value drawn. */
   readonly max: number;
 }
@@ -26,6 +31,7 @@ interface Input {
   readonly length: number;
   readonly intake: ReadonlyMap<LocalDay, DayIntake>;
   readonly targetOf: (day: LocalDay) => number | undefined;
+  readonly needOf: (day: LocalDay) => number | undefined;
 }
 
 export const historyStart = (today: LocalDay, firstDay: LocalDay, length: number): LocalDay => {
@@ -33,20 +39,24 @@ export const historyStart = (today: LocalDay, firstDay: LocalDay, length: number
   return start > firstDay ? start : firstDay;
 };
 
-export function historyOf({ today, firstDay, length, intake, targetOf }: Input): History {
+export function historyOf({ today, firstDay, length, intake, targetOf, needOf }: Input): History {
   const days: HistoryDay[] = [];
   for (let day = historyStart(today, firstDay, length); day <= today; day = addDays(day, 1)) {
     const i = intake.get(day);
-    days.push({ day, kcal: i?.kcal, complete: i?.complete ?? false, target: targetOf(day) });
+    days.push({ day, kcal: i?.kcal, complete: i?.complete ?? false, target: targetOf(day), need: needOf(day) });
   }
   const complete = days.filter((d) => d.complete);
   const average = complete.length ? complete.reduce((sum, d) => sum + (d.kcal ?? 0), 0) / complete.length : undefined;
-  return { days, average, completeDays: complete.length, max: Math.max(0, ...days.flatMap((d) => [d.kcal ?? 0, d.target ?? 0])) };
+  const balances = complete.flatMap((d) => (d.need === undefined ? [] : [(d.kcal ?? 0) - d.need]));
+  const balance = balances.length ? balances.reduce((sum, b) => sum + b, 0) / balances.length : undefined;
+  const max = Math.max(0, ...days.flatMap((d) => [d.kcal ?? 0, d.target ?? 0, d.need ?? 0]));
+  return { days, average, completeDays: complete.length, balance, balanceDays: balances.length, max };
 }
 
 /**
  * A day's target: its own saved one, else the one saved for its week. None before the baseline ends, when no target
- * applied, whatever may be saved (as for the week in review).
+ * applied, whatever may be saved (as for the week in review). The need is looked up the same way, with no baseline:
+ * it is known during it too.
  */
 export const targetFor =
   (perDay: ReadonlyMap<LocalDay, number>, perWeek: ReadonlyMap<LocalDay, number>, weekStart: number, baselineEndsOn: LocalDay | undefined) =>

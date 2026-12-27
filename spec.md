@@ -168,7 +168,7 @@ People log food in their native language, so localization is built in from the f
 
 ### Calorie history
 
-A screen of its own, opened from Today (2026-12-25): a bar for each day's intake over two weeks, a month or three months, the daily target that day was steered by as a stepped line, and the period's average as a dashed line. Only days ticked as complete count in the average, as in the calibration; the other days' bars are faded. Tapping a day shows its figures. Days of the baseline period have no target.
+A screen of its own, opened from Today (2026-12-25): a bar for each day's intake over two weeks, a month or three months, the daily target that day was steered by as a stepped line, the energy need (maintenance) estimated that day as a second one (2026-12-27), and the period's average as a dashed line. Only days ticked as complete count in the average, as in the calibration; the other days' bars are faded. Tapping a day shows its figures. Days of the baseline period have no target, but have a need. Under the average stands how far under or over the need the complete days were on average.
 
 ### Day completion
 

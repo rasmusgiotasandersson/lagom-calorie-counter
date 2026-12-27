@@ -25,6 +25,7 @@ const LONGEST = 90;
 interface Loaded {
   readonly home: HomeData;
   readonly targetOf: (day: LocalDay) => number | undefined;
+  readonly needOf: (day: LocalDay) => number | undefined;
 }
 
 export default function HistoryScreen() {
@@ -45,10 +46,15 @@ export default function HistoryScreen() {
         const from = historyStart(home.today, home.firstDay, LONGEST);
         const weeks: LocalDay[] = [];
         for (let w = weekOf(from, home.prefs.weekStart)[0]!; w <= home.today; w = addDays(w, 7)) weeks.push(w);
-        const [perDay, saved] = await Promise.all([data.dayTargets(from, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
+        const [perDay, needs, saved] = await Promise.all([data.dayTargets(from, home.today), data.dayNeeds(from, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
         const perWeek = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.dailyKcal] as const] : [])));
+        const weekNeeds = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.maintenance] as const] : [])));
         const baselineEndsOn = home.result.ready ? home.result.plan.baseline.endsOn : undefined;
-        if (!stale) setLoaded({ home, targetOf: targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn) });
+        if (!stale) setLoaded({
+            home,
+            targetOf: targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn),
+            needOf: targetFor(needs, weekNeeds, home.prefs.weekStart, undefined),
+          });
       })().catch((e) => console.warn('Loading the history failed:', e));
       return () => {
         stale = true;
@@ -57,8 +63,8 @@ export default function HistoryScreen() {
   );
 
   if (!loaded) return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
-  const { home, targetOf } = loaded;
-  const history = historyOf({ today: home.today, firstDay: home.firstDay, length, intake: home.intake, targetOf });
+  const { home, targetOf, needOf } = loaded;
+  const history = historyOf({ today: home.today, firstDay: home.firstDay, length, intake: home.intake, targetOf, needOf });
   const found = history.days.findIndex((d) => d.day === picked);
   const selected = found >= 0 ? found : history.days.length - 1;
 
@@ -69,6 +75,13 @@ export default function HistoryScreen() {
     const kcal = fmt0(d.kcal);
     return d.target === undefined ? t('history.day', { date, kcal }) : t('history.day.target', { date, kcal, target: fmt0(d.target) });
   };
+
+  const balanceText = (balance: number) => {
+    const rounded = Math.round(balance);
+    if (rounded === 0) return t('history.balance.level');
+    return t(rounded < 0 ? 'history.balance.under' : 'history.balance.over', { kcal: fmt0(Math.abs(rounded)) });
+  };
+  const selectedNeed = history.days[selected]!.need;
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }}>
@@ -83,19 +96,28 @@ export default function HistoryScreen() {
             <>
               <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{t('history.average', { kcal: fmt0(history.average) })}</Text>
               <Text style={{ color: c.muted }}>{t('history.average.days', { days: history.completeDays })}</Text>
+              {history.balance !== undefined ? (
+                <>
+                  <Text style={{ color: c.text, fontSize: 18, fontWeight: '700', marginTop: spacing.sm }}>{balanceText(history.balance)}</Text>
+                  {history.balanceDays < history.completeDays ? <Text style={{ color: c.muted }}>{t('history.balance.days', { days: history.balanceDays })}</Text> : null}
+                </>
+              ) : null}
             </>
           ) : (
             <Text style={{ color: c.muted }}>{t('history.average.none')}</Text>
           )}
         </View>
-        <Text style={{ color: c.text }}>{dayLabel(selected)}</Text>
+        <View>
+          <Text style={{ color: c.text }}>{dayLabel(selected)}</Text>
+          {selectedNeed !== undefined ? <Text style={{ color: c.muted }}>{t('history.day.need', { kcal: fmt0(selectedNeed) })}</Text> : null}
+        </View>
         <HistoryChart
           history={history}
           selected={selected}
           onSelect={(i) => setPicked(history.days[i]!.day)}
           label={t('history.title')}
           dayLabel={dayLabel}
-          legend={{ intake: t('history.legend.intake'), incomplete: t('history.legend.incomplete'), target: t('history.legend.target'), average: t('history.legend.average') }}
+          legend={{ intake: t('history.legend.intake'), incomplete: t('history.legend.incomplete'), target: t('history.legend.target'), need: t('history.legend.need'), average: t('history.legend.average') }}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 52 }}>
           <Text style={{ color: c.muted, fontSize: 12 }}>{formatDay(history.days[0]!.day)}</Text>

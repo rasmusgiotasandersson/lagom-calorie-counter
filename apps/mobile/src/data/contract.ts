@@ -87,6 +87,9 @@ export interface AppData {
 
   /** The plain target saved for each day from `from` to `to`, both included; days without one are left out. */
   dayTargets(from: LocalDay, to: LocalDay): Promise<Map<LocalDay, number>>;
+
+  /** The maintenance (energy need) saved with each of those days' targets. */
+  dayNeeds(from: LocalDay, to: LocalDay): Promise<Map<LocalDay, number>>;
   /** Replaces the day's target. */
   saveDayTarget(target: DayTarget): Promise<void>;
 
