@@ -13,3 +13,17 @@ The reading of a photo looks at each piece of bread and lists different breads s
 ## How it is checked
 
 The real photo through the whole chain, several times, with and without words (spend cap $0.20).
+
+## What was found (2026-12-28)
+
+The instruction did not help, and was not kept: today's photo model, Gemini 3.1 Flash Lite, says the bun and the slice are the same kind of rectangular dark slice also when asked only about the bread. One photo, three runs each, same instruction:
+
+| Model | Both breads seen | USD per photo | Seconds |
+|---|---|---|---|
+| google/gemini-3.1-flash-lite (today) | 0 of 3 | 0.0019 | 2 |
+| google/gemini-3.5-flash-lite | 0 of 3 | 0.0027 | 2 |
+| google/gemini-3.8-flash | 1 of 3 | 0.0140 | 28 |
+| openai/gpt-6-luna | 0 of 3 | 0.0005 | 6 |
+| anthropic/claude-haiku-5.5 | 3 of 3 | 0.0014 | 11 |
+
+Spend about $0.10. One photo is not enough to choose a model. Waiting on Rasmus: whether to compare Haiku 5.5 with today's model on the benchmark's photos, and accept its slower answer if it is better. A new model also needs its own gram correction (`gramsFactor`).
