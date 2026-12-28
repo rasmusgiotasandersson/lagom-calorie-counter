@@ -77,7 +77,7 @@ export const PIECES_RULE =
 
 /** A habit says which food, never how many: one pepparkaka written is one, however many are usually had. */
 const ONE_PIECE_RULE =
-  'A food counted in pieces (a biscuit, a bun, a fruit, an egg, a sweet, a glass) with no number said and none to be counted in a photo is one piece: pieces 1 and grams one piece, also when they usually have more. Words that point back to a meal ("the same as yesterday", "the usual") keep that meal\'s amount.';
+  'A food counted in pieces (a biscuit, a bun, a fruit, an egg, a sweet, a glass) with no specific number said and none to be counted in a photo is one piece: pieces 1 and grams one piece, also when they usually have more, and also when the word is plural ("pepparkakor", "några kex"), which gives no number. Words that point back to a meal ("the same as yesterday", "the usual") keep that meal\'s amount.';
 
 /** What a person leaves unsaid about a sandwich, and often cannot be seen under the topping. */
 const SPREAD_RULE =
@@ -135,11 +135,10 @@ const pieceCount = (item: Parameters<typeof piecesOf>[0]): string => {
   return n === undefined ? '' : ` (${n} ${pieceWord(n)})`;
 };
 
-/** A usual item's amount: its piece weight and typical count for a counted food, else its typical grams. */
+/** A usual item's amount: for a counted food what one piece weighs, never how many (that is said each time), else its typical grams. */
 function usualAmount(item: Parameters<typeof piecesOf>[0]): string {
   if (item.unit?.kind !== 'piece' || !(item.unit.grams > 0)) return `usually ${Math.round(item.grams)} g`;
-  const n = piecesOf(item);
-  return `${Math.round(item.unit.grams * 10) / 10} g a piece${n === undefined ? '' : `, usually ${n} ${pieceWord(n)}`}`;
+  return `${Math.round(item.unit.grams * 10) / 10} g a piece`;
 }
 
 /**
@@ -171,7 +170,7 @@ export function earlierText(earlier: Earlier | undefined, withWords: boolean, wi
     );
     if (withWords) {
       out.push(
-        'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean what those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give; when they give none, one piece for a food counted in pieces and otherwise its usual weight. For an item counted in pieces, grams is the number of pieces times its piece weight, unless the photo shows otherwise or it is something baked, cooked or cut, whose size differs from one maker to the next: then judge it. Words that say otherwise win. A word that names a kind of food is not met by another kind, however often they have that one: toast (in Swedish "rostmacka", "rostat bröd") is made from a sliced toasting loaf, never a flatbread or crispbread such as polarbröd, so their usual bread of another kind is not it and repeats is "". A brand, chain, maker or shop they name is never an item of another one, however often they have that item: a chain\'s fries are not the frozen fries they buy, and repeats is "". So too when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
+        'Read their words the way someone who knows their habits would. When the words name something that, going by this list, they always or nearly always have in one particular form (a brand, a product, a variety, a mix), they mean that form: "pepparkaka", when the only gingerbread they ever log is Annas Pepparkakor, means Annas Pepparkakor; words they have written before mean the foods those words meant then, so "julkalendergodis" means the items listed with "julkalendergodis". How many is never taken from the list or from earlier words: it is what they say now, else one for a food counted in pieces. For such an item set repeats to its label (such as U2), use its name as listed, and grams for the amount their words give; when they give none, one piece for a food counted in pieces and otherwise its usual weight. For an item counted in pieces, grams is the number of pieces times its piece weight, unless the photo shows otherwise or it is something baked, cooked or cut, whose size differs from one maker to the next: then judge it. Words that say otherwise win. A word that names a kind of food is not met by another kind, however often they have that one: toast (in Swedish "rostmacka", "rostat bröd") is made from a sliced toasting loaf, never a flatbread or crispbread such as polarbröd, so their usual bread of another kind is not it and repeats is "". A brand, chain, maker or shop they name is never an item of another one, however often they have that item: a chain\'s fries are not the frozen fries they buy, and repeats is "". So too when they name another brand, maker, shop or kind ("pepparkaka från Ikea", "hembakad"), or "a different one", it is not that item and repeats is "".',
       );
     }
     out.push('In the photo, when a food you see matches something on this list, it is that item: name it as listed and set repeats to its label, and judge the weight from the photo.');
