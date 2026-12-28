@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #62 Two breads on a plate are two foods (agent). → [plan](plans/62-two-breads-on-a-plate-are-two-foods.md)
+
 ## Next
 
 ## Waiting on
