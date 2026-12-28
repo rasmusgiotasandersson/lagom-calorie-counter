@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #61 A photo finds what was eaten lately, and a search is cleared in one tap (agent). → [plan](plans/61-a-photo-finds-what-was-eaten-lately.md)
-
 ## Next
 
 ## Waiting on
