@@ -217,7 +217,10 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: MATCH_USUAL_SYSTEM_PROMPT },
-        { role: 'user', content: matchUsualUserText(request.seen, request.usual, request.said) },
+        {
+          role: 'user',
+          content: [...(request.image ? [imagePart(request.image)] : []), { type: 'text', text: matchUsualUserText(request.seen, request.usual, request.said) }],
+        },
       ],
       MATCH_USUAL_SCHEMA,
     );

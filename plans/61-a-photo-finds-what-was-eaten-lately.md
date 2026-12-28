@@ -15,3 +15,7 @@ The matching call sees the photo again, and is offered the recent meals' items t
 Tests; the screenshot crop with a habit of the crispbread must still give soft bread. No photo of the two Christmas breads is at hand (spend cap $0.05).
 
 Also: behind "Byt" the search text had to be erased letter by letter. It is selected when the search opens, and a button empties it.
+
+## Outcome
+
+Done on 2026-12-28 as planned. In the real chain the white-bread crop stayed soft bread with a crispbread habit and vörtbröd eaten the day before, and a description of dark bread or a dark bun was matched to vörtbröd and julmustfralla; "mjukt grovt bröd" was not. No photo of the two Christmas breads has been tried. Typed words already found both in a made-up history, so if the failure was typed, this does not explain it. Spend about $0.07.

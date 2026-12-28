@@ -455,6 +455,10 @@ export const source = {
     text: 'Choose food',
     note: 'Title of the sheet where the user searches the food database and picks a food for an item. Imperative, max 20 characters.',
   },
+  'picker.clear': {
+    text: 'Clear search',
+    note: 'Screen reader label of the button in the food search field that empties it. Imperative.',
+  },
   'picker.search': {
     text: 'Search foods',
     note: 'Placeholder of the search field in the food picker. Max 24 characters.',

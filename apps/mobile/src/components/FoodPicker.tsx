@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,6 +44,7 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, readPackage, a
   const { t } = useTranslation();
   const c = useTheme();
   const [query, setQuery] = useState(initialQuery);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [found, setFound] = useState<{ query: string; results: readonly FoodMatch[] } | null>(null);
 
   useEffect(() => {
@@ -157,15 +158,32 @@ function PickerBody({ initialQuery, foods, onPick, onPickProduct, readPackage, a
             <Text style={[styles.title, { color: c.text }]}>{t('picker.title')}</Text>
             <Button title={t('common.cancel')} variant="ghost" onPress={onClose} />
           </View>
-          <TextInput
-            autoFocus
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('picker.search')}
-            placeholderTextColor={c.placeholder}
-            style={[styles.input, { color: c.text, backgroundColor: c.card, borderColor: c.border }]}
-            returnKeyType="search"
-          />
+          <View style={[styles.input, styles.search, { backgroundColor: c.card, borderColor: c.border }]}>
+            <TextInput
+              ref={input}
+              autoFocus
+              selectTextOnFocus
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('picker.search')}
+              placeholderTextColor={c.placeholder}
+              style={[styles.searchText, { color: c.text }]}
+              returnKeyType="search"
+            />
+            {query ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('picker.clear')}
+                onPress={() => {
+                  setQuery('');
+                  input.current?.focus();
+                }}
+                style={styles.clear}
+              >
+                <Text style={{ color: c.muted, fontSize: 18 }}>✕</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <View style={styles.actions}>
             <Button title={t('picker.scan')} variant="secondary" disabled={reading} onPress={() => setScanning(true)} style={styles.action} />
             <Button title={t('picker.photo')} variant="secondary" busy={reading} onPress={() => void photograph()} style={styles.action} />
@@ -206,6 +224,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: spacing.lg, paddingRight: spacing.sm },
   title: { fontSize: 20, fontWeight: '700' },
   input: { minHeight: TOUCH, marginHorizontal: spacing.lg, borderWidth: 1, borderRadius: radius, paddingHorizontal: spacing.md, fontSize: 16 },
+  search: { flexDirection: 'row', alignItems: 'center', paddingRight: 0 },
+  searchText: { flex: 1, minHeight: TOUCH, fontSize: 16 },
+  clear: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
   row: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius, padding: spacing.md, gap: 2 },
   name: { fontSize: 16, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.sm },

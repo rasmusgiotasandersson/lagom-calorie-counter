@@ -124,10 +124,20 @@ export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest
   const asked = recipe ? { ...request, recipeTitle: recipe.title } : request;
   const { earlier, ...blind } = asked;
   const note = request.note?.trim();
-  // What could be read into the photo: the usual foods and saved dishes, and with words the recent meals too.
-  const usual = !recipe && earlier ? [...(earlier.usual ?? []), ...(earlier.saved ?? [])] : [];
-  const listed = usual.length > 0 || (!recipe && !!note && (earlier?.meals.length ?? 0) > 0);
-  const matcher = listed ? deps.matcher : undefined;
+  // What could be read into the photo: everything had lately, the usual foods and the saved dishes, each name once.
+  const offered: (UsualName & { readonly at: number })[] = [];
+  if (!recipe && earlier) {
+    const whens = earlier.meals.flatMap((m) => m.items.map(() => m.when));
+    const names = new Set<string>();
+    for (const [at, e] of earlierItems(earlier).entries()) {
+      const key = e.item.label.trim().toLowerCase();
+      if (names.has(key)) continue;
+      names.add(key);
+      // Without words there is nothing the person's own words for a usual item could be matched with.
+      offered.push({ at, name: e.item.label, words: note && 'words' in e ? (e.words as readonly string[]) : [], ...(whens[at] ? { when: whens[at] } : {}) });
+    }
+  }
+  const matcher = offered.length ? deps.matcher : undefined;
   let answer = await deps.vision.recognize(matcher ? { ...blind, separate: true } : asked);
   if (!recipe && answer.recipeFound) return toRead(answer, 'recognize');
   const asBefore = () => resolveSuggestion(deps, answer, request.locale, 'recognize', request.note, help, earlier, recipe);
@@ -139,24 +149,22 @@ export async function suggestMeal(deps: SuggestDeps, request: RecognitionRequest
     const suggestion = await asBefore();
     return { ...suggestion, calls: [first, ...suggestion.calls] };
   }
-  // Without words there is nothing the person's own words for a usual item could be matched with.
-  const offered = usual.map((u) => ({ name: u.item.label, words: note && 'words' in u ? (u.words as readonly string[]) : [] }));
-  const matched = await matchUsual(matcher, answer, offered, note, request.locale);
-  // The picks count from the first usual item, so the recent meals are left out of what they are read against.
-  const suggestion = await resolveSuggestion(deps, matched.answer, request.locale, 'recognize', request.note, help, earlier && { ...earlier, meals: [] });
+  const matched = await matchUsual(matcher, answer, offered, request);
+  const suggestion = await resolveSuggestion(deps, matched.answer, request.locale, 'recognize', request.note, help, earlier);
   return matched.call ? { ...suggestion, calls: [...suggestion.calls, matched.call] } : suggestion;
 }
 
 /** Marks each seen food that is one of the usual ones as a repeat of it. Failing, the foods stay as they were seen. */
-async function matchUsual(matcher: UsualMatcher, answer: RecognitionResult, usual: readonly UsualName[], said: string | undefined, locale: Locale): Promise<{ answer: RecognitionResult; call?: ModelCall }> {
+async function matchUsual(matcher: UsualMatcher, answer: RecognitionResult, usual: readonly (UsualName & { readonly at: number })[], request: RecognitionRequest): Promise<{ answer: RecognitionResult; call?: ModelCall }> {
   if (!answer.items.length || !usual.length) return { answer };
   try {
     const seen = answer.items.map((i) => (i.pack ? `${i.name} (package: ${[i.pack.brand, i.pack.product].filter(Boolean).join(' ')})` : i.name));
-    const m = await matcher.matchUsual({ seen, usual, ...(said ? { said } : {}), locale });
+    const said = request.note?.trim();
+    const m = await matcher.matchUsual({ seen, usual: usual.map(({ at, ...u }) => u), image: request.image, ...(said ? { said } : {}), locale: request.locale });
     const items = answer.items.map((item, i) => {
       const pick = m.picks[i];
       // A photographed label says more than a habit.
-      return pick === undefined || item.pack?.showsLabel ? item : { ...item, repeats: pick + 1 };
+      return pick === undefined || item.pack?.showsLabel ? item : { ...item, repeats: usual[pick]!.at + 1 };
     });
     return { answer: { ...answer, items }, call: { purpose: 'link', modelId: m.modelId, usage: m.usage } };
   } catch {

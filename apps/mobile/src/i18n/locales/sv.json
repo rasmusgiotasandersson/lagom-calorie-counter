@@ -107,6 +107,7 @@
   "item.recipe": "Recept",
   "item.ingredients": "Ingredienser",
   "picker.title": "Välj livsmedel",
+  "picker.clear": "Töm sökningen",
   "picker.search": "Sök livsmedel",
   "picker.empty": "Inga livsmedel hittades.",
   "picker.per100g": "{{kcal}} kcal / 100 g",

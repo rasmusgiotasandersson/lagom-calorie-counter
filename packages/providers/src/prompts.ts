@@ -570,7 +570,8 @@ export const LINK_SYSTEM_PROMPT = [
 ].join('\n');
 
 export const MATCH_USUAL_SYSTEM_PROMPT = [
-  'You match foods seen in a photo to what a person usually has, for a nutrition-tracking app. You get the foods seen and, numbered apart from them, the person\'s usual foods and saved dishes. For each seen food give the number of the usual one that is that food, or 0.',
+  'You match foods seen in a photo to what a person has had before, for a nutrition-tracking app. You get the photo, the foods seen in it and, numbered apart from them, what the person usually has, has eaten lately (with when) and has saved. For each seen food give the number of the one of theirs that is that food, or 0.',
+  'The names of the seen foods are a first reading made without knowing the person, often plainer than what they had: look at the photo again. A seen soft dark bread may well be the vörtbröd they ate yesterday, and a seen bun their julmustfralla, when the picture agrees.',
   'It is that food when it is the same kind of food, and the usual one is the particular brand, variety or recipe the person has of it: a seen gingerbread biscuit is their Annas Pepparkakor, hard cheese is their usual hard cheese.',
   'What they wrote about this meal says what the foods are and wins over habit: another brand, maker or kind named there is not their usual one. Words they have written before for a usual item help tell which they mean, but never make another kind of food the same.',
   'Another kind of food never is, however close: soft bread is not their crispbread or flatbread (polarbröd), also when the names share a word (soft rye bread is not a rye crispbread such as Falu rågrut), coffee with milk is not black coffee. When nothing fits, give 0.',
@@ -582,8 +583,8 @@ export const matchUsualUserText = (seen: readonly string[], usual: readonly Usua
     'Seen in the photo:',
     ...seen.map((s, i) => `${i + 1}. ${s}`),
     '',
-    'What the person usually has:',
-    ...usual.map((u, i) => `${i + 1}. ${u.name}${u.words.length ? ` (they have written: ${u.words.map(quoted).join(', ')})` : ''}`),
+    'What the person has had:',
+    ...usual.map((u, i) => `${i + 1}. ${u.name}${u.when ? ` (eaten ${u.when})` : ''}${u.words.length ? ` (they have written: ${u.words.map(quoted).join(', ')})` : ''}`),
     ...(said ? ['', `What the person wrote about this meal: ${quoted(said)}`] : []),
   ].join('\n');
 

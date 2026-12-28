@@ -84,10 +84,8 @@ export function useRecognize(): (source: MealSource, settled?: readonly string[]
       const help = { details: detailsOf(source.photos.filter((p) => !p.recipeShot)), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
-      // What the person usually has helps with words and photos alike; only words can refer back to an earlier meal. A
-      // failing read just leaves them out.
-      const loaded = await loadEarlier(data, Date.now(), editing).catch(() => undefined);
-      const earlier = loaded && (note.trim() ? loaded : { ...loaded, meals: [] });
+      // What the person has had helps with words and photos alike. A failing read just leaves it out.
+      const earlier = await loadEarlier(data, Date.now(), editing).catch(() => undefined);
       const more = { ...(earlier && (earlier.meals.length || earlier.usual?.length || earlier.saved?.length) ? { earlier } : {}), ...(findRecipe ? { findRecipe } : {}) };
       // What they usually have supersedes the bare names they used to be hinted with.
       const hints: readonly string[] = [];

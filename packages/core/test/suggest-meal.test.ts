@@ -585,6 +585,14 @@ describe('a photo read before the usual foods are brought in', () => {
     expect(said).toEqual(['macka']);
   });
 
+  it('offers the matcher what was eaten once, lately, with when and the photo', async () => {
+    const meals = [{ when: 'yesterday 18:00', items: [{ item: { id: 'v', label: 'Vörtbröd', grams: 40, via: 'live' as const, loggedAt: 1, ref: { kind: 'food' as const, foodId: 'lmv:4' } } }] }];
+    let got: Parameters<NonNullable<SuggestDeps['matcher']>['matchUsual']>[0] | undefined;
+    await suggestMeal(deps({ vision: seen([]), matcher: { matchUsual: async (r) => ((got = r), { picks: [], modelId: 'm', usage }) } }), { ...request, earlier: { now: 'today', meals } });
+    expect(got!.usual).toEqual([{ name: 'Vörtbröd', words: [], when: 'yesterday 18:00' }]);
+    expect(got!.image).toBe(request.image);
+  });
+
   it('reads the photo again with the earlier meals when the words point back to them', async () => {
     const asked: RecognitionRequest[] = [];
     const looks = seen(asked);

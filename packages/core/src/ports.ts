@@ -192,10 +192,12 @@ export interface UsualName {
   readonly name: string;
   /** What the person has written for meals it was in; given only when they wrote something this time. */
   readonly words: readonly string[];
+  /** When it was last eaten, for one from the recent meals. */
+  readonly when?: string;
 }
 
 export interface UsualMatcher {
-  matchUsual(request: { readonly seen: readonly string[]; readonly usual: readonly UsualName[]; /** What they wrote about this meal. */ readonly said?: string; readonly locale: Locale }): Promise<{
+  matchUsual(request: { readonly seen: readonly string[]; readonly usual: readonly UsualName[]; /** What they wrote about this meal. */ readonly said?: string; /** The photo the foods were seen in. */ readonly image?: ImageInput; readonly locale: Locale }): Promise<{
     /** By position of the seen food: an index into `usual`, or none. */
     readonly picks: readonly (number | undefined)[];
     readonly modelId: string;
