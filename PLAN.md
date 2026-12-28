@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #63 A food counted in pieces is one unless said otherwise (agent). → [plan](plans/63-a-food-counted-in-pieces-is-one-unless-said.md)
 
 ## Next
 
