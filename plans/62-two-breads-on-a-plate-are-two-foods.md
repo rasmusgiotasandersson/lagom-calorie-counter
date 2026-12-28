@@ -26,4 +26,6 @@ The instruction did not help, and was not kept: today's photo model, Gemini 3.1 
 | openai/gpt-6-luna | 0 of 3 | 0.0005 | 6 |
 | anthropic/claude-haiku-5.5 | 3 of 3 | 0.0014 | 11 |
 
-Spend about $0.10. One photo is not enough to choose a model. Waiting on Rasmus: whether to compare Haiku 5.5 with today's model on the benchmark's photos, and accept its slower answer if it is better. A new model also needs its own gram correction (`gramsFactor`).
+Spend about $0.10.
+
+Haiku 5.5 was already compared, in [the benchmark](../tools/model-bench/bench/results.md) of 2026-11-24 (80 weighed Nutrition5k dishes): per-meal calorie error 70.9% against 29.6% for Gemini 3.1 Flash Lite, mass over-estimated by 48%. It does not replace today's model. Open, waiting on Rasmus: whether a second model is asked only which breads are on the plate, leaving amounts to today's model. That is one more call per photo with bread, untried beyond this one photo. Until then, naming the breads with the photo works.

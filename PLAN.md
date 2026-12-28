@@ -9,7 +9,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
-- #62 Two breads on a plate are two foods: today's photo model cannot see it; say whether to test Claude Haiku 5.5 for photos (Rasmus). → [plan](plans/62-two-breads-on-a-plate-are-two-foods.md)
+- #62 Two breads on a plate are two foods: today's photo model cannot see it, and Haiku 5.5 is far worse at amounts; say whether a second model is tried for naming bread only (Rasmus). → [plan](plans/62-two-breads-on-a-plate-are-two-foods.md)
 - #39 One input flow for logging a meal: now with one button on Today; say how it feels (Rasmus). → [plan](plans/39-one-input-flow-for-logging-a-meal.md)
 - #40 A recipe is read however it is given: built and published; try it on the phone (Rasmus). → [plan](plans/40-a-recipe-is-read-however-it-is-given.md)
 - #38 Bug reports and suggestions can be sent from the app: built, not switched on. Log wrangler in to Cloudflare and make the GitHub token; the agent deploys and turns the button on (Rasmus). → [plan](plans/38-send-feedback-from-the-app.md)
