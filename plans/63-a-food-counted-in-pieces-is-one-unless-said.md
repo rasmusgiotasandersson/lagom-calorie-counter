@@ -13,3 +13,7 @@ With no number said, a food counted in pieces is one piece, also when the person
 ## How it is checked
 
 The real chain with a made-up habit of six pepparkakor (spend cap $0.05).
+
+## Outcome
+
+Done on 2026-12-28. Eleven sentences, two runs each, with a made-up habit of six: all as planned; "pepparkakor" alone gives the usual six. The instruction for a food added by hand in a meal was changed the same way but not run, nor was a photo. Spend $0.03.
