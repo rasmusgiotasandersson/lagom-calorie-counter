@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #64 One piece also for a plural without a number (agent). → [plan](plans/64-one-piece-also-for-a-plural.md)
-
 ## Next
 
 ## Waiting on

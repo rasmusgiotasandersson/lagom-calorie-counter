@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-28** · Done · #64 One piece also for a plural without a number (agent). → [plan](plans/64-one-piece-also-for-a-plural.md)
 - **2026-12-28** · Done · #63 A food counted in pieces is one unless said otherwise (agent). → [plan](plans/63-a-food-counted-in-pieces-is-one-unless-said.md)
 - **2026-12-28** · Done · #61 A photo finds what was eaten lately, and a search is cleared in one tap (agent). → [plan](plans/61-a-photo-finds-what-was-eaten-lately.md)
 - **2026-12-28** · Done · #59 Check the calibration on people who have published their data (agent). → [plan](plans/59-check-the-calibration-on-people-who-published-their-data.md)
