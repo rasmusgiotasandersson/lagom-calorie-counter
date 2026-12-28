@@ -7,6 +7,8 @@ import { spacing, useTheme } from './theme';
 interface Props {
   history: History;
   selected: number;
+  /** Whether the selected day is shaded: only once the user has tapped one. */
+  marked: boolean;
   onSelect: (index: number) => void;
   label: string;
   dayLabel: (index: number) => string;
@@ -19,7 +21,7 @@ const FADED = 0.35;
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 
 /** A bar a day, the day's target and energy need as stepped lines and the period's average as a dashed one, drawn from plain Views. */
-export function HistoryChart({ history, selected, onSelect, label, dayLabel, legend }: Props) {
+export function HistoryChart({ history, selected, marked, onSelect, label, dayLabel, legend }: Props) {
   const c = useTheme();
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.max(0, Math.floor(e.nativeEvent.layout.width)));
@@ -51,7 +53,7 @@ export function HistoryChart({ history, selected, onSelect, label, dayLabel, leg
                   accessibilityLabel={dayLabel(i)}
                   accessibilityState={{ selected: i === selected }}
                   onPress={() => onSelect(i)}
-                  style={[{ position: 'absolute', left: i * slot, width: slot, top: 0, height: HEIGHT }, i === selected && { backgroundColor: c.border }]}
+                  style={[{ position: 'absolute', left: i * slot, width: slot, top: 0, height: HEIGHT }, marked && i === selected && { backgroundColor: c.border }]}
                 >
                   {d.kcal ? (
                     <View style={{ position: 'absolute', left: (slot - bar) / 2, width: bar, bottom: 0, height: HEIGHT - y(d.kcal), backgroundColor: c.primary, opacity: d.complete ? 1 : FADED, borderTopLeftRadius: Math.min(4, bar / 2), borderTopRightRadius: Math.min(4, bar / 2) }} />

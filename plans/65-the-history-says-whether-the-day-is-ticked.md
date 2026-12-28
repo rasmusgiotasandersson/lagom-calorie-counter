@@ -1,15 +1,19 @@
-# #65 The history says whether the day shown is ticked complete
+# #65 Today is not shaded in the calorie history until tapped
 
 Scope: project
 
 ## What this is
 
-Rasmus, 2026-12-29: "Inte markerad som klar" shows for today also when it has been marked complete. The data is right: the history gets today as complete. The words are the chart's legend for faded bars, always shown under the day picked (today), so they read as that day's status.
+Rasmus, 2026-12-29: today had a dark background in the calorie history also when marked complete. It was the shade of the selected day, and today is selected when the screen opens; on the dark theme it looks like a status.
 
 ## What will change
 
-The picked day says whether it is ticked complete. The legend says it is about the faded bars, and is shown only when a bar is faded.
+A day is shaded only once it has been tapped. The text above the chart still describes today until then.
 
 ## How it is checked
 
 Tests, typecheck.
+
+## Outcome
+
+Done on 2026-12-29 as above. Not looked at on a device. First taken for the legend's "Inte markerad som klar", which Rasmus said was a misunderstanding.

@@ -114,6 +114,8 @@ export default function HistoryScreen() {
         <HistoryChart
           history={history}
           selected={selected}
+          // Today is what the text shows until a day is tapped, but only a tapped day is shaded: a shade on today reads as something wrong with it.
+          marked={found >= 0}
           onSelect={(i) => setPicked(history.days[i]!.day)}
           label={t('history.title')}
           dayLabel={dayLabel}
