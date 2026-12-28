@@ -655,6 +655,10 @@ export const source = {
     text: 'Eaten',
     note: "Legend of the calorie chart: bars of days ticked as fully logged. Max 20 characters.",
   },
+  'history.tapHint': {
+    text: 'Tap a bar to see that day',
+    note: 'Hint under the calorie chart, shown until the user has tapped a day in it. Imperative.',
+  },
   'history.legend.incomplete': {
     text: 'Not ticked complete',
     note: "Legend of the calorie chart: faded bars of days not ticked as fully logged, which the average leaves out. Max 26 characters.",

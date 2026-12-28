@@ -157,6 +157,7 @@
   "history.day.target": "{{date}}: {{kcal}} kcal, dagsmål {{target}}",
   "history.day.none": "{{date}}: inget loggat",
   "history.legend.intake": "Intag",
+  "history.tapHint": "Tryck på en stapel för att se den dagen",
   "history.legend.incomplete": "Inte markerad som klar",
   "history.legend.target": "Dagsmål",
   "history.legend.need": "Energibehov",

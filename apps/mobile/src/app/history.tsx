@@ -110,11 +110,12 @@ export default function HistoryScreen() {
         <View>
           <Text style={{ color: c.text }}>{dayLabel(selected)}</Text>
           {selectedNeed !== undefined ? <Text style={{ color: c.muted }}>{t('history.day.need', { kcal: fmt0(selectedNeed) })}</Text> : null}
+          {found < 0 ? <Text style={{ color: c.muted }}>{t('history.tapHint')}</Text> : null}
         </View>
         <HistoryChart
           history={history}
           selected={selected}
-          // Today is what the text shows until a day is tapped, but only a tapped day is shaded: a shade on today reads as something wrong with it.
+          // Today is what the text shows until a day is tapped, but only a tapped bar is lit: a mark nobody made reads as something wrong with it.
           marked={found >= 0}
           onSelect={(i) => setPicked(history.days[i]!.day)}
           label={t('history.title')}
@@ -123,7 +124,7 @@ export default function HistoryScreen() {
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 52 }}>
           <Text style={{ color: c.muted, fontSize: 12 }}>{formatDay(history.days[0]!.day)}</Text>
-          <Text style={{ color: c.muted, fontSize: 12 }}>{formatDay(history.days[history.days.length - 1]!.day)}</Text>
+          <Text style={{ color: c.muted, fontSize: 12 }}>{t('today.isToday')}</Text>
         </View>
       </Card>
     </ScrollView>

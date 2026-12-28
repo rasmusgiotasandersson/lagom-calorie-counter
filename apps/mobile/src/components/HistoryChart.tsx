@@ -7,7 +7,7 @@ import { spacing, useTheme } from './theme';
 interface Props {
   history: History;
   selected: number;
-  /** Whether the selected day is shaded: only once the user has tapped one. */
+  /** Whether the selected day's bar is lit: only once the user has tapped one. */
   marked: boolean;
   onSelect: (index: number) => void;
   label: string;
@@ -53,10 +53,14 @@ export function HistoryChart({ history, selected, marked, onSelect, label, dayLa
                   accessibilityLabel={dayLabel(i)}
                   accessibilityState={{ selected: i === selected }}
                   onPress={() => onSelect(i)}
-                  style={[{ position: 'absolute', left: i * slot, width: slot, top: 0, height: HEIGHT }, marked && i === selected && { backgroundColor: c.border }]}
+                  style={{ position: 'absolute', left: i * slot, width: slot, top: 0, height: HEIGHT }}
                 >
                   {d.kcal ? (
                     <View style={{ position: 'absolute', left: (slot - bar) / 2, width: bar, bottom: 0, height: HEIGHT - y(d.kcal), backgroundColor: c.primary, opacity: d.complete ? 1 : FADED, borderTopLeftRadius: Math.min(4, bar / 2), borderTopRightRadius: Math.min(4, bar / 2) }} />
+                  ) : null}
+                  {/* The tapped bar is washed with the text colour, the lightest there is on dark and the darkest on light; a day with no bar gets a stub. */}
+                  {marked && i === selected ? (
+                    <View style={{ position: 'absolute', left: (slot - bar) / 2, width: bar, bottom: 0, height: d.kcal ? HEIGHT - y(d.kcal) : 6, backgroundColor: c.text, opacity: 0.6, borderTopLeftRadius: Math.min(4, bar / 2), borderTopRightRadius: Math.min(4, bar / 2) }} />
                   ) : null}
                   {d.need !== undefined ? <View style={{ position: 'absolute', left: 0, width: Math.ceil(slot), top: y(d.need) - 1, height: 2, backgroundColor: c.danger }} /> : null}
                   {d.target !== undefined ? <View style={{ position: 'absolute', left: 0, width: Math.ceil(slot), top: y(d.target) - 1, height: 2, backgroundColor: c.text }} /> : null}
