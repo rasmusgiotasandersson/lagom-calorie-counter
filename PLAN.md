@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #65 Today is not shaded in the calorie history until tapped (agent). → [plan](plans/65-the-history-says-whether-the-day-is-ticked.md)
-
 ## Next
 
 ## Waiting on
