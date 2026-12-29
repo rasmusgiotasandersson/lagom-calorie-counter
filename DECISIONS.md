@@ -6,6 +6,7 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2026-12-29** · Rasmus, on Claude's analysis · No feature for intermittent fasting or planned fasting days; whoever knows what they are doing can fast within the app as it is, by ticking the day complete. Why: the current implementation already handles it. → spec.md, Weekly budget
 - **2026-12-29** · Rasmus · The calorie history groups the days into weeks and sets each week's average intake against the week's average plain target, the one place that target shows; each day keeps its adjusted one. To try. Why: a week is judged by its average target, a day by what was aimed at. → spec.md, Calorie history
 - **2026-12-29** · Rasmus · The daily target shown or compared with is always the one adjusted for the week, never the plain one. Why: two different numbers were given as the daily target. → spec.md, Weekly budget
 - **2026-12-27** · Rasmus · How long a deviation of the scale lingers (φ) stays fitted to each person, not fixed at a typical value as Claude had proposed. Why: nobody knew what the typical value was; published weights have since shown that people differ, and fixing it gains nothing. → [the calibration on published data](scratch/calibration-on-published-data.md)
