@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #67 The calorie history groups the days into weeks (agent). → [plan](plans/67-the-calorie-history-groups-weeks.md)
-
 ## Next
 
 ## Waiting on
