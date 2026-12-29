@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-29** · Done · #68 A weekly close, and an adaptive floor that follows the need (agent). → [plan](plans/68-a-weekly-close-and-a-floor-that-follows-the-need.md)
 - **2026-12-29** · Done · #67 The calorie history groups the days into weeks (agent). → [plan](plans/67-the-calorie-history-groups-weeks.md)
 - **2026-12-29** · Done · #66 "Dagsmål" means one thing (agent). → [plan](plans/66-one-meaning-for-daily-target.md)
 - **2026-12-29** · Done · #65 Today is not shaded in the calorie history until tapped (agent). → [plan](plans/65-the-history-says-whether-the-day-is-ticked.md)

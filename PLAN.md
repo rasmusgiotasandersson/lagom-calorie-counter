@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #68 A weekly close, and an adaptive floor that follows the need (agent). → [plan](plans/68-a-weekly-close-and-a-floor-that-follows-the-need.md)
-
 ## Next
 
 ## Waiting on
