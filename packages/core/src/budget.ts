@@ -67,7 +67,15 @@ export interface Budget {
    * Days with nothing logged are left out, since they are almost always forgotten rather than fasted.
    */
   readonly averageSoFar?: number;
+  /** The mean of the adjusted targets of those same days, which the average is compared with. */
+  readonly averageTargetSoFar?: number;
 }
+
+/**
+ * The target a day was aimed at: its own saved one, adjusted by what the week's earlier days left over or ate above
+ * theirs. This is the only daily target shown or compared with (Rasmus, 2026-12-29); the unadjusted one is never.
+ */
+export const adjustedTarget = (input: BudgetInput, day: LocalDay): number => weeklyBudget({ ...input, today: day, target: input.dayTargets?.get(day) ?? input.target }).todayTarget;
 
 /** Today's target may rise at most this far above the plain target (provisional, spec: Open questions). */
 export const MAX_RISE = 1.3;
@@ -90,7 +98,8 @@ export function weeklyBudget(input: BudgetInput): Budget {
   const todayEaten = of(today).kcal;
   const clamp = (x: number) => Math.min(Math.max(x, floor), Math.max(floor, target * MAX_RISE));
   const todayTarget = clamp((weekBudget - counted) / (after + 1));
-  const logged = past.map((d) => of(d).kcal).filter((k) => k > 0);
+  const loggedDays = past.filter((d) => of(d).kcal > 0);
+  const logged = loggedDays.map((d) => of(d).kcal);
   return {
     weekBudget,
     paceKcal: given + target,
@@ -100,6 +109,11 @@ export function weeklyBudget(input: BudgetInput): Budget {
     daysLeft: after,
     ...(after > 0 ? { perDayAfterToday: clamp((weekBudget - counted - Math.max(todayEaten, todayTarget)) / after) } : {}),
     overBudget: counted + todayEaten + after * floor > weekBudget,
-    ...(logged.length ? { averageSoFar: logged.reduce((a, k) => a + k, 0) / logged.length } : {}),
+    ...(logged.length
+      ? {
+          averageSoFar: logged.reduce((a, k) => a + k, 0) / logged.length,
+          averageTargetSoFar: loggedDays.reduce((a, d) => a + adjustedTarget(input, d), 0) / logged.length,
+        }
+      : {}),
   };
 }

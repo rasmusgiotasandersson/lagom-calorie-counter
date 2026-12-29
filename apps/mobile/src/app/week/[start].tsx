@@ -45,9 +45,9 @@ export default function WeekScreen() {
   );
 
   useEffect(() => {
-    if (week === undefined) return;
+    if (week === undefined || !home) return;
     let cancelled = false;
-    savedTargetOfWeek(data, week)
+    savedTargetOfWeek(data, week, home)
       .catch(() => undefined)
       .then((target) => {
         if (!cancelled) setSavedTarget({ week, kcal: target });
@@ -55,7 +55,7 @@ export default function WeekScreen() {
     return () => {
       cancelled = true;
     };
-  }, [data, week]);
+  }, [data, week, home]);
 
   const weeks = useMemo(() => (home ? endedWeeks(home.firstDay, home.today, home.prefs.weekStart) : []), [home]);
   const summary = useMemo(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayIntake } from '@scc/core';
-import { historyOf, targetFor } from '../history';
+import { historyOf, steeredTarget, targetFor } from '../history';
 
 const day = (kcal: number, complete: boolean): DayIntake => ({ kcal, complete });
 const intake = new Map([
@@ -30,5 +30,14 @@ describe('targetFor', () => {
     expect(of('2026-12-22')).toBe(2300);
     expect(of('2026-12-23')).toBe(2100);
     expect(of('2026-12-20')).toBeUndefined();
+  });
+});
+
+describe('steeredTarget', () => {
+  // 2026-12-21 is a Monday: 400 eaten above the first day's own target is taken from the six days left.
+  const of = steeredTarget(() => 2500, new Map([['2026-12-21', 2000]]), new Map([['2026-12-21', day(2400, true)]]), '2026-12-21', 1, 1500);
+  it("gives the day's target after the week's earlier days, as Today did", () => {
+    expect(of('2026-12-21')).toBe(2000);
+    expect(of('2026-12-22')).toBeCloseTo(2500 - 400 / 6);
   });
 });

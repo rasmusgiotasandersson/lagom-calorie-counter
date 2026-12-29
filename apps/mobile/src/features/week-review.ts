@@ -1,6 +1,6 @@
 /** What the week in review screen and the home card steer by, shaped from the home data. Pure and tested. */
 
-import { addDays, summaryFingerprint, weekOf, weekSummary, weekToDate, type Weekday, type LocalDay, type WeekSummary, type WeekToDate } from '@scc/core';
+import { adjustedTarget, calorieFloor, addDays, summaryFingerprint, weekOf, weekSummary, weekToDate, type Weekday, type LocalDay, type WeekSummary, type WeekToDate } from '@scc/core';
 import type { AppData } from '../data';
 import type { HomeData } from './plan';
 
@@ -17,12 +17,17 @@ export function endedWeeks(firstDay: LocalDay, today: LocalDay, weekStart: Weekd
 }
 
 /**
- * The daily target a week was lived under: the mean of its days' own saved targets, where a day without one (before
- * targets were saved per day) counts at the week's first target. Undefined when the week has none saved.
+ * The daily target a week was lived under: the mean of its days' adjusted targets (`adjustedTarget`), where a day
+ * without a saved one (before targets were saved per day) starts from the week's first. Undefined when the week has none.
  */
-export async function savedTargetOfWeek(data: AppData, weekStart: LocalDay): Promise<number | undefined> {
+export async function savedTargetOfWeek(data: AppData, weekStart: LocalDay, home: HomeData): Promise<number | undefined> {
   const [week, perDay] = await Promise.all([data.getWeekTarget(weekStart), data.dayTargets(weekStart, addDays(weekStart, 6))]);
-  const values = Array.from({ length: 7 }, (_, i) => perDay.get(addDays(weekStart, i)) ?? week?.dailyKcal).filter((v): v is number => v !== undefined);
+  const days = weekOf(weekStart, home.prefs.weekStart).filter((d) => d >= home.firstDay);
+  const floor = home.profile ? calorieFloor(home.profile.sex) : 0;
+  const values = days.flatMap((day) => {
+    const target = perDay.get(day) ?? week?.dailyKcal;
+    return target === undefined ? [] : [adjustedTarget({ week: days, today: day, firstDay: home.firstDay, intake: home.intake, target, dayTargets: perDay, floor }, day)];
+  });
   return values.length > 0 ? values.reduce((a, v) => a + v, 0) / values.length : undefined;
 }
 

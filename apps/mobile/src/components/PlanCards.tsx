@@ -76,7 +76,7 @@ export function TargetCard({ plan }: { plan: Plan }) {
           label={t('plan.bar.labelPace', { eaten: fmt0(b.weekEaten), target: fmt0(b.weekBudget), pace: fmt0(b.paceKcal) })}
         />
         <Text style={{ color: c.muted }}>{t('plan.week.pace', { kcal: fmt0(b.paceKcal) })}</Text>
-        {b.averageSoFar !== undefined ? <Text style={{ color: c.text }}>{t('plan.week.average', { kcal: fmt0(b.averageSoFar), target: fmt0(plan.weekTarget.dailyKcal) })}</Text> : null}
+        {b.averageSoFar !== undefined && b.averageTargetSoFar !== undefined ? <Text style={{ color: c.text }}>{t('plan.week.average', { kcal: fmt0(b.averageSoFar), target: fmt0(b.averageTargetSoFar) })}</Text> : null}
         {b.perDayAfterToday !== undefined ? <Text style={{ color: c.muted }}>{t('plan.week.perDay', { kcal: fmt0(b.perDayAfterToday) })}</Text> : null}
         {b.overBudget ? <Text style={{ color: c.muted }}>{t('plan.week.over')}</Text> : null}
         {plan.atFloor ? <Text style={{ color: c.muted }}>{t('plan.week.atFloor')}</Text> : null}

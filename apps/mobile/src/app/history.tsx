@@ -3,13 +3,13 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addDays, weekOf, type LocalDay } from '@scc/core';
+import { calorieFloor, addDays, weekOf, type LocalDay } from '@scc/core';
 import { useData } from '../data';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { HistoryChart } from '../components/HistoryChart';
 import { spacing, useTheme } from '../components/theme';
-import { historyOf, historyStart, targetFor } from '../features/history';
+import { historyOf, historyStart, steeredTarget, targetFor } from '../features/history';
 import { loadHome, type HomeData } from '../features/plan';
 import { formatDay, formatNumber } from '../i18n';
 
@@ -46,13 +46,13 @@ export default function HistoryScreen() {
         const from = historyStart(home.today, home.firstDay, LONGEST);
         const weeks: LocalDay[] = [];
         for (let w = weekOf(from, home.prefs.weekStart)[0]!; w <= home.today; w = addDays(w, 7)) weeks.push(w);
-        const [perDay, needs, saved] = await Promise.all([data.dayTargets(from, home.today), data.dayNeeds(from, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
+        const [perDay, needs, saved] = await Promise.all([data.dayTargets(weeks[0]!, home.today), data.dayNeeds(from, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
         const perWeek = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.dailyKcal] as const] : [])));
         const weekNeeds = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.maintenance] as const] : [])));
         const baselineEndsOn = home.result.ready ? home.result.plan.baseline.endsOn : undefined;
         if (!stale) setLoaded({
             home,
-            targetOf: targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn),
+            targetOf: steeredTarget(targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn), perDay, home.intake, home.firstDay, home.prefs.weekStart, home.profile ? calorieFloor(home.profile.sex) : 0),
             needOf: targetFor(needs, weekNeeds, home.prefs.weekStart, undefined),
           });
       })().catch((e) => console.warn('Loading the history failed:', e));

@@ -1,6 +1,6 @@
 /** Calorie intake day by day, against the target each day was steered by and the energy need of the day. Pure, so it is tested in Node. */
 
-import { addDays, weekOf, type DayIntake, type LocalDay } from '@scc/core';
+import { addDays, adjustedTarget, weekOf, type DayIntake, type LocalDay } from '@scc/core';
 
 export interface HistoryDay {
   readonly day: LocalDay;
@@ -64,4 +64,12 @@ export const targetFor =
     const week = weekOf(day, weekStart as Parameters<typeof weekOf>[1])[0]!;
     if (baselineEndsOn !== undefined && week < baselineEndsOn) return undefined;
     return perDay.get(day) ?? perWeek.get(week);
+  };
+
+/** The target a day was aimed at, as Today showed it (`adjustedTarget`). Undefined where the day had none. */
+export const steeredTarget =
+  (targetOf: (day: LocalDay) => number | undefined, saved: ReadonlyMap<LocalDay, number>, intake: ReadonlyMap<LocalDay, DayIntake>, firstDay: LocalDay, weekStart: Parameters<typeof weekOf>[1], floor: number) =>
+  (day: LocalDay): number | undefined => {
+    const target = targetOf(day);
+    return target === undefined ? undefined : adjustedTarget({ week: weekOf(day, weekStart), today: day, firstDay, intake, target, dayTargets: saved, floor }, day);
   };

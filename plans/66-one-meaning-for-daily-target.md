@@ -4,12 +4,16 @@ Scope: project
 
 ## What this is
 
-Rasmus, 2026-12-29, with two screenshots: the daily targets are given inconsistently. The same day has one target on Today and a higher one in the calorie history. The first is the plain target adjusted for what the week's earlier days left over; the second the plain target, also shown in the week's lines.
+Rasmus, 2026-12-29, with two screenshots: the daily targets are given inconsistently. The same day had one target on Today and a higher one in the calorie history: the first adjusted for what the week's earlier days left over, the second not. Rasmus: always use the adjusted target, never the base one.
 
 ## What will change
 
-"Dagsmål" is the adjusted target, the one aimed at that day: the history works it out for each day, as the spec already says it shows. The unadjusted one is called "grundmål" where it is shown, and Today's explanation names it with its number.
+The history draws each day's adjusted target. The week so far, last week and the week review compare the average intake with the average of the adjusted targets.
 
 ## How it is checked
 
-A test that the history's target for today equals Today's; tests, typecheck.
+Tests (the history's target for a day is what the week left it), typecheck.
+
+## Outcome
+
+Done on 2026-12-29. The pace line on the week's bar ("var du bör ligga vid dagens slut") is still summed from the unadjusted targets, as Rasmus decided on 2026-12-19: summed from the adjusted one it would follow what has been eaten. It is a position in the week, not a daily target.

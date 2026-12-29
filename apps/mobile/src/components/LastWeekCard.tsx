@@ -23,7 +23,7 @@ export function LastWeekCard({ home }: { home: HomeData }) {
   useEffect(() => {
     if (week === undefined) return;
     let cancelled = false;
-    savedTargetOfWeek(data, week)
+    savedTargetOfWeek(data, week, home)
       .catch(() => undefined)
       .then((target) => {
         if (!cancelled) setSaved({ week, kcal: target });
@@ -31,7 +31,7 @@ export function LastWeekCard({ home }: { home: HomeData }) {
     return () => {
       cancelled = true;
     };
-  }, [data, week]);
+  }, [data, week, home]);
 
   const summary = useMemo(() => (week !== undefined && saved?.week === week ? summaryFor(home, week, saved.kcal) : undefined), [home, week, saved]);
   if (week === undefined || !summary || summary.avgKcal === undefined) return null;
