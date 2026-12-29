@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #66 "Dagsmål" means one thing (agent). → [plan](plans/66-one-meaning-for-daily-target.md)
+
 ## Next
 
 ## Waiting on
