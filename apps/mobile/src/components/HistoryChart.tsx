@@ -12,15 +12,18 @@ interface Props {
   onSelect: (index: number) => void;
   label: string;
   dayLabel: (index: number) => string;
-  legend: { readonly intake: string; readonly incomplete: string; readonly target: string; readonly need: string; readonly average: string };
+  legend: { readonly intake: string; readonly incomplete: string; readonly target: string; readonly need: string; readonly average: string; readonly weekTarget: string };
 }
 
 const HEIGHT = 200;
 const AXIS = 44;
 const FADED = 0.35;
+// The dashes of a week's target, their outline included; the outline keeps them apart from the week's average where the two meet.
+const DASH = 7;
+const STEP = 9;
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 
-/** A bar a day, the day's target and energy need as stepped lines and the period's average as a dashed one, drawn from plain Views. */
+/** A bar a day in groups of a week, the day's target and energy need as stepped lines, and across each week its average intake and, dashed, its average plain target. Drawn from plain Views. */
 export function HistoryChart({ history, selected, marked, onSelect, label, dayLabel, legend }: Props) {
   const c = useTheme();
   const [width, setWidth] = useState(0);
@@ -28,9 +31,12 @@ export function HistoryChart({ history, selected, marked, onSelect, label, dayLa
   // A round number above everything drawn, so the halfway line is round too.
   const top = Math.max(1000, Math.ceil(history.max / 1000) * 1000);
   const y = (kcal: number) => HEIGHT - (kcal / top) * HEIGHT;
-  const slot = history.days.length ? width / history.days.length : 0;
+  // Room between the weeks, less where the days are too many to spare it.
+  const gap = history.days.length > 45 ? 3 : 8;
+  const slot = history.days.length ? Math.max(0, width - gap * (history.weeks.length - 1)) / history.days.length : 0;
   const bar = Math.max(1, Math.min(32, slot - 2));
-  const dashes = Math.floor(width / 10);
+  const weekOfDay = (i: number) => history.weeks.findIndex((w) => i <= w.last);
+  const x = (i: number) => i * slot + weekOfDay(i) * gap;
   return (
     <View accessibilityLabel={label} style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -53,7 +59,7 @@ export function HistoryChart({ history, selected, marked, onSelect, label, dayLa
                   accessibilityLabel={dayLabel(i)}
                   accessibilityState={{ selected: i === selected }}
                   onPress={() => onSelect(i)}
-                  style={{ position: 'absolute', left: i * slot, width: slot, top: 0, height: HEIGHT }}
+                  style={{ position: 'absolute', left: x(i), width: slot, top: 0, height: HEIGHT }}
                 >
                   {d.kcal ? (
                     <View style={{ position: 'absolute', left: (slot - bar) / 2, width: bar, bottom: 0, height: HEIGHT - y(d.kcal), backgroundColor: c.primary, opacity: d.complete ? 1 : FADED, borderTopLeftRadius: Math.min(4, bar / 2), borderTopRightRadius: Math.min(4, bar / 2) }} />
@@ -67,10 +73,21 @@ export function HistoryChart({ history, selected, marked, onSelect, label, dayLa
                 </Pressable>
               ))
             : null}
-          {history.average !== undefined
-            ? Array.from({ length: dashes }, (_, i) => (
-                <View key={i} pointerEvents="none" style={{ position: 'absolute', left: i * 10, width: 6, top: y(history.average!) - 1, height: 2, backgroundColor: c.warn }} />
-              ))
+          {width > 0
+            ? history.weeks.map((w) => {
+                const left = x(w.first);
+                const across = x(w.last) + slot - left;
+                return (
+                  <View key={w.first} pointerEvents="none">
+                    {w.average !== undefined ? <View style={{ position: 'absolute', left, width: across, top: y(w.average) - 2, height: 4, backgroundColor: c.warn }} /> : null}
+                    {w.target !== undefined
+                      ? Array.from({ length: Math.ceil(across / STEP) }, (_, k) => (
+                          <View key={k} style={{ position: 'absolute', left: left + k * STEP, width: Math.min(DASH, across - k * STEP), top: y(w.target!) - 3, height: 6, backgroundColor: c.warn, borderWidth: 1, borderColor: c.card }} />
+                        ))
+                      : null}
+                  </View>
+                );
+              })
             : null}
         </View>
       </View>
@@ -88,9 +105,12 @@ export function HistoryChart({ history, selected, marked, onSelect, label, dayLa
           <View style={{ width: 16, height: 2, backgroundColor: c.danger }} />
         </Key>
         <Key text={legend.average}>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            <View style={{ width: 6, height: 2, backgroundColor: c.warn }} />
-            <View style={{ width: 6, height: 2, backgroundColor: c.warn }} />
+          <View style={{ width: 16, height: 4, backgroundColor: c.warn }} />
+        </Key>
+        <Key text={legend.weekTarget}>
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            <View style={{ width: 5, height: 4, backgroundColor: c.warn }} />
+            <View style={{ width: 5, height: 4, backgroundColor: c.warn }} />
           </View>
         </Key>
       </View>

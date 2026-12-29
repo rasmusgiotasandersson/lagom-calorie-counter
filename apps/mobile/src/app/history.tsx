@@ -25,6 +25,7 @@ const LONGEST = 90;
 interface Loaded {
   readonly home: HomeData;
   readonly targetOf: (day: LocalDay) => number | undefined;
+  readonly baseOf: (day: LocalDay) => number | undefined;
   readonly needOf: (day: LocalDay) => number | undefined;
 }
 
@@ -43,7 +44,7 @@ export default function HistoryScreen() {
       let stale = false;
       void (async () => {
         const home = await loadHome(data, Date.now());
-        const from = historyStart(home.today, home.firstDay, LONGEST);
+        const from = historyStart(home.today, home.firstDay, LONGEST, home.prefs.weekStart);
         const weeks: LocalDay[] = [];
         for (let w = weekOf(from, home.prefs.weekStart)[0]!; w <= home.today; w = addDays(w, 7)) weeks.push(w);
         const [perDay, needs, saved] = await Promise.all([data.dayTargets(weeks[0]!, home.today), data.dayNeeds(from, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
@@ -53,6 +54,7 @@ export default function HistoryScreen() {
         if (!stale) setLoaded({
             home,
             targetOf: steeredTarget(targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn), perDay, home.intake, home.firstDay, home.prefs.weekStart, home.profile ? calorieFloor(home.profile.sex) : 0),
+            baseOf: targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn),
             needOf: targetFor(needs, weekNeeds, home.prefs.weekStart, undefined),
           });
       })().catch((e) => console.warn('Loading the history failed:', e));
@@ -63,8 +65,8 @@ export default function HistoryScreen() {
   );
 
   if (!loaded) return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
-  const { home, targetOf, needOf } = loaded;
-  const history = historyOf({ today: home.today, firstDay: home.firstDay, length, intake: home.intake, targetOf, needOf });
+  const { home, targetOf, baseOf, needOf } = loaded;
+  const history = historyOf({ today: home.today, firstDay: home.firstDay, length, weekStart: home.prefs.weekStart, intake: home.intake, targetOf, baseOf, needOf });
   const found = history.days.findIndex((d) => d.day === picked);
   const selected = found >= 0 ? found : history.days.length - 1;
 
@@ -82,6 +84,7 @@ export default function HistoryScreen() {
     return t(rounded < 0 ? 'history.balance.under' : 'history.balance.over', { kcal: fmt0(Math.abs(rounded)) });
   };
   const selectedNeed = history.days[selected]!.need;
+  const selectedWeek = history.weeks.find((w) => selected >= w.first && selected <= w.last)!;
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }}>
@@ -110,6 +113,9 @@ export default function HistoryScreen() {
         <View>
           <Text style={{ color: c.text }}>{dayLabel(selected)}</Text>
           {selectedNeed !== undefined ? <Text style={{ color: c.muted }}>{t('history.day.need', { kcal: fmt0(selectedNeed) })}</Text> : null}
+          {selectedWeek.average !== undefined && selectedWeek.target !== undefined ? (
+            <Text style={{ color: c.muted }}>{t('history.week', { kcal: fmt0(selectedWeek.average), target: fmt0(selectedWeek.target) })}</Text>
+          ) : null}
           {found < 0 ? <Text style={{ color: c.muted }}>{t('history.tapHint')}</Text> : null}
         </View>
         <HistoryChart
@@ -120,7 +126,7 @@ export default function HistoryScreen() {
           onSelect={(i) => setPicked(history.days[i]!.day)}
           label={t('history.title')}
           dayLabel={dayLabel}
-          legend={{ intake: t('history.legend.intake'), incomplete: t('history.legend.incomplete'), target: t('history.legend.target'), need: t('history.legend.need'), average: t('history.legend.average') }}
+          legend={{ intake: t('history.legend.intake'), incomplete: t('history.legend.incomplete'), target: t('history.legend.target'), need: t('history.legend.need'), average: t('history.legend.week'), weekTarget: t('history.legend.weekTarget') }}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 52 }}>
           <Text style={{ color: c.muted, fontSize: 12 }}>{formatDay(history.days[0]!.day)}</Text>

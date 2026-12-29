@@ -13,3 +13,7 @@ The chart shows whole weeks with a gap between them, and two lines across each w
 ## How it is checked
 
 Tests, typecheck, and the chart's geometry drawn in a browser from made-up figures.
+
+## Outcome
+
+Built on 2026-12-29. The weekly lines are both amber (average solid, target dashed): in a cream dash the target could not be told from the days' targets. Checked by drawing the chart's geometry in a browser with made-up figures, not on a phone. Where a week's average and target coincide, the dashes lie on the solid line.

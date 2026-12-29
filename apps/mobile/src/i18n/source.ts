@@ -659,6 +659,18 @@ export const source = {
     text: 'Tap a bar to see that day',
     note: 'Hint under the calorie chart, shown until the user has tapped a day in it. Imperative.',
   },
+  'history.week': {
+    text: 'That week: {{kcal}} kcal a day on average, against an average target of {{target}}',
+    note: 'Under the calorie chart: the average intake of the week of the day picked, next to the average of that week\'s daily targets. {{kcal}} and {{target}} are whole numbers formatted for the locale. Neutral, one line.',
+  },
+  'history.legend.week': {
+    text: 'Week average',
+    note: "Legend of the calorie chart: the line across each week showing the week's average intake. Max 24 characters.",
+  },
+  'history.legend.weekTarget': {
+    text: 'Week\'s average target',
+    note: "Legend of the calorie chart: the dashed line across each week showing the average of the week's calorie targets. Max 24 characters.",
+  },
   'history.legend.incomplete': {
     text: 'Not ticked complete',
     note: "Legend of the calorie chart: faded bars of days not ticked as fully logged, which the average leaves out. Max 26 characters.",
@@ -670,10 +682,6 @@ export const source = {
   'history.legend.need': {
     text: 'Energy need',
     note: "Legend of the calorie chart: the line showing each day's estimated energy need, the calories that keep weight stable. Max 20 characters.",
-  },
-  'history.legend.average': {
-    text: 'Average',
-    note: "Legend of the calorie chart: the dashed line at the average intake of the period. Max 20 characters.",
   },
   'weight.log': {
     text: 'Log weight',

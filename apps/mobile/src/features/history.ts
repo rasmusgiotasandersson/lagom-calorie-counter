@@ -8,12 +8,24 @@ export interface HistoryDay {
   readonly kcal: number | undefined;
   readonly complete: boolean;
   readonly target: number | undefined;
+  /** The target before it was adjusted for the week; shown only as a week's average (Rasmus, 2026-12-29). */
+  readonly base: number | undefined;
   /** Maintenance: the calories that would have kept weight stable, as estimated then. */
   readonly need: number | undefined;
 }
 
+export interface HistoryWeek {
+  /** The week's days, as indices into `days`: first and last. */
+  readonly first: number;
+  readonly last: number;
+  /** Mean of its complete days, and of those days' plain targets; undefined without one. */
+  readonly average: number | undefined;
+  readonly target: number | undefined;
+}
+
 export interface History {
   readonly days: readonly HistoryDay[];
+  readonly weeks: readonly HistoryWeek[];
   /** Mean of the days ticked complete, as calibration counts only those; undefined without one. */
   readonly average: number | undefined;
   readonly completeDays: number;
@@ -31,26 +43,39 @@ interface Input {
   readonly length: number;
   readonly intake: ReadonlyMap<LocalDay, DayIntake>;
   readonly targetOf: (day: LocalDay) => number | undefined;
+  readonly baseOf: (day: LocalDay) => number | undefined;
+  readonly weekStart: Parameters<typeof weekOf>[1];
   readonly needOf: (day: LocalDay) => number | undefined;
 }
 
-export const historyStart = (today: LocalDay, firstDay: LocalDay, length: number): LocalDay => {
-  const start = addDays(today, 1 - length);
+/** Whole weeks, so a week's averages are never of a part the period happened to cut: from the start of the period's first week. */
+export const historyStart = (today: LocalDay, firstDay: LocalDay, length: number, weekStart: Parameters<typeof weekOf>[1]): LocalDay => {
+  const start = weekOf(addDays(today, 1 - length), weekStart)[0]!;
   return start > firstDay ? start : firstDay;
 };
 
-export function historyOf({ today, firstDay, length, intake, targetOf, needOf }: Input): History {
+export function historyOf({ today, firstDay, length, weekStart, intake, targetOf, baseOf, needOf }: Input): History {
   const days: HistoryDay[] = [];
-  for (let day = historyStart(today, firstDay, length); day <= today; day = addDays(day, 1)) {
+  for (let day = historyStart(today, firstDay, length, weekStart); day <= today; day = addDays(day, 1)) {
     const i = intake.get(day);
-    days.push({ day, kcal: i?.kcal, complete: i?.complete ?? false, target: targetOf(day), need: needOf(day) });
+    days.push({ day, kcal: i?.kcal, complete: i?.complete ?? false, target: targetOf(day), base: baseOf(day), need: needOf(day) });
   }
   const complete = days.filter((d) => d.complete);
   const average = complete.length ? complete.reduce((sum, d) => sum + (d.kcal ?? 0), 0) / complete.length : undefined;
   const balances = complete.flatMap((d) => (d.need === undefined ? [] : [(d.kcal ?? 0) - d.need]));
   const balance = balances.length ? balances.reduce((sum, b) => sum + b, 0) / balances.length : undefined;
+  const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : undefined);
+  const weeks: HistoryWeek[] = [];
+  for (let first = 0; first < days.length; ) {
+    const start = weekOf(days[first]!.day, weekStart)[0]!;
+    let last = first;
+    while (last + 1 < days.length && weekOf(days[last + 1]!.day, weekStart)[0] === start) last++;
+    const done = days.slice(first, last + 1).filter((d) => d.complete);
+    weeks.push({ first, last, average: mean(done.map((d) => d.kcal ?? 0)), target: mean(done.flatMap((d) => (d.base === undefined ? [] : [d.base]))) });
+    first = last + 1;
+  }
   const max = Math.max(0, ...days.flatMap((d) => [d.kcal ?? 0, d.target ?? 0, d.need ?? 0]));
-  return { days, average, completeDays: complete.length, balance, balanceDays: balances.length, max };
+  return { days, weeks, average, completeDays: complete.length, balance, balanceDays: balances.length, max };
 }
 
 /**
