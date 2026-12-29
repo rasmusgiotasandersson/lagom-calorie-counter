@@ -55,7 +55,7 @@ describe('makePlan', () => {
   });
   it('judges the earlier days by the targets saved on them', () => {
     const first = plan({ firstDay: '2026-11-01' });
-    const intake = new Map<LocalDay, DayIntake>([['2026-11-27', { kcal: 3000, complete: true }]]);
+    const intake = new Map<LocalDay, DayIntake>([['2026-11-27', { kcal: 2200, complete: true }]]);
     const later = { firstDay: '2026-11-01', today: '2026-11-28', intake, savedWeekTarget: first.weekTarget };
     const base1 = plan({ ...later, savedDayTargets: new Map() });
     const lower = plan({ ...later, savedDayTargets: new Map([['2026-11-27', base1.dayTarget.dailyKcal - 100]]) });

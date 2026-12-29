@@ -1,6 +1,6 @@
 /** What the week in review screen and the home card steer by, shaped from the home data. Pure and tested. */
 
-import { adjustedTarget, calorieFloor, addDays, summaryFingerprint, weekOf, weekSummary, weekToDate, type Weekday, type LocalDay, type WeekSummary, type WeekToDate } from '@scc/core';
+import { adjustedTarget, calorieFloor, weekClose, type WeekClose, addDays, summaryFingerprint, weekOf, weekSummary, weekToDate, type Weekday, type LocalDay, type WeekSummary, type WeekToDate } from '@scc/core';
 import type { AppData } from '../data';
 import type { HomeData } from './plan';
 
@@ -21,14 +21,22 @@ export function endedWeeks(firstDay: LocalDay, today: LocalDay, weekStart: Weekd
  * without a saved one (before targets were saved per day) starts from the week's first. Undefined when the week has none.
  */
 export async function savedTargetOfWeek(data: AppData, weekStart: LocalDay, home: HomeData): Promise<number | undefined> {
-  const [week, perDay] = await Promise.all([data.getWeekTarget(weekStart), data.dayTargets(weekStart, addDays(weekStart, 6))]);
+  const [week, perDay, needs] = await Promise.all([data.getWeekTarget(weekStart), data.dayTargets(weekStart, addDays(weekStart, 6)), data.dayNeeds(weekStart, addDays(weekStart, 6))]);
   const days = weekOf(weekStart, home.prefs.weekStart).filter((d) => d >= home.firstDay);
   const floor = home.profile ? calorieFloor(home.profile.sex) : 0;
   const values = days.flatMap((day) => {
     const target = perDay.get(day) ?? week?.dailyKcal;
-    return target === undefined ? [] : [adjustedTarget({ week: days, today: day, firstDay: home.firstDay, intake: home.intake, target, dayTargets: perDay, floor }, day)];
+    return target === undefined ? [] : [adjustedTarget({ week: days, today: day, firstDay: home.firstDay, intake: home.intake, target, dayTargets: perDay, floor, dayNeeds: needs, ...(week ? { need: week.maintenance } : {}) }, day)];
   });
   return values.length > 0 ? values.reduce((a, v) => a + v, 0) / values.length : undefined;
+}
+
+/** How a finished week ended against its budget (`weekClose`); undefined during the baseline and without targets. */
+export async function closeOfWeek(data: AppData, weekStart: LocalDay, home: HomeData): Promise<WeekClose | undefined> {
+  const baselineEndsOn = home.result.ready ? home.result.plan.baseline.endsOn : undefined;
+  if (targetOfWeek(weekStart, baselineEndsOn, 0) === undefined) return undefined;
+  const [week, perDay] = await Promise.all([data.getWeekTarget(weekStart), data.dayTargets(weekStart, addDays(weekStart, 6))]);
+  return weekClose(weekOf(weekStart, home.prefs.weekStart), home.firstDay, home.intake, (day) => perDay.get(day) ?? week?.dailyKcal);
 }
 
 /**

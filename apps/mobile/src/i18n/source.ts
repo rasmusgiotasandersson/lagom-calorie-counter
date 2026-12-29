@@ -724,9 +724,10 @@ export const source = {
     note: 'What each remaining day of the week gets if today ends at its target, or at what is logged if that is more. {{kcal}} is a whole number. One line.',
   },
   'plan.week.over': {
-    text: 'This week is over budget, and that is fine. Next week starts fresh.',
-    note: 'Calm note shown when the week cannot end within its budget any more. Must not sound like a failure; no debt is carried into the next week. One or two sentences.',
+    text: 'Even keeping the targets for the rest of the week, it ends about {{kcal}} kcal over budget, roughly {{kg}} kg. Next week starts fresh.',
+    note: 'Calm note shown during a week when it can no longer end within its budget. {{kcal}} and {{kg}} are numbers formatted for the locale. Must not sound like a failure or ask the user to eat less; no debt is carried into the next week.',
   },
+
   'plan.week.atFloor': {
     text: 'Your target is at the lowest level the app allows, so progress may be slower than your goal.',
     note: 'Note shown when the goal would need a daily target below the app\'s minimum, so the target is held at that minimum. Calm, factual, one or two sentences.',
@@ -1794,6 +1795,30 @@ export const source = {
   'lastWeek.averageTarget': {
     text: '{{kcal}} kcal a day on average, against a target of {{target}}',
     note: 'Line in the last week card on the home screen: the average energy logged per day next to that week\'s daily target. {{kcal}} and {{target}} are whole numbers formatted for the locale; {{target}} is only a number, the unit kcal is named earlier in the sentence. Neutral, no praise or blame.',
+  },
+  'close.over': {
+    text: '{{kcal}} kcal over the week\'s budget, roughly {{kg}} kg',
+    note: 'How a finished week ended: energy eaten above the week\'s budget, and the body weight that energy corresponds to. {{kcal}} and {{kg}} are positive numbers formatted for the locale. Plain and neutral, no blame.',
+  },
+  'close.under': {
+    text: '{{kcal}} kcal under the week\'s budget, roughly {{kg}} kg',
+    note: 'How a finished week ended: energy eaten below the week\'s budget, and the body weight that energy corresponds to. {{kcal}} and {{kg}} are positive numbers formatted for the locale. Plain and neutral, no praise.',
+  },
+  'close.even': {
+    text: 'On the week\'s budget',
+    note: 'How a finished week ended: what was eaten matched the week\'s budget. Plain, no praise.',
+  },
+  'close.partial': {
+    text: 'Counted over the {{done}} of {{total}} days marked complete',
+    note: 'Under the week\'s outcome when some days were not marked complete, so they are not counted. {{done}} and {{total}} are whole numbers.',
+  },
+  'close.earlier': {
+    text: 'The weeks before',
+    note: 'Small heading in the last week card above the outcomes of up to three earlier weeks.',
+  },
+  'close.line': {
+    text: '{{week}}: {{outcome}}',
+    note: 'One earlier week: {{week}} is its first date as written in the app, {{outcome}} is one of the close.over, close.under or close.even sentences.',
   },
   'lastWeek.complete': {
     text: '{{done}} of {{total}} days complete',

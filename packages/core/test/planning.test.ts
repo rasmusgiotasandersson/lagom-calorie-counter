@@ -26,6 +26,7 @@ import {
   type Lookup,
   type MealItem,
   type WeighIn,
+  weekClose,
 } from '../src';
 import { mean, rng, score, simulate, type Sim } from './sim/simulate';
 
@@ -100,7 +101,7 @@ describe('weekly budget', () => {
   it('spreads a feast over the rest of the week', () => {
     const b = weeklyBudget(input({}, [done(2600), done(2600), done(2400)]));
     expect(b.todayTarget).toBeCloseTo((14000 - 7600) / 4);
-    expect(b.overBudget).toBe(false);
+    expect(b.endsOverKcal).toBeUndefined();
   });
   it('gives the later days what today leaves, counting today as at least its target', () => {
     const today = week[1]!;
@@ -125,7 +126,7 @@ describe('weekly budget', () => {
   it('stops at the floor and says the week ends over budget', () => {
     const b = weeklyBudget(input({}, [done(4000), done(4000), done(3000)]));
     expect(b.todayTarget).toBe(1500);
-    expect(b.overBudget).toBe(true);
+    expect(b.endsOverKcal).toBeGreaterThan(0);
   });
   it('does not raise later targets because a day was not logged', () => {
     const b = weeklyBudget(input({}, [{ kcal: 300, complete: false }]));
@@ -366,5 +367,28 @@ describe('calibration', () => {
       if (questionableWeighIn(s, honest)) alarms++;
     }
     expect(alarms).toBe(0);
+  });
+});
+
+describe('the floor that follows the need, and the close of a week', () => {
+  const week = ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'];
+  const eaten = (kcal: number) => ({ kcal, complete: true });
+  const over = { week, today: '2026-12-20', firstDay: '2026-12-18', floor: 1500, need: 3200, intake: new Map([['2026-12-18', eaten(6000)], ['2026-12-19', eaten(6000)]]) };
+
+  it('lowers a day to three quarters of the need at most, and says how far over that leaves the week', () => {
+    const b = weeklyBudget({ ...over, target: 2900 });
+    expect(b.todayTarget).toBe(2400);
+    // 12,000 eaten and five days at 2,400, against seven at 2,900.
+    expect(b.endsOverKcal).toBeCloseTo(3700);
+  });
+
+  it('leaves a plain target below that share as it is', () => {
+    expect(weeklyBudget({ ...over, target: 2000 }).todayTarget).toBe(2000);
+  });
+
+  it('closes a week over its complete days', () => {
+    const intake = new Map([['2026-12-18', eaten(3000)], ['2026-12-19', { kcal: 500, complete: false }], ['2026-12-20', eaten(2000)]]);
+    expect(weekClose(week, '2026-12-18', intake, () => 2400)).toEqual({ overKcal: 200, counted: 2, days: 7 });
+    expect(weekClose(week, '2026-12-18', new Map(), () => 2400)).toBeUndefined();
   });
 });

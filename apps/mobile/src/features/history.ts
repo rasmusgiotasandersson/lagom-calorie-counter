@@ -93,8 +93,8 @@ export const targetFor =
 
 /** The target a day was aimed at, as Today showed it (`adjustedTarget`). Undefined where the day had none. */
 export const steeredTarget =
-  (targetOf: (day: LocalDay) => number | undefined, saved: ReadonlyMap<LocalDay, number>, intake: ReadonlyMap<LocalDay, DayIntake>, firstDay: LocalDay, weekStart: Parameters<typeof weekOf>[1], floor: number) =>
+  (targetOf: (day: LocalDay) => number | undefined, saved: ReadonlyMap<LocalDay, number>, intake: ReadonlyMap<LocalDay, DayIntake>, firstDay: LocalDay, weekStart: Parameters<typeof weekOf>[1], floor: number, needs: ReadonlyMap<LocalDay, number> = new Map()) =>
   (day: LocalDay): number | undefined => {
     const target = targetOf(day);
-    return target === undefined ? undefined : adjustedTarget({ week: weekOf(day, weekStart), today: day, firstDay, intake, target, dayTargets: saved, floor }, day);
+    return target === undefined ? undefined : adjustedTarget({ week: weekOf(day, weekStart), today: day, firstDay, intake, target, dayTargets: saved, floor, dayNeeds: needs }, day);
   };

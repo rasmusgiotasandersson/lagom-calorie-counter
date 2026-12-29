@@ -7,6 +7,7 @@ import { Bar } from './Bar';
 import { Button } from './Button';
 import { Card } from './Card';
 import { spacing, useTheme } from './theme';
+import { fmtKg } from './close-text';
 
 const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 
@@ -78,7 +79,7 @@ export function TargetCard({ plan }: { plan: Plan }) {
         <Text style={{ color: c.muted }}>{t('plan.week.pace', { kcal: fmt0(b.paceKcal) })}</Text>
         {b.averageSoFar !== undefined && b.averageTargetSoFar !== undefined ? <Text style={{ color: c.text }}>{t('plan.week.average', { kcal: fmt0(b.averageSoFar), target: fmt0(b.averageTargetSoFar) })}</Text> : null}
         {b.perDayAfterToday !== undefined ? <Text style={{ color: c.muted }}>{t('plan.week.perDay', { kcal: fmt0(b.perDayAfterToday) })}</Text> : null}
-        {b.overBudget ? <Text style={{ color: c.muted }}>{t('plan.week.over')}</Text> : null}
+        {b.endsOverKcal !== undefined ? <Text style={{ color: c.muted }}>{t('plan.week.over', { kcal: fmt0(b.endsOverKcal), kg: fmtKg(b.endsOverKcal) })}</Text> : null}
         {plan.atFloor ? <Text style={{ color: c.muted }}>{t('plan.week.atFloor')}</Text> : null}
       </View>
     </Card>

@@ -3,11 +3,12 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MIN_COMPLETE_DAYS, addDays, type LocalDay } from '@scc/core';
+import { MIN_COMPLETE_DAYS, addDays, type LocalDay, type WeekClose } from '@scc/core';
 import { useData, useSecrets } from '../../data';
 import { completeStoredProducts } from '../../features/complete-products';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { closeText } from '../../components/close-text';
 import { DayNav } from '../../components/DayNav';
 import { MeasureList } from '../../components/MeasureList';
 import { spacing, useTheme } from '../../components/theme';
@@ -15,7 +16,7 @@ import { formatDay, formatNumber } from '../../i18n';
 import { isLocalDay } from '../../features/days';
 import { isRetryable } from '../../features/errors';
 import { loadHome, type HomeData } from '../../features/plan';
-import { endedWeeks, savedTargetOfWeek, summaryFor } from '../../features/week-review';
+import { endedWeeks, closeOfWeek, savedTargetOfWeek, summaryFor } from '../../features/week-review';
 import { useWeekAdvice } from '../../features/use-week-advice';
 
 const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
@@ -31,6 +32,7 @@ export default function WeekScreen() {
   const [home, setHome] = useState<HomeData | null>(null);
   const [week, setWeek] = useState<LocalDay | undefined>(isLocalDay(params.start) ? params.start : undefined);
   const [savedTarget, setSavedTarget] = useState<{ week: LocalDay; kcal: number | undefined } | undefined>(undefined);
+  const [close, setClose] = useState<WeekClose | undefined>(undefined);
 
   // Loaded once per focus: a meal edited from here on would change the week. Products the label left nutrients out of
   // are completed first (once each, kept), so the week is judged on every nutrient and the advice is asked for once.
@@ -47,6 +49,12 @@ export default function WeekScreen() {
   useEffect(() => {
     if (week === undefined || !home) return;
     let cancelled = false;
+    setClose(undefined);
+    closeOfWeek(data, week, home)
+      .catch(() => undefined)
+      .then((x) => {
+        if (!cancelled) setClose(x);
+      });
     savedTargetOfWeek(data, week, home)
       .catch(() => undefined)
       .then((target) => {
@@ -117,6 +125,8 @@ export default function WeekScreen() {
               : t('week.calories.average', { kcal: fmt0(summary.avgKcal) })}
           </Text>
         )}
+        {close ? <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{closeText(t, close)}</Text> : null}
+        {close && close.counted < close.days ? <Text style={{ color: c.muted }}>{t('close.partial', { done: close.counted, total: close.days })}</Text> : null}
         <Text style={{ color: c.muted }}>{t('week.calories.days', { logged: summary.loggedDays, days: summary.days, complete: summary.completeDays })}</Text>
         {summary.trendChangeKg !== undefined ? <Text style={{ color: c.muted }}>{t('week.calories.trend', { kg: fmtSigned(summary.trendChangeKg) })}</Text> : null}
       </Card>

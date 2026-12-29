@@ -47,13 +47,13 @@ export default function HistoryScreen() {
         const from = historyStart(home.today, home.firstDay, LONGEST, home.prefs.weekStart);
         const weeks: LocalDay[] = [];
         for (let w = weekOf(from, home.prefs.weekStart)[0]!; w <= home.today; w = addDays(w, 7)) weeks.push(w);
-        const [perDay, needs, saved] = await Promise.all([data.dayTargets(weeks[0]!, home.today), data.dayNeeds(from, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
+        const [perDay, needs, saved] = await Promise.all([data.dayTargets(weeks[0]!, home.today), data.dayNeeds(weeks[0]!, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
         const perWeek = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.dailyKcal] as const] : [])));
         const weekNeeds = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.maintenance] as const] : [])));
         const baselineEndsOn = home.result.ready ? home.result.plan.baseline.endsOn : undefined;
         if (!stale) setLoaded({
             home,
-            targetOf: steeredTarget(targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn), perDay, home.intake, home.firstDay, home.prefs.weekStart, home.profile ? calorieFloor(home.profile.sex) : 0),
+            targetOf: steeredTarget(targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn), perDay, home.intake, home.firstDay, home.prefs.weekStart, home.profile ? calorieFloor(home.profile.sex) : 0, needs),
             baseOf: targetFor(perDay, perWeek, home.prefs.weekStart, baselineEndsOn),
             needOf: targetFor(needs, weekNeeds, home.prefs.weekStart, undefined),
           });

@@ -13,3 +13,7 @@ The adaptive target is never lowered below 75% of the energy need (or the plain 
 ## How it is checked
 
 Tests of the floor and the close; typecheck.
+
+## Outcome
+
+Built on 2026-12-29. The 75% applies to the adjustment only: as a floor on the plain target too it would have overridden the goal of someone losing faster on a small energy need. A close counts complete days only and says over how many. Not seen on a phone.

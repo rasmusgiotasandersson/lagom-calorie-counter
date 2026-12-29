@@ -26,6 +26,8 @@ export interface PlanInput {
   readonly savedWeekTarget: WeekTarget | undefined;
   /** The plain target each earlier day of this week had, as saved on it. */
   readonly savedDayTargets?: ReadonlyMap<LocalDay, number>;
+  /** The energy need saved on the week's past days, for the adjustment's floor. */
+  readonly savedDayNeeds?: ReadonlyMap<LocalDay, number>;
 }
 
 export interface Plan {
@@ -95,7 +97,7 @@ export function makePlan(input: PlanInput): PlanResult {
       weekTarget,
       weekTargetChanged: !keep,
       dayTarget: { day: today, dailyKcal: todays.kcal, maintenance: calibration.maintenance },
-      budget: weeklyBudget({ week, today, firstDay, intake, target: todays.kcal, floor, ...(input.savedDayTargets ? { dayTargets: input.savedDayTargets } : {}) }),
+      budget: weeklyBudget({ week, today, firstDay, intake, target: todays.kcal, floor, need: calibration.maintenance, ...(input.savedDayNeeds ? { dayNeeds: input.savedDayNeeds } : {}), ...(input.savedDayTargets ? { dayTargets: input.savedDayTargets } : {}) }),
     },
   };
 }
