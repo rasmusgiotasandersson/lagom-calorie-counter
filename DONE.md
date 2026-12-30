@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-30** · Done · #75 Colour calories over the target and over the energy need (Rasmus). → [plan](plans/75-colour-calories-over-target-and-over-need.md)
 - **2026-12-30** · Done · #74 Rows with no name and no food are not saved (agent). → [plan](plans/74-rows-with-no-name-and-no-food-are-not-saved.md)
 - **2026-12-30** · Done · #72 Nothing logged counts as zero calories by accident (agent). → [plan](plans/72-nothing-logged-counts-as-zero-calories-by-accident.md)
 - **2026-12-30** · Done · #71 Dish breakdowns add too much salt; fix it, stored dishes included (agent). → [plan](plans/71-dish-breakdowns-add-too-much-salt.md)

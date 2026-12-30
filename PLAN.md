@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #75 Colour calories over the target and over the energy need (Rasmus). → [plan](plans/75-colour-calories-over-target-and-over-need.md)
 - #76 A saved dish is not taken for a part of it (Rasmus). → [plan](plans/76-a-usual-dish-is-matched-only-when-the-photo-shows-all-of-it.md)
 
 ## Next
