@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #74 Rows with no name and no food are not saved (agent). → [plan](plans/74-rows-with-no-name-and-no-food-are-not-saved.md)
-
 ## Next
 
 ## Waiting on
