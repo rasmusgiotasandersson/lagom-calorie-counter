@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #71 Dish breakdowns add too much salt; fix it, stored dishes included (agent). → [plan](plans/71-dish-breakdowns-add-too-much-salt.md)
+
 ## Next
 
 ## Waiting on
