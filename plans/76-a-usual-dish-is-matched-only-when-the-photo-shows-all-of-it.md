@@ -13,3 +13,11 @@ The match has to know what a dish holds, and a dish with a main ingredient that 
 ## How it is checked
 
 The thumbnail from the report's screenshot and its words through the app's own reading and matching, with a made-up history holding the stew, before and after; and cases where a saved dish should still be matched (spend cap $0.10).
+
+## Outcome
+
+Done on 2026-12-30: a rule in the matching call's instructions, that one thing from a dish is not the dish, and that several whole dishes on one plate are each matched (Rasmus: leftovers can be several dishes). The recipe's contents are not given to the matcher; the names were enough.
+
+Tested with the app's model on the thumbnail from the screenshot, the reported words and a made-up history holding the stew. Before: the sweet potato was taken for the stew 6 of 6 times, after: 0 of 4. Of 15 made-up cases, the old instructions got 6 of the first 12 wrong (a part taken for a dish); the final ones got all 15 right, including two and three saved dishes on one plate. The wording matters: a shorter one with another example brought the fault back. Spend about $0.11 (cap $0.10).
+
+Not tested: words without a photo, which read saved dishes through other instructions.
