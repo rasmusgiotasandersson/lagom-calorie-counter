@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #69 Suggest earlier meals while typing: say whether it is built as proposed (Rasmus). → [plan](plans/69-suggest-earlier-meals-while-typing.md)
-
 ## Next
 
 ## Waiting on
