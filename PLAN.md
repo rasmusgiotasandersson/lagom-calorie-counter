@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #76 A saved dish is not taken for a part of it (Rasmus). → [plan](plans/76-a-usual-dish-is-matched-only-when-the-photo-shows-all-of-it.md)
 
 ## Next
 
