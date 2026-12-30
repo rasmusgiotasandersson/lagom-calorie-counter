@@ -199,7 +199,10 @@ export function referencedRecipes(state: EditorState, known: ReadonlyMap<string,
 /** A new manual item: unresolved until a food is picked. */
 export const manualItem = (id: string, label = '', grams = 100, now = Date.now()): MealItem => ({ id, label, grams, via: 'manual', loggedAt: now });
 
-/** The meal to save from the edited state. Labels are trimmed; items with an empty label fall back to `fallbackLabel`. */
+/** A row added by hand and never filled in: no name and no food. It would count as nothing, so it is not saved. */
+export const isBlank = (e: EditItem): boolean => !e.item.ref && !e.item.label.trim();
+
+/** The meal to save from the edited state. Blank rows are left out; labels are trimmed, and a food without one gets `fallbackLabel`. */
 export function buildMeal(base: Meal, state: EditorState, now: number, fallbackLabel: string): Meal {
   const { title: _, portions: __, ...rest } = base;
   const title = state.title?.trim();
@@ -208,7 +211,7 @@ export function buildMeal(base: Meal, state: EditorState, now: number, fallbackL
     ...(title ? { title } : {}),
     ...(state.portions !== undefined && state.portions !== 1 ? { portions: state.portions } : {}),
     updatedAt: now,
-    items: state.items.map((e) => {
+    items: state.items.filter((e) => !isBlank(e)).map((e) => {
       const { unit: _, ...item } = e.item;
       return { ...item, label: item.label.trim() || fallbackLabel, ...(e.baseGrams > 0 ? { unit: { kind: e.unitKind, grams: e.baseGrams } } : {}) };
     }),

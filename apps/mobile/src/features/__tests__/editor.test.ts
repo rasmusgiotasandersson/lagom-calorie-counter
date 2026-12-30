@@ -73,8 +73,14 @@ describe('meal building', () => {
     const known = new Map([['r1', recipe('r1')], ['r2', recipe('r2')]]);
     expect(referencedRecipes(s, known).map((r) => r.id)).toEqual(['r1']);
   });
-  it('trims labels, falls back for empty ones and bumps updatedAt', () => {
-    const s = editorReducer(start(), { type: 'setLabel', id: 'a', label: '  ' });
+  it('leaves out rows with neither a name nor a food', () => {
+    const s = editorReducer(start(), { type: 'add', item: manualItem('c', '', 200, 1) });
+    const m = buildMeal({ id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 5, day: '2026-11-24', items: [] }, s, 9, 'Item');
+    expect(m.items.map((i) => i.id)).toEqual(['a', 'b']);
+  });
+  it('trims labels, falls back for a food without one and bumps updatedAt', () => {
+    const named = initialState([toEditItem({ ...item('a', 100), ref: { kind: 'food', foodId: 'lmv:1' } })]);
+    const s = editorReducer(named, { type: 'setLabel', id: 'a', label: '  ' });
     const m = buildMeal({ id: 'm', createdAt: 1, updatedAt: 1, eatenAt: 5, day: '2026-11-24', items: [] }, s, 9, 'Item');
     expect(m.items[0]!.label).toBe('Item');
     expect(m.updatedAt).toBe(9);

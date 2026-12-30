@@ -6,7 +6,7 @@ import { DEFAULT_DAY_PREFS, addDays, dayOf, productFood, type Food, type LocalDa
 import { newId, useData, useSecrets } from '../data';
 import { withAllNutrients } from '../features/complete-products';
 import { isLocalDay, mealTimeForDay, stepDay } from '../features/days';
-import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem, type EditorAction } from '../features/editor';
+import { buildMeal, isBlank, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem, type EditorAction } from '../features/editor';
 import { loadLookup, mergeLookup } from '../features/lookup';
 import { copyOf, matchingMeals } from '../features/past-meals';
 import { usePastMeals } from '../features/use-past-meals';
@@ -283,7 +283,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
           </View>
         ) : null}
       </ScrollView>
-      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.length === 0 || inputs.busy || sizing.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} /> : null}
+      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.every(isBlank) || inputs.busy || sizing.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} /> : null}
       <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
         {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}
       </Modal>

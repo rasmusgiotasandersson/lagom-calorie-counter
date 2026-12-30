@@ -13,3 +13,7 @@ Saving a meal leaves out rows that have neither a name nor a food, and Save is o
 ## How it will be checked
 
 A test of what a saved meal holds, the test suite and the typecheck.
+
+## Outcome
+
+Built as planned. Rows already saved are left as they are.
