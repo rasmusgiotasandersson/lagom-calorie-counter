@@ -20,4 +20,4 @@ Done on 2026-12-30: a rule in the matching call's instructions, that one thing f
 
 Tested with the app's model on the thumbnail from the screenshot, the reported words and a made-up history holding the stew. Before: the sweet potato was taken for the stew 6 of 6 times, after: 0 of 4. Of 15 made-up cases, the old instructions got 6 of the first 12 wrong (a part taken for a dish); the final ones got all 15 right, including two and three saved dishes on one plate. The wording matters: a shorter one with another example brought the fault back. Spend about $0.11 (cap $0.10).
 
-Not tested: words without a photo, which read saved dishes through other instructions.
+Words without a photo, which read saved dishes through other instructions, were tested afterwards the same day: six cases with the stew in the history, the reported words among them, three times each, all right, with no change needed (about $0.03).
