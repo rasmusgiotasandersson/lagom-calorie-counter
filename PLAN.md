@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #72 Nothing logged counts as zero calories by accident (agent). → [plan](plans/72-nothing-logged-counts-as-zero-calories-by-accident.md)
+
 ## Next
 
 ## Waiting on
