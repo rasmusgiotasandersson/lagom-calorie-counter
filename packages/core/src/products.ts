@@ -8,7 +8,7 @@
 
 import { nameMatchScore } from './match';
 import type { Food, Locale, RecordMeta } from './model';
-import type { NutrientId, NutrientVector } from './nutrients';
+import { NUTRIENTS, type NutrientId, type NutrientVector } from './nutrients';
 import type { NutrientEstimator, PortionEstimator, StatedNutrition, TokenUsage } from './ports';
 
 export type ProductBasis = 'g' | 'ml';
@@ -108,6 +108,20 @@ export function labelIsPlausible(n: NutrientVector): boolean {
   const lowest = n.SUGAR === undefined ? expected : expected - 2 * Math.max(0, CHO - n.SUGAR);
   const tolerance = Math.max(20, 0.2 * Math.max(kcal, expected));
   return kcal >= lowest - tolerance && kcal <= expected + tolerance;
+}
+
+/**
+ * The vector without the values that cannot be true per 100 g or ml, which are then unknown: more than 100 g of
+ * anything counted by weight, or more salt than protein, fat and carbohydrate leave room for. Open Food Facts is typed
+ * in by anyone, and one such value (1,307 g of salt per 100 g) swamps a week's figure. Sodium goes with its salt.
+ */
+export function withoutImpossible(n: NutrientVector): NutrientVector {
+  const bad = new Set<string>(NUTRIENTS.filter((d) => d.unit === 'g' && (n[d.id] ?? 0) > 100).map((d) => d.id));
+  const room = 105 - (n.PROT ?? 0) - (n.FAT ?? 0) - (n.CHO ?? 0); // 5 g of slack for the label's rounding
+  // Salt is sodium × 2.5, so sodium alone is judged by the salt it would make.
+  const salt = n.NACL ?? (n.NA === undefined ? 0 : n.NA / 400);
+  if (salt > Math.min(100, Math.max(5, room))) bad.add('NACL').add('NA');
+  return bad.size ? (Object.fromEntries(Object.entries(n).filter(([id]) => !bad.has(id))) as NutrientVector) : n;
 }
 
 export interface ProductMatch {
@@ -248,7 +262,7 @@ export function labelPer100(r: LabelReading): { per100g: NutrientVector; basis: 
   const scaled = Object.fromEntries(Object.entries(r.nutrients).map(([k, v]) => [k, Math.round(v! * scale * 1000) / 1000])) as NutrientVector;
   // Alcohol by volume gives grams per 100 ml (0.789 g per ml) even when the table is per portion.
   const per100g = basis === 'ml' && scaled.ALC === undefined && r.alcoholPercent !== undefined && r.alcoholPercent > 0 ? { ...scaled, ALC: Math.round(r.alcoholPercent * 0.789 * 1000) / 1000 } : scaled;
-  return labelIsPlausible(per100g) ? { per100g: withSodium(per100g), basis } : undefined;
+  return labelIsPlausible(per100g) ? { per100g: withSodium(withoutImpossible(per100g)), basis } : undefined;
 }
 
 /**

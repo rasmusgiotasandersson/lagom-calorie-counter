@@ -13,3 +13,7 @@ A nutrient value that cannot be true per 100 g is treated as unknown: more than 
 ## How it will be checked
 
 Tests with the real record's values, the test suite and the typecheck.
+
+## Outcome
+
+Built as planned: `withoutImpossible` in core, applied where Open Food Facts results, photographed labels and stored products are read. Checked against a real backup: of 93 stored products it changes only the one with 1,307.5 g of salt. Tests and typecheck pass. A wrong value that is still possible gets through.

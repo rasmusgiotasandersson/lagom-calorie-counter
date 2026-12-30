@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completeProducts, type NutrientEstimator, defaultPortion, withEstimatedServing, type PortionEstimator, ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps } from '../src';
+import { completeProducts, type NutrientEstimator, defaultPortion, withEstimatedServing, type PortionEstimator, ingredientTotal, ingredientsAt, withIngredients, type LabelReading, type Recipe, findFoods, labelIsPlausible, labelPer100, normalizeBarcode, packageAmountEaten, parseQuantity, productFood, productFromLabel, rankProducts, suggestMeal, sureProduct, type FoodDatabase, type FoodLinker, type PackageReading, type Product, type SuggestDeps, withoutImpossible } from '../src';
 
 const product = (id: string, brand: string, name: string, kcal: number, over: Partial<Product> = {}): Product => ({
   id: `product:${id}`, brand, name, basis: 'g', per100g: { ENERC_KCAL: kcal }, source: 'off', aliases: [], createdAt: 1, updatedAt: 1, ...over,
@@ -334,5 +334,23 @@ describe('editing a dish', () => {
     const s = await run('korv stroganoff med extra grädde');
     expect(asked).toEqual([[{ name: 'Falukorv', grams: 100 }]]);
     expect(s.unmatchedIngredients).toEqual(['zzz']);
+  });
+});
+
+describe('withoutImpossible', () => {
+  it('keeps possible values, pure salt included', () => {
+    const salt = { NACL: 98, NA: 39200 };
+    expect(withoutImpossible(salt)).toBe(salt);
+    const stock = { PROT: 15, FAT: 10, CHO: 20, NACL: 45 };
+    expect(withoutImpossible(stock)).toBe(stock);
+  });
+
+  it('drops salt that does not fit beside the macronutrients, also when only sodium says so', () => {
+    expect(withoutImpossible({ PROT: 7, FAT: 20, CHO: 62, NACL: 40, NA: 16000 })).toEqual({ PROT: 7, FAT: 20, CHO: 62 });
+    expect(withoutImpossible({ NA: 523000, CA: 100 })).toEqual({ CA: 100 });
+  });
+
+  it('drops anything counted in grams above 100 g', () => {
+    expect(withoutImpossible({ SUGAR: 295, FIBT: 6, CA: 400 })).toEqual({ FIBT: 6, CA: 400 });
   });
 });

@@ -4,6 +4,11 @@ import { MICRONUTRIENT_FACTOR, parseEstimates, OpenFoodFacts, OpenRouterModel, p
 const barry = { code: '7311443210509', product_name: 'Körsbär', brands: 'Bärry, Arla', quantity: '250 g', countries_tags: ['en:sweden'], nutriments: { 'energy-kcal_100g': 90, proteins_100g: 3, fat_100g: 2.6, carbohydrates_100g: 13, salt_100g: '0.1' } };
 
 describe('Open Food Facts', () => {
+  it('drops a salt value that cannot be true, and the sodium with it', () => {
+    const p = parseOffProduct({ ...barry, nutriments: { 'energy-kcal_100g': 475, proteins_100g: 7.8, fat_100g: 18.2, salt_100g: 1307.5 } }, 'sv', 5)!;
+    expect(p.per100g).toEqual({ ENERC_KCAL: 475, PROT: 7.8, FAT: 18.2 });
+  });
+
   it('reads a product and leaves what it does not state unknown', () => {
     const p = parseOffProduct(barry, 'sv', 5)!;
     expect(p).toMatchObject({ id: 'product:7311443210509', brand: 'Bärry', name: 'Körsbär', basis: 'g', packageAmount: 250, local: true });

@@ -1,6 +1,6 @@
 /** The user's packaged goods in user.db, and the food database the app uses: bundled foods plus these and the user's own foods (estimates). Platform-free. */
 
-import { productFood, productName, nameMatchScore, type Food, type FoodDatabase, type FoodMatch, type Locale, type NutrientId, type NutrientVector, type Product, type ProductBasis } from '@scc/core';
+import { productFood, productName, nameMatchScore, withoutImpossible, type Food, type FoodDatabase, type FoodMatch, type Locale, type NutrientId, type NutrientVector, type Product, type ProductBasis } from '@scc/core';
 import type { Db } from './db';
 import { loadUserFoods, searchUserFoods } from './user-foods';
 
@@ -36,7 +36,8 @@ export async function loadProducts(db: Db): Promise<Product[]> {
     ...(r.serving_amount !== null ? { servingAmount: r.serving_amount } : {}),
     ...(r.estimated !== null ? { estimated: JSON.parse(r.estimated) as NutrientId[] } : {}),
     ...(r.completed_from === 'name' || r.completed_from === 'list' ? { completedFrom: r.completed_from } : {}),
-    per100g: JSON.parse(r.per100g) as NutrientVector,
+    // Rows stored before impossible values were dropped on the way in still hold them.
+    per100g: withoutImpossible(JSON.parse(r.per100g) as NutrientVector),
     source: r.source,
     ...(r.ingredients !== null ? { ingredients: r.ingredients } : {}),
     aliases: JSON.parse(r.aliases) as string[],

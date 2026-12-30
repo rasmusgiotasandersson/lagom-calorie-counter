@@ -6,7 +6,7 @@
  * by one from the product API, which also answers barcode lookups.
  */
 
-import { availableFromTotal, nameMatchScore, normalizeBarcode, packageLabel, parseQuantity, withSodium, type Locale, type NutrientId, type NutrientVector, type PackageReading, type Product, type ProductSource } from '@scc/core';
+import { availableFromTotal, nameMatchScore, normalizeBarcode, packageLabel, parseQuantity, withoutImpossible, withSodium, type Locale, type NutrientId, type NutrientVector, type PackageReading, type Product, type ProductSource } from '@scc/core';
 
 const FIELDS = 'code,product_name,brands,quantity,serving_size,serving_quantity,ingredients_text,nutriments,countries_tags';
 const HITS = 20;
@@ -81,7 +81,7 @@ export function parseOffProduct(p: unknown, locale: Locale, now: number): Produc
     basis: size?.basis ?? 'g',
     ...(size ? { packageAmount: size.amount } : {}),
     ...(serving && serving.basis === (size?.basis ?? 'g') ? { servingAmount: serving.amount } : {}),
-    per100g: withSodium(american ? availableFromTotal(n as NutrientVector) : (n as NutrientVector)),
+    per100g: withSodium(withoutImpossible(american ? availableFromTotal(n as NutrientVector) : (n as NutrientVector))),
     source: 'off',
     ...(ingredients ? { ingredients } : {}),
     aliases: [],
