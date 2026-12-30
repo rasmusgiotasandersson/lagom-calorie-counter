@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #70 Impossible nutrient values, such as 1,307 g of salt per 100 g, are dropped (agent). → [plan](plans/70-impossible-nutrient-values-are-dropped.md)
-
 ## Next
 
 ## Waiting on

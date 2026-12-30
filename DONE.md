@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-30** · Done · #70 Impossible nutrient values, such as 1,307 g of salt per 100 g, are dropped (agent). → [plan](plans/70-impossible-nutrient-values-are-dropped.md)
 - **2026-12-30** · Done · #69 Suggest earlier meals while typing (agent). → [plan](plans/69-suggest-earlier-meals-while-typing.md)
 - **2026-12-29** · Done · #68 A weekly close, and an adaptive floor that follows the need (agent). → [plan](plans/68-a-weekly-close-and-a-floor-that-follows-the-need.md)
 - **2026-12-29** · Done · #67 The calorie history groups the days into weeks (agent). → [plan](plans/67-the-calorie-history-groups-weeks.md)
