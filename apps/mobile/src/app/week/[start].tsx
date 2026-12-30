@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MIN_COMPLETE_DAYS, addDays, type LocalDay, type WeekClose } from '@scc/core';
 import { useData, useSecrets } from '../../data';
 import { completeStoredProducts } from '../../features/complete-products';
+import { correctSalt } from '../../features/correct-salt-with-model';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { closeText } from '../../components/close-text';
@@ -35,10 +36,11 @@ export default function WeekScreen() {
   const [close, setClose] = useState<WeekClose | undefined>(undefined);
 
   // Loaded once per focus: a meal edited from here on would change the week. Products the label left nutrients out of
-  // are completed first (once each, kept), so the week is judged on every nutrient and the advice is asked for once.
+  // are completed first (once each, kept), and salt in dishes from before 2026-12-30 is corrected (once), so the week is judged on every nutrient and the advice is asked for once.
   useFocusEffect(
     useCallback(() => {
-      completeStoredProducts(data, secrets)
+      correctSalt(data, secrets)
+        .then(() => completeStoredProducts(data, secrets))
         .catch(() => undefined)
         .then(() => loadHome(data, Date.now()))
         .then(setHome)

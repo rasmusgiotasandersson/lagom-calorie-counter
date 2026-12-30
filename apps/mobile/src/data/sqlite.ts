@@ -130,6 +130,22 @@ function toMeal(r: MealRow, items: readonly MealItem[]): Meal {
   };
 }
 
+async function writeRecipes(tx: Db, recipes: readonly Recipe[]): Promise<void> {
+  for (const r of recipes) {
+    await tx.run(
+      `INSERT INTO recipes (id, name, based_on_recipe_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, based_on_recipe_id = excluded.based_on_recipe_id,
+         updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+      [r.id, r.name, r.basedOnRecipeId ?? null, r.createdAt, r.updatedAt, r.deletedAt ?? null],
+    );
+    await tx.run('DELETE FROM recipe_ingredients WHERE recipe_id = ?', [r.id]);
+    let position = 0;
+    for (const ing of r.ingredients) {
+      await tx.run('INSERT INTO recipe_ingredients (recipe_id, position, food_id, grams) VALUES (?, ?, ?, ?)', [r.id, position++, ing.foodId, ing.grams]);
+    }
+  }
+}
+
 export class SqlAppData implements AppData {
   constructor(
     private readonly db: Db,
@@ -174,19 +190,7 @@ export class SqlAppData implements AppData {
     await this.db.transaction(async (tx) => {
       // Recipes may point at each other (basedOnRecipeId) in any order within the batch.
       await tx.exec('PRAGMA defer_foreign_keys = ON');
-      for (const r of newRecipes) {
-        await tx.run(
-          `INSERT INTO recipes (id, name, based_on_recipe_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(id) DO UPDATE SET name = excluded.name, based_on_recipe_id = excluded.based_on_recipe_id,
-             updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-          [r.id, r.name, r.basedOnRecipeId ?? null, r.createdAt, r.updatedAt, r.deletedAt ?? null],
-        );
-        await tx.run('DELETE FROM recipe_ingredients WHERE recipe_id = ?', [r.id]);
-        let position = 0;
-        for (const ing of r.ingredients) {
-          await tx.run('INSERT INTO recipe_ingredients (recipe_id, position, food_id, grams) VALUES (?, ?, ?, ?)', [r.id, position++, ing.foodId, ing.grams]);
-        }
-      }
+      await writeRecipes(tx, newRecipes);
 
       for (const p of products) await upsertProduct(tx, p);
 
@@ -291,6 +295,18 @@ export class SqlAppData implements AppData {
     const rows = await this.db.all<{ id: string }>('SELECT id FROM recipes WHERE deleted_at IS NULL ORDER BY updated_at DESC, id LIMIT ?', [limit]);
     const recipes = await this.getRecipes(rows.map((r) => r.id));
     return rows.flatMap((r) => recipes.get(r.id) ?? []);
+  }
+
+  async saveRecipes(recipes: readonly Recipe[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.exec('PRAGMA defer_foreign_keys = ON');
+      await writeRecipes(tx, recipes);
+    });
+  }
+
+  async recipeReadTimes(): Promise<readonly number[]> {
+    const rows = await this.db.all<{ at: number }>("SELECT at FROM usage_ledger WHERE purpose = 'recipe'");
+    return rows.map((r) => r.at);
   }
 
   async saveFoods(foods: readonly Food[]): Promise<void> {

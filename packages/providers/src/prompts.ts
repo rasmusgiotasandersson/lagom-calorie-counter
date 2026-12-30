@@ -470,6 +470,7 @@ export function decompositionSystemPrompt(locale: Locale): string {
   return [
     'You break a dish into its ingredients for a nutrition-tracking app.',
     `Given a dish name and its total weight in grams, list the ingredients as a typical home or restaurant version would contain them. Name each ingredient in ${language} as a food composition database would list it, in the state it is in the finished dish (e.g. "pasta, cooked", "olive oil"). Name fats, dairy, spices and sauces without a cooking state ("butter", not "butter, fried"), and give the fat content of cream, milk and cheese where it matters. Give grams per ingredient so that they add up to about the total weight. Include fats, sauces and sugar used in cooking.`,
+    'Salt is its own ingredient, never combined with pepper or other spices. Give the amount that makes the finished dish taste as it normally does: cooked savoury food holds about 0.8-1% salt by weight, all sources together, so add less when ham, cheese, stock, sausage or salted butter already bring some; porridge, soups and dressed salads about 0.5%; sweet baking at most 0.3%. Salt and spices may be fractions of a gram (0.2 g); never round them up to 1 g.',
     'Answer with JSON only, matching the schema.',
   ].join('\n');
 }

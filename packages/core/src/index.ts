@@ -1,5 +1,6 @@
 export * from './bread';
 export * from './nutrients';
+export * from './recipe-salt';
 export * from './model';
 export * from './ports';
 export * from './resolve';

@@ -22,6 +22,8 @@ export interface Settings {
   carbs: CarbStyle;
   /** The kind of bread of products and saved dishes, by name, asked once each; {} for what is not bread. */
   breadKinds: Readonly<Record<string, BreadKind>>;
+  /** Set once the salt in dishes broken down before 2026-12-30 has been corrected (core's withCorrectedSalt). */
+  saltCorrected: boolean;
 }
 
 /** The model's advice on a finished week, with what it was written from. */
@@ -40,6 +42,10 @@ export interface AppData {
 
   /** Save a meal with any new recipes and products it refers to, in one transaction. Saving an existing id replaces it. */
   saveMeal(meal: Meal, newRecipes: readonly Recipe[], products?: readonly Product[]): Promise<void>;
+  /** Replace stored recipes by id, ingredients and all; every meal that uses one follows. */
+  saveRecipes(recipes: readonly Recipe[]): Promise<void>;
+  /** When a recipe given by the user was read, from the usage log. */
+  recipeReadTimes(): Promise<readonly number[]>;
   /** Every product the user has logged, latest first. */
   products(): Promise<Product[]>;
   /** Replace stored products by id, as `saveMeal` does for the ones a meal refers to. */
