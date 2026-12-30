@@ -8,17 +8,17 @@ Rasmus, 2026-12-30: while an entry is typed, plain search could suggest earlier 
 
 ## Proposal
 
-Under the words field of a new meal, at most three earlier meals as rows: name or words, amounts and kcal. A tap puts that meal's items on the screen, editable, with no model call. Nothing is saved until Save.
+Under the words field of a new meal, every recent meal that matches as rows: name or words, amounts and kcal. A tap puts that meal's items on the screen, editable, with no model call. Nothing is saved until Save.
 
 Kept out of the way:
 
 - A row never changes the text, takes the keyboard's Enter or moves the focus. Ignoring it costs nothing, so there is nothing to dismiss.
 - The rows are below the field and its buttons, not a popup over them.
 - Only for a new meal with words alone: no photos, no barcode, no items yet.
-- Only from three typed characters, and only while every typed word starts a word in an earlier meal's words or name. "Kaffe och en bulle" shows nothing unless that was logged before, and words like "en till skorpa" go to the model as now.
+- Only from three typed characters. Every typed word has to be found, also as part of a word, in the meal's words, its name or the name of any food in it: "peppark" shows every recent meal with pepparkaka in it, and so does "kaka" (Rasmus, 2026-12-30). When a typed word is found nowhere, as in most sentences like "en till skorpa", nothing shows and the words go to the model as now.
 - A tapped suggestion is undone with one tap, back to the typed words.
 
-Which meals: identical ones (same foods and amounts) are one row. The closest match comes first (the whole text rather than a part of it), then the most often logged, then the latest. The amounts are those of the latest time, so a correction carries over.
+Which meals: those of the last 60 days, the window the app already uses for what is usual, newest first. Identical ones (same foods and amounts) are one row. A row is a whole meal and names all its foods, so a tap on a dinner that ended with a pepparkaka copies the dinner.
 
 The project leaves judgements of meaning to a model, not to string rules. This keeps to that: the search only fetches candidates, and the person judges by tapping or not.
 
