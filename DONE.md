@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-30** · Done · #72 Nothing logged counts as zero calories by accident (agent). → [plan](plans/72-nothing-logged-counts-as-zero-calories-by-accident.md)
 - **2026-12-30** · Done · #71 Dish breakdowns add too much salt; fix it, stored dishes included (agent). → [plan](plans/71-dish-breakdowns-add-too-much-salt.md)
 - **2026-12-30** · Done · #70 Impossible nutrient values, such as 1,307 g of salt per 100 g, are dropped (agent). → [plan](plans/70-impossible-nutrient-values-are-dropped.md)
 - **2026-12-30** · Done · #69 Suggest earlier meals while typing (agent). → [plan](plans/69-suggest-earlier-meals-while-typing.md)
