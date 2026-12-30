@@ -703,6 +703,30 @@ export const source = {
     text: '{{kcal}} kcal over today\'s target',
     note: 'Shown when today\'s intake is above the target. Neutral and calm, no alarm and no blame. {{kcal}} is a whole number. Max 36 characters.',
   },
+  'plan.today.need.under': {
+    text: '{{kcal}} kcal under your energy need of {{need}}',
+    note: 'Line on the home screen under how today stands against the target: how far today\'s intake so far is below the energy need, the calories that keep the user\'s weight as it is. {{need}} is that figure. Factual, no praise or blame. Both are whole numbers already formatted. One line, max 52 characters. Use the glossary term for energy need.',
+  },
+  'plan.today.need.over': {
+    text: '{{kcal}} kcal over your energy need of {{need}}',
+    note: 'As plan.today.need.under, when today\'s intake is above the energy need. Neutral, no alarm and no blame. Max 52 characters.',
+  },
+  'plan.today.need.level': {
+    text: 'Level with your energy need of {{need}}',
+    note: 'As plan.today.need.under, when today\'s intake equals the energy need. Max 52 characters.',
+  },
+  'plan.week.need.under': {
+    text: '{{kcal}} a day under your energy need of {{need}}',
+    note: 'Line in the weekly part of the home screen card, under the average intake of the week\'s earlier logged days: how far that average is below the average energy need (the calories that keep weight as it is) of the same days. {{need}} is that need. Figures are kcal, whole numbers. Neutral. One line.',
+  },
+  'plan.week.need.over': {
+    text: '{{kcal}} a day over your energy need of {{need}}',
+    note: 'As plan.week.need.under, when the average intake is above the need. Neutral, no blame.',
+  },
+  'plan.week.need.level': {
+    text: 'Level with your energy need of {{need}} a day',
+    note: 'As plan.week.need.under, when the average intake equals the need.',
+  },
   'plan.today.explain': {
     text: 'Each day\'s target is worked out to reach your chosen weight change per week, without big swings from one day to the next.',
     note: 'Small muted explanation at the foot of the today part of the home screen card, saying how the daily target is set: adaptively, from what was eaten on earlier days and from the latest estimate of the user\'s energy need, aiming at the weight change per week the user chose. Calm and plain, one sentence, no numbers.',

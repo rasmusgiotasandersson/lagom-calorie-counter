@@ -77,6 +77,8 @@ export interface Budget {
   readonly averageSoFar?: number;
   /** The mean of the adjusted targets of those same days, which the average is compared with. */
   readonly averageTargetSoFar?: number;
+  /** The mean energy need of those same days; undefined without a need. */
+  readonly averageNeedSoFar?: number;
 }
 
 /**
@@ -155,6 +157,7 @@ export function weeklyBudget(input: BudgetInput): Budget {
       ? {
           averageSoFar: logged.reduce((a, k) => a + k, 0) / logged.length,
           averageTargetSoFar: loggedDays.reduce((a, d) => a + adjustedTarget(input, d), 0) / logged.length,
+          ...(input.need !== undefined ? { averageNeedSoFar: loggedDays.reduce((a, d) => a + (input.dayNeeds?.get(d) ?? input.need!), 0) / logged.length } : {}),
         }
       : {}),
   };

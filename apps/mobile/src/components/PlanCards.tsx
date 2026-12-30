@@ -55,14 +55,22 @@ export function TargetCard({ plan }: { plan: Plan }) {
   const b = plan.budget;
   const diff = b.todayTarget - b.todayEaten;
   const left = Math.round(diff);
+  // From the rounded figures, so that what is shown adds up.
+  const need = Math.round(plan.dayTarget.maintenance);
+  const overNeed = Math.round(b.todayEaten) - need;
+  const weekOverNeed = b.averageSoFar !== undefined && b.averageNeedSoFar !== undefined ? Math.round(b.averageSoFar) - Math.round(b.averageNeedSoFar) : undefined;
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ gap: spacing.sm }}>
         <Text style={[styles.heading, { color: c.text }]}>{t('plan.today.title')}</Text>
         <Text style={[styles.big, { color: c.text }]}>{t('plan.today.of', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })}</Text>
         <Bar value={b.todayTarget > 0 ? b.todayEaten / b.todayTarget : 0} label={t('plan.bar.label', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })} />
-        <Text style={{ color: c.muted }}>
+        {/* How the day stands against the goal and against keeping the weight, in ink and words (brand: never a colour for going over). */}
+        <Text style={[styles.figure, { color: c.text }]}>
           {left >= 0 ? t('plan.today.left', { kcal: fmt0(left) }) : t('plan.today.over', { kcal: fmt0(-left) })}
+        </Text>
+        <Text style={[styles.figure, { color: c.text }]}>
+          {overNeed === 0 ? t('plan.today.need.level', { need: fmt0(need) }) : t(overNeed < 0 ? 'plan.today.need.under' : 'plan.today.need.over', { kcal: fmt0(Math.abs(overNeed)), need: fmt0(need) })}
         </Text>
         <Text style={{ color: c.muted, fontSize: 12 }}>{t('plan.today.explain')}</Text>
       </View>
@@ -78,6 +86,11 @@ export function TargetCard({ plan }: { plan: Plan }) {
         />
         <Text style={{ color: c.muted }}>{t('plan.week.pace', { kcal: fmt0(b.paceKcal) })}</Text>
         {b.averageSoFar !== undefined && b.averageTargetSoFar !== undefined ? <Text style={{ color: c.text }}>{t('plan.week.average', { kcal: fmt0(b.averageSoFar), target: fmt0(b.averageTargetSoFar) })}</Text> : null}
+        {weekOverNeed !== undefined ? (
+          <Text style={{ color: c.text }}>
+            {weekOverNeed === 0 ? t('plan.week.need.level', { need: fmt0(b.averageNeedSoFar!) }) : t(weekOverNeed < 0 ? 'plan.week.need.under' : 'plan.week.need.over', { kcal: fmt0(Math.abs(weekOverNeed)), need: fmt0(b.averageNeedSoFar!) })}
+          </Text>
+        ) : null}
         {b.perDayAfterToday !== undefined ? <Text style={{ color: c.muted }}>{t('plan.week.perDay', { kcal: fmt0(b.perDayAfterToday) })}</Text> : null}
         {b.endsOverKcal !== undefined ? <Text style={{ color: c.muted }}>{t('plan.week.over', { kcal: fmt0(b.endsOverKcal), kg: fmtKg(b.endsOverKcal) })}</Text> : null}
         {plan.atFloor ? <Text style={{ color: c.muted }}>{t('plan.week.atFloor')}</Text> : null}
@@ -89,4 +102,5 @@ export function TargetCard({ plan }: { plan: Plan }) {
 const styles = StyleSheet.create({
   heading: { fontSize: 18, fontWeight: '700' },
   big: { fontSize: 26, fontWeight: '800' },
+  figure: { fontSize: 18, fontWeight: '700' },
 });
