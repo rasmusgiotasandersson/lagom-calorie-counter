@@ -19,6 +19,9 @@ import { formatDate, formatDay, formatNumber } from '../i18n';
 import { stepDay } from '../features/days';
 import { loadHome, mealsOfDay, type HomeData } from '../features/plan';
 import { dayTotals, mealTotals } from '../features/totals';
+import { restoreMissingProducts } from '../features/restore-products';
+import { productSource } from '../features/use-products';
+import { currentLocale } from '../i18n';
 
 const fmt0 = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 
@@ -47,7 +50,11 @@ export default function Today() {
   useFocusEffect(
     useCallback(() => {
       alive.current = true;
-      load().catch(() => undefined);
+      load()
+        // Then, without holding the screen up: products a meal points at but that are missing, which count as nothing.
+        .then(() => restoreMissingProducts(data, productSource, currentLocale()))
+        .then(load)
+        .catch(() => undefined);
       // Returning to the app does not refocus the screen, and the day may have switched meanwhile.
       const sub = AppState.addEventListener('change', (s) => {
         if (s === 'active') load().catch(() => undefined);
@@ -56,7 +63,7 @@ export default function Today() {
         sub.remove();
         alive.current = false;
       };
-    }, [load]),
+    }, [data, load]),
   );
 
   const today = home?.today;

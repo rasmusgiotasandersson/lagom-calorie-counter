@@ -10,6 +10,7 @@
 
 import { foodMatchScore, parseName, wordMatch, type BreadKind, type Food, type FoodDatabase, type FoodMatch, type FoodSource, type Locale, type NutrientVector } from '@scc/core';
 import type { Db } from './db';
+import retired from './retired-foods.json';
 
 interface NameRow {
   food_id: string;
@@ -52,6 +53,9 @@ const once = () => {
   const seen = new Set<string>();
   return (e: { foodId: string }) => !seen.has(e.foodId) && !!seen.add(e.foodId);
 };
+
+/** Ids the bundled database no longer holds, each with the Swedish food closest to it. The food import keeps this complete. */
+const RETIRED: Readonly<Record<string, string>> = retired;
 
 export class SqlFoodDatabase implements FoodDatabase {
   private constructor(
@@ -148,7 +152,9 @@ export class SqlFoodDatabase implements FoodDatabase {
   }
 
   async getMany(ids: readonly string[]): Promise<ReadonlyMap<string, Food>> {
-    const unique = [...new Set(ids)];
+    // A food dropped from the database since it was logged is stood in for, so it never counts as nothing.
+    const retired = ids.filter((id) => id in RETIRED);
+    const unique = [...new Set([...ids, ...retired.map((id) => RETIRED[id]!)])];
     const result = new Map<string, Food>();
     for (let i = 0; i < unique.length; i += CHUNK) {
       const chunk = unique.slice(i, i + CHUNK);
@@ -157,6 +163,10 @@ export class SqlFoodDatabase implements FoodDatabase {
         chunk,
       );
       for (const r of rows) result.set(r.id, this.build(r));
+    }
+    for (const id of retired) {
+      const stand = result.get(RETIRED[id]!);
+      if (stand && !result.has(id)) result.set(id, { ...stand, id });
     }
     return result;
   }

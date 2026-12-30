@@ -124,6 +124,8 @@ Dependencies point only toward `core`, never out of it. That is what keeps core 
 
 `withoutImpossible` (core/products.ts) drops nutrient values no food can have, at the three places a product's values enter: `parseOffProduct`, `labelPer100` and `loadProducts`. It runs on reading rather than as a migration, so rows already stored and restored backups are covered too.
 
+Meals point at foods by id, so an id that stops resolving counts as nothing without a word. Two guards: `features/restore-products.ts` fetches products referenced but not stored (`AppData.missingProducts`) from the Today screen, and `data/retired-foods.json` names a stand-in for every id dropped from foods.db, applied in `SqlFoodDatabase.getMany` and demanded by the food import before it writes.
+
 `withCorrectedSalt` (core/recipe-salt.ts) repairs dishes stored before the breakdown instructions covered salt: it sends the dish's name and weight through `suggestMeal` with a stub in place of the photo model, so the repair uses the same breakdown and linking as a new meal, and changes only the salt ingredients (any food over 50 g of salt per 100 g, whatever its name). `features/correct-salt.ts` runs it once, from the week screen, and saves through `AppData.saveRecipes`, so every meal that uses the dish follows.
 
 The barcode check digit guards numbers read by the camera or a model. `parseOffProduct` accepts whatever number Open Food Facts itself files a product under (restaurant items have made-up ones) and sets `Product.barcode` only when it is a real one. `FoodPicker` puts products above database foods when the best database match is below `AUTO_MATCH_THRESHOLD`.

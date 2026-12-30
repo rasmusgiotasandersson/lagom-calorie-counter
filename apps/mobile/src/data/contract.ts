@@ -46,6 +46,8 @@ export interface AppData {
   saveRecipes(recipes: readonly Recipe[]): Promise<void>;
   /** When a recipe given by the user was read, from the usage log. */
   recipeReadTimes(): Promise<readonly number[]>;
+  /** Ids of products that meals or dishes point at but that are not stored. */
+  missingProducts(): Promise<readonly string[]>;
   /** Every product the user has logged, latest first. */
   products(): Promise<Product[]>;
   /** Replace stored products by id, as `saveMeal` does for the ones a meal refers to. */

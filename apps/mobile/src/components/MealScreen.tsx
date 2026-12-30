@@ -88,7 +88,13 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
     id,
   );
   const loadInputs = inputs.load;
-  const renaming = useRenaming(dispatch, (s) => meal && loadLookup(data, [{ ...meal, items: s.items.map((i) => i.item) }], s.recipes).then((l) => setLookup((before) => mergeLookup(before, l))));
+  const renaming = useRenaming(dispatch, async (s) => {
+    if (!meal) return;
+    const l = await loadLookup(data, [{ ...meal, items: s.items.map((i) => i.item) }], s.recipes, allOptions(choicesOf(s)));
+    setLookup((before) => mergeLookup(before, l));
+    // A product the new name was linked to is stored with the meal only when it is known here.
+    loadProducts(s);
+  });
   // What the person adds by hand is sized by the model, from the meal's photos while they are kept.
   const sizing = useSizing(state, load, lookup, inputs, (modelId) => setMeal((m) => (m && !m.modelId ? { ...m, modelId } : m)));
   const busy = saving || inputs.busy || sizing.busy;

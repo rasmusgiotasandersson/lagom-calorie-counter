@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { createFetcher, mapLimit } from './api';
 import { ATTRIBUTION_USDA, writeFoodsDb } from './db';
@@ -15,6 +16,7 @@ const toolDir = path.resolve(here, '..');
 const OUT = path.resolve(toolDir, '../../apps/mobile/assets/data/foods.db');
 /** The data version again, as JSON the app bundles in its code, so it knows the bundled version without opening the file. */
 const VERSION_OUT = path.resolve(toolDir, '../../apps/mobile/assets/data/foods-version.json');
+const RETIRED = path.resolve(toolDir, '../../apps/mobile/src/data/retired-foods.json');
 const CONCURRENCY = 4;
 
 interface FoodList {
@@ -26,6 +28,16 @@ interface FoodList {
 function argValue(name: string): string | undefined {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
+/** Meals on phones point at foods by id: one that goes away would count as nothing, so it needs a stand-in first. */
+function assertNothingDropped(ids: readonly string[]) {
+  if (!existsSync(OUT)) return;
+  const db = new DatabaseSync(OUT, { readOnly: true });
+  const keep = new Set([...ids, ...Object.keys(JSON.parse(readFileSync(RETIRED, 'utf8')) as object)]);
+  const dropped = (db.prepare('SELECT id FROM foods').all() as { id: string }[]).filter((f) => !keep.has(f.id));
+  db.close();
+  if (dropped.length) throw new Error(`${dropped.length} foods would be dropped (${dropped.slice(0, 5).map((f) => f.id).join(', ')}, …): give each a stand-in in ${RETIRED}`);
 }
 
 async function main() {
@@ -82,6 +94,7 @@ async function main() {
   // build on the same day with other data must get another version, and an unchanged rebuild the same one.
   const fingerprint = createHash('sha256').update(JSON.stringify(mapped)).digest('hex').slice(0, 8);
   const dataVersion = `${new Date().toISOString().slice(0, 10)}+${fingerprint}`;
+  assertNothingDropped(mapped.map((f) => f.id));
   writeFoodsDb(OUT, mapped, dataVersion, usdaDir ? { usdaAttribution: ATTRIBUTION_USDA } : {});
   // Bread kinds and everyday names, which a model gave once (tag-foods.ts, which also asks about new foods).
   writeFileSync(VERSION_OUT, JSON.stringify({ dataVersion: applyTags(OUT, loadTags()) }, null, 2) + '\n');

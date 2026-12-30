@@ -9,6 +9,7 @@ import { openNodeDb } from './testing/node-db';
 import { migrate } from './db';
 import { prepareUserDb } from './user-db';
 import BUNDLED_FOODS from '../../assets/data/foods-version.json';
+import RETIRED from './retired-foods.json';
 
 const FOODS_PATH = fileURLToPath(new URL('../../assets/data/foods.db', import.meta.url));
 
@@ -475,5 +476,15 @@ describe('FoodDatabase over the bundled foods.db', () => {
     expect([...many.keys()].sort()).toEqual(['lmv:1', 'lmv:2']);
     expect(many.get('lmv:1')).toMatchObject({ source: 'lmv', scientificName: 'Bos taurus', names: { sv: 'Nöt talg', en: 'Beef tallow' } });
     expect(await foods.get('missing')).toBeUndefined();
+  });
+});
+
+describe('retired foods', () => {
+  it('each stands in as a bundled food with calories', async () => {
+    const foods = await SqlFoodDatabase.open(openNodeDb(FOODS_PATH, { readOnly: true }));
+    const ids = Object.keys(RETIRED);
+    const found = await foods.getMany(ids);
+    expect(ids.filter((id) => !(found.get(id)?.per100g.ENERC_KCAL !== undefined))).toEqual([]);
+    expect(found.get('usda:789828')).toMatchObject({ id: 'usda:789828', per100g: { FAT: expect.any(Number) } });
   });
 });

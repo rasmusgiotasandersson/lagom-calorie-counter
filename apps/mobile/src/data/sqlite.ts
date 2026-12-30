@@ -304,6 +304,14 @@ export class SqlAppData implements AppData {
     });
   }
 
+  async missingProducts(): Promise<readonly string[]> {
+    const rows = await this.db.all<{ id: string }>(
+      `SELECT food_id AS id FROM (SELECT food_id FROM meal_items UNION SELECT food_id FROM recipe_ingredients)
+       WHERE food_id LIKE 'product:%' AND food_id NOT IN (SELECT id FROM products) ORDER BY food_id`,
+    );
+    return rows.map((r) => r.id);
+  }
+
   async recipeReadTimes(): Promise<readonly number[]> {
     const rows = await this.db.all<{ at: number }>("SELECT at FROM usage_ledger WHERE purpose = 'recipe'");
     return rows.map((r) => r.at);

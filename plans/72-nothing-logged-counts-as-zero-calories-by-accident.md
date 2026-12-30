@@ -13,3 +13,7 @@ Renaming stores the product. Products already missing are fetched again by their
 ## How it will be checked
 
 Tests of the repair and of the stand-ins; the repair tried on a copy of real data.
+
+## Outcome
+
+Built as planned. Tried on a copy of real data: a missing product is fetched again and a retired food resolves to its stand-in. The stand-ins are in `apps/mobile/src/data/retired-foods.json`; the foods.db file itself did not change. Items saved with no food at all (a row added by hand and left unnamed) still count as nothing.
