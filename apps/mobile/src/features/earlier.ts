@@ -10,7 +10,7 @@ import type { AppData } from '../data';
 const DAYS = 7;
 const MEALS = 12;
 /** What is usual is read over this many days, so that a habit from a few weeks back still counts. */
-const USUAL_DAYS = 60;
+export const USUAL_DAYS = 60;
 const USUAL_ITEMS = 50;
 /** The typical amount is the median of this many latest instances. */
 const TYPICAL_OF = 5;

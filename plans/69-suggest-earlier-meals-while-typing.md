@@ -22,14 +22,10 @@ Which meals: those of the last 60 days, the window the app already uses for what
 
 The project leaves judgements of meaning to a model, not to string rules. This keeps to that: the search only fetches candidates, and the person judges by tapping or not.
 
-## To settle when building
-
-What a copied item records about where its amount came from, so that a copy is not counted as new evidence when the app learns from corrections or calibrates. It should match what an item the model copies from an earlier meal records, or improve on it.
-
-## Needs deciding
-
-Whether to build it as above (Rasmus).
-
 ## How it will be checked
 
 Tests of the matching (what shows, what does not, order, one row per identical meal) and of the copy. On the phone: whether the rows help or get in the way.
+
+## Outcome
+
+Built as proposed on 2026-12-30, with Rasmus's change to the matching: features/past-meals.ts, `usePastMeals`, `PastMealRows`, and `MealScreen`. A copied item keeps what the model had suggested for it, and the new meal has no model, so the calibration still knows where the amount came from and nothing is learnt twice. The copy is taken from the latest of identical meals. Undo is a button that stays until something is changed. No new interface strings. Typecheck, tests and lint pass; not yet seen on a screen.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Modal, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_DAY_PREFS, addDays, dayOf, productFood, type Food, type LocalDay, type Lookup, type Meal, type Product, type Recipe } from '@scc/core';
@@ -8,6 +8,8 @@ import { withAllNutrients } from '../features/complete-products';
 import { isLocalDay, mealTimeForDay, stepDay } from '../features/days';
 import { buildMeal, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem, type EditorAction } from '../features/editor';
 import { loadLookup, mergeLookup } from '../features/lookup';
+import { copyOf, matchingMeals } from '../features/past-meals';
+import { usePastMeals } from '../features/use-past-meals';
 import { keepSource, loadSource } from '../features/photo-cache';
 import { allOptions, choicesOf } from '../features/products';
 import { withWords, type MealSource } from '../features/rerecognize';
@@ -23,6 +25,7 @@ import { currentLocale, formatDay } from '../i18n';
 import { Button } from './Button';
 import { InputsPanel } from './InputsPanel';
 import { MealEditor, mealKcal } from './MealEditor';
+import { PastMealRows } from './PastMealRows';
 import { SaveBar } from './SaveBar';
 import { ScanPanel } from './ScanPanel';
 import { useToast } from './Toast';
@@ -53,8 +56,11 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
   const [state, load] = useReducer(editorReducer, undefined, () => initialState());
   // Every change through the editor counts as unsaved; loading the meal does not.
   const [edited, setEdited] = useState(false);
+  /** The words an earlier meal was picked for, until anything is changed: what "Undo" goes back to. */
+  const [typed, setTyped] = useState<string | null>(null);
   const dispatch: Dispatch<EditorAction> = useCallback((a: EditorAction) => {
     setEdited(true);
+    setTyped(null);
     load(a);
   }, []);
   const [day, setDay] = useState<LocalDay>('');
@@ -149,6 +155,27 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
     if (scan && state.items.length === 0 && inputs.photos.length === 0 && !inputs.note.trim()) router.back();
   };
 
+  // Offered for words alone: with photos the words are hints, and with items there is a meal already.
+  const offering = !id && !!meal && state.items.length === 0 && inputs.photos.length === 0 && !unknownBarcode && !inputs.busy;
+  const past = usePastMeals(!id);
+  const offers = offering ? matchingMeals(past.meals, inputs.note, meal.updatedAt) : [];
+  /** An earlier meal logged again, with no model call: its items, and its own words so that nothing reads as unused. */
+  const logAgain = (from: Meal) => {
+    Keyboard.dismiss();
+    const copy = copyOf(from, past.lookup.recipes, newId, Date.now());
+    setLookup((l) => mergeLookup(l, mergeLookup(past.lookup, { foods: new Map(), recipes: new Map(copy.recipes.map((r) => [r.id, r])) })));
+    load({ type: 'reset', state: initialState(copy.items.map((i) => toEditItem(i)), from) });
+    // Words or photos added from here on add to these items rather than replacing them.
+    loadInputs({ source: null, ...(from.text ? { text: from.text } : {}), fixed: copy.items.map((i) => i.id) });
+    setTyped(inputs.note);
+  };
+  const undoLogAgain = () => {
+    load({ type: 'reset', state: initialState() });
+    loadInputs({ source: null });
+    inputs.setNote(typed!);
+    setTyped(null);
+  };
+
   const built = (source: MealSource | null): Meal => {
     const meal_ = withWords(buildMeal({ ...meal!, day }, state, Date.now(), t('item.name')), source);
     // A new meal logged for a day that had passed: what is logged now was eaten then, so it counts as filled in afterwards.
@@ -234,6 +261,8 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
         ) : null}
         {id ? <Button title={t('leftovers.title')} variant="secondary" disabled={busy || state.items.length === 0} onPress={openLeftovers} /> : null}
         <InputsPanel inputs={inputs} onScan={() => setScanOpen(true)} scanning={adding} unknownBarcode={unknownBarcode} hasItems={state.items.length > 0} />
+        {offers.length ? <PastMealRows meals={offers} past={past} onPick={logAgain} /> : null}
+        {typed !== null && !inputs.changed ? <Button title={t('common.undo')} variant="ghost" onPress={undoLogAgain} /> : null}
         {inputs.foundNothing && !inputs.busy && state.items.length === 0 ? (
           <View style={{ gap: spacing.xs }}>
             <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{t('review.noFood.title')}</Text>
