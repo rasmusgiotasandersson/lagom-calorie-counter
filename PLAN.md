@@ -13,6 +13,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 - #40 A recipe is read however it is given: built and published; try it on the phone (Rasmus). → [plan](plans/40-a-recipe-is-read-however-it-is-given.md)
 - #38 Bug reports and suggestions can be sent from the app: built, not switched on. Log wrangler in to Cloudflare and make the GitHub token; the agent deploys and turns the button on (Rasmus). → [plan](plans/38-send-feedback-from-the-app.md)
 - #73 Contribute label readings to Open Food Facts: make an account there when there is time (Rasmus). → [plan](plans/73-contribute-label-readings-to-open-food-facts.md)
+- #75 Colour calories over the target and over the energy need (Rasmus). → [plan](plans/75-colour-calories-over-target-and-over-need.md)
 
 ## Later
 
