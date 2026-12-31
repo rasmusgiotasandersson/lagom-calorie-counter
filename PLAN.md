@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #77 A bought product from a link gets the maker's values (agent). → [plan](plans/77-a-bought-product-from-a-link-gets-the-makers-values.md)
-
 ## Next
 
 ## Waiting on

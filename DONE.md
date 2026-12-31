@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-31** · Done · #77 A bought product from a link gets the maker's values (agent). → [plan](plans/77-a-bought-product-from-a-link-gets-the-makers-values.md)
 - **2026-12-30** · Done · #75 Show today's and the week's calories against the target and the energy need (agent). → [plan](plans/75-colour-calories-over-target-and-over-need.md)
 - **2026-12-30** · Done · #76 A saved dish is not taken for a part of it (Rasmus). → [plan](plans/76-a-usual-dish-is-matched-only-when-the-photo-shows-all-of-it.md)
 - **2026-12-30** · Done · #74 Rows with no name and no food are not saved (agent). → [plan](plans/74-rows-with-no-name-and-no-food-are-not-saved.md)
