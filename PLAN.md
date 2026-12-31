@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #81 A product named with its brand is not taken for a repeat (agent). → [plan](plans/81-words-naming-a-brand-are-not-a-repeat.md)
-
 ## Next
 
 ## Waiting on
