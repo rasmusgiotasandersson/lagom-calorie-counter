@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-31** · Done · #80 A branded product is never replaced by a habit (agent). → [plan](plans/80-a-branded-product-is-never-replaced-by-a-habit.md)
 - **2026-12-31** · Done · #79 Half a piece is counted as half (agent). → [plan](plans/79-half-a-piece-is-counted-as-half.md)
 - **2026-12-31** · Done · #78 Search the web for a bought product's values (agent). → [plan](plans/78-search-the-web-for-a-products-values.md)
 - **2026-12-31** · Done · #77 A bought product from a link gets the maker's values (agent). → [plan](plans/77-a-bought-product-from-a-link-gets-the-makers-values.md)
