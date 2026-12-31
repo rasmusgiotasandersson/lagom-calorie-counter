@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-31** · Done · #82 The usual never overrides what was written, and shows itself (agent). → [plan](plans/82-the-usual-never-overrides-what-was-written.md)
 - **2026-12-31** · Done · #81 A product named with its brand is not taken for a repeat (agent). → [plan](plans/81-words-naming-a-brand-are-not-a-repeat.md)
 - **2026-12-31** · Done · #80 A branded product is never replaced by a habit (agent). → [plan](plans/80-a-branded-product-is-never-replaced-by-a-habit.md)
 - **2026-12-31** · Done · #79 Half a piece is counted as half (agent). → [plan](plans/79-half-a-piece-is-counted-as-half.md)
