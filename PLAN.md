@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #80 A branded product is never replaced by a habit (agent). → [plan](plans/80-a-branded-product-is-never-replaced-by-a-habit.md)
+
 ## Next
 
 ## Waiting on
