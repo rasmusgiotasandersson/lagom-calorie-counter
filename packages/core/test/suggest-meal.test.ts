@@ -739,3 +739,33 @@ describe('a branded product and a habit', () => {
     expect((await run()).searched).toEqual([]);
   });
 });
+
+describe('a brand in the words and a repeat', () => {
+  const usualBurger = { item: { id: 'u', label: 'burgare', grams: 180, ref: { kind: 'food' as const, foodId: 'lmv:1' }, via: 'live' as const, loggedAt: 0 }, words: [], count: 3 };
+  const run = async (product: string) => {
+    const searched: string[] = [];
+    const s = await suggestFromRecall(
+      {
+        ...deps({
+          products: { own: async () => [], source: { byBarcode: async () => undefined, search: async () => [] } },
+          searcher: { searchProduct: async ({ name }) => (searched.push(name), { modelId: 's', usage, found: { servingGrams: 250, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 700 } } } }) },
+        }),
+        recall: { recall: async () => ({ modelId: 'r', usage, items: [{ name: 'burgare', grams: 180, confidence: 1, kind: 'composite' as const, amountFrom: 'words' as const, repeats: 1, pack: { product, brand: 'Testkedjan', count: 1 } }] }) },
+      },
+      { text: `Testkedjan ${product}`, images: [], locale: 'sv', hints: [], earlier: { now: 'today 12:00', meals: [], usual: [usualBurger] } },
+    );
+    return { item: s.items[0]!.item, searched };
+  };
+
+  it('looks up a product that is not what the repeat points at', async () => {
+    const { item, searched } = await run('Testo');
+    expect(searched).toEqual(['Testkedjan Testo']);
+    expect(item).toMatchObject({ label: 'Testkedjan Testo', grams: 250 });
+  });
+
+  it('keeps a repeat of the very thing', async () => {
+    const { item, searched } = await run('burgare');
+    expect(searched).toEqual([]);
+    expect(item.ref).toEqual({ kind: 'food', foodId: 'lmv:1' });
+  });
+});

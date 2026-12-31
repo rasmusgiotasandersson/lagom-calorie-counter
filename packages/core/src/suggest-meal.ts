@@ -566,15 +566,38 @@ function repeated(deps: ResolveDeps, from: EarlierItem, item: MealItem, grams: n
   return { item: { ...copy, ref: { kind: 'recipe', recipeId: recipe.id } }, recipe };
 }
 
-async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier, recipe?: RecipeReading): Promise<MealSuggestion> {
+/**
+ * A food with a brand is a repeat only of that very product. The model named a chain's burger in full and in the same
+ * answer marked it as the person's usual burger, which then went before the brand and nothing was looked up.
+ */
+async function onlySameProduct(deps: ResolveDeps, recognition: RecognitionResult, before: readonly EarlierItem[]): Promise<RecognitionResult> {
+  if (!recognition.items.some((r) => r.pack?.brand && r.repeats !== undefined)) return recognition;
+  const own = (await deps.products?.own().catch(() => undefined)) ?? [];
+  const same = (from: EarlierItem, pack: PackageReading): boolean => {
+    if ([packageLabel(pack), pack.product].some((n) => nameWords(n) === nameWords(from.item.label))) return true;
+    const ref = from.item.ref;
+    const product = ref?.kind === 'food' ? own.find((p) => p.id === ref.foodId) : undefined;
+    return product !== undefined && sureProduct(rankProducts(pack, [product])) !== undefined;
+  };
+  const items = recognition.items.map((r) => {
+    const from = r.repeats === undefined ? undefined : before[r.repeats - 1];
+    if (!r.pack?.brand || !from || same(from, r.pack)) return r;
+    const { repeats: _, ...rest } = r;
+    return rest;
+  });
+  return { ...recognition, items };
+}
+
+async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier, recipe?: RecipeReading): Promise<MealSuggestion> {
   const note = userText?.trim();
+  const before = earlierItems(earlier);
+  const recognition = await onlySameProduct(deps, answered, before);
   const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
   // Words and photos are two ways to say what was eaten; whether it is logged afterwards is the caller's to mark.
   const base = suggestedItems(recognition, deps.profile, deps.newId, { via: 'live', at: deps.now() });
   const recipes: Recipe[] = [];
   const unmatchedIngredients: string[] = [];
   const read = await readPackage(deps, recognition, locale, help, calls);
-  const before = earlierItems(earlier);
   /** What the model judged an item weighs, from a photo or from words; none when the words state it. */
   const seenGrams = (i: number, item: MealItem): number | undefined => (recognition.items[i]!.amountFrom === 'stated' ? undefined : item.grams);
   // Amounts the model judged, from a photo or from words, scaled by what the user logged for the same food before, in
