@@ -717,3 +717,25 @@ describe('a bought product found nowhere else', () => {
     expect((await run(undefined, true)).asked).toEqual([]);
   });
 });
+
+describe('a branded product and a habit', () => {
+  const usual = { item: { id: 'u', label: 'burgare', grams: 180, ref: { kind: 'food' as const, foodId: 'lmv:1' }, via: 'live' as const, loggedAt: 0 }, words: [], count: 3 };
+  const run = async (brand?: string) => {
+    const searched: string[] = [];
+    const s = await suggestMeal(
+      deps({
+        vision: { modelId: 'v', recognize: async () => ({ modelId: 'v', usage, items: [{ name: 'burgare', grams: 200, confidence: 1, kind: 'primitive' as const, ...(brand ? { pack: { product: 'Testo', brand } } : {}) }] }) },
+        matcher: { matchUsual: async () => ({ modelId: 'm', usage, picks: [0] }) },
+        products: { own: async () => [], source: { byBarcode: async () => undefined, search: async () => [] } },
+        searcher: { searchProduct: async ({ name }) => (searched.push(name), { modelId: 's', usage }) },
+      }),
+      { ...request, note: 'Testkedjan Testo', earlier: { now: 'today 12:00', meals: [], usual: [usual] } },
+    );
+    return { label: s.items[0]!.item.label, searched };
+  };
+
+  it('is looked up, not taken for the usual one', async () => {
+    expect(await run('Testkedjan')).toEqual({ label: 'burgare', searched: ['Testkedjan Testo'] });
+    expect((await run()).searched).toEqual([]);
+  });
+});

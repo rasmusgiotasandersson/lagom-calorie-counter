@@ -532,7 +532,8 @@ const written = (n: number, text: string): boolean => {
  */
 export function parseSearch(json: unknown, sources: readonly { readonly url: string; readonly content: string }[]): ProductSearchResult['found'] {
   if (!isObj(json) || json.found !== true || json.makersOwnSite !== true) return undefined;
-  const bare = (u: string) => u.split('#')[0]!.replace(/\/+$/, '');
+  // The same page, however it is addressed: the search gave http where the model wrote https, every other time.
+  const bare = (u: string) => u.split('#')[0]!.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '').toLowerCase();
   const url = str(json.url);
   const source = url ? sources.filter((s) => bare(s.url) === bare(url)) : [];
   const nutrition = parseStated([{ ...json, item: 1 }]).get(1);

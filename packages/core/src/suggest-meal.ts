@@ -166,8 +166,9 @@ async function matchUsual(matcher: UsualMatcher, answer: RecognitionResult, usua
     const m = await matcher.matchUsual({ seen, usual: usual.map(({ at, ...u }) => u), image: request.image, ...(said ? { said } : {}), locale: request.locale });
     const items = answer.items.map((item, i) => {
       const pick = m.picks[i];
-      // A photographed label says more than a habit.
-      return pick === undefined || item.pack?.showsLabel ? item : { ...item, repeats: usual[pick]!.at + 1 };
+      // A photographed label says more than a habit, and so does a brand: that product is looked up, among the person's
+      // own first. The matcher took a chain's burger, named in full, for their usual one.
+      return pick === undefined || item.pack?.showsLabel || item.pack?.brand ? item : { ...item, repeats: usual[pick]!.at + 1 };
     });
     return { answer: { ...answer, items }, call: { purpose: 'link', modelId: m.modelId, usage: m.usage } };
   } catch {

@@ -344,6 +344,10 @@ describe('a product searched for', () => {
     expect(parseSearch(answer, sources)).toEqual({ servingGrams: 250, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 1234, PROT: 30 } } });
   });
 
+  it('knows the page however it is addressed', () => {
+    expect(parseSearch({ ...answer, url: 'http://www.food.example/burger/' }, sources)).toBeDefined();
+  });
+
   it('takes nothing from another site, an unknown page or a figure the result does not show', () => {
     expect(parseSearch({ ...answer, makersOwnSite: false }, sources)).toBeUndefined();
     expect(parseSearch({ ...answer, url: 'https://other.example/burger' }, sources)).toBeUndefined();
