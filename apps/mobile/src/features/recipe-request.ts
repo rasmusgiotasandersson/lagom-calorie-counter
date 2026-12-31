@@ -2,6 +2,7 @@
 
 import type { Locale, RecipeReadResult, RecipeReader, RecipeReading } from '@scc/core';
 import { detailsOf, type PendingPhoto } from './pending-photo';
+import type { RecipePage } from './recipe-page';
 
 export interface RecipeInput {
   readonly url?: string;
@@ -10,21 +11,60 @@ export interface RecipeInput {
   readonly shots: readonly PendingPhoto[];
 }
 
+export interface RecipePages {
+  page(url: string): Promise<RecipePage | null>;
+  values(url: string, product: string): Promise<string | null>;
+}
+
+type Call = Pick<RecipeReadResult, 'modelId' | 'usage'>;
+const callOf = ({ modelId, usage }: RecipeReadResult): Call => ({ modelId, usage });
+
+/**
+ * A finished product whose page states no values: its maker's values page is read for it, so they are logged as they
+ * are. Any failure leaves the reading as it was, and the product is broken down into ingredients instead.
+ */
+async function makersValues(recipe: RecipeReading, url: string, reader: RecipeReader, pages: RecipePages, locale: Locale, calls: Call[]): Promise<RecipeReading> {
+  try {
+    const rows = await pages.values(url, recipe.title);
+    if (!rows) return recipe;
+    const found = await reader.readRecipe({ text: rows, product: recipe.title, locale });
+    calls.push(callOf(found));
+    const nutrition = found.recipe?.nutrition;
+    if (nutrition?.nutrients.ENERC_KCAL === undefined) return recipe;
+    const servingGrams = found.recipe?.servingGrams ?? recipe.servingGrams;
+    // Without ingredients: what is logged is the maker's values at the maker's weight.
+    return { ...recipe, ingredients: [], nutrition, ...(servingGrams ? { servingGrams } : {}) };
+  } catch {
+    return recipe;
+  }
+}
+
 /**
  * What the model reads: the page's text (when it could be fetched) and the screenshots, in the larger size small print
  * needs. Null means there was nothing to read or no recipe in it, so the screen offers screenshots. A page that cannot
- * be fetched is not an error, only no text; errors from the reader itself propagate.
+ * be fetched is not an error, only no text; errors from the first reading propagate.
  */
 export async function readRecipeFrom(
   input: RecipeInput,
   reader: RecipeReader,
-  fetchText: (url: string) => Promise<string | null>,
+  pages: RecipePages,
   locale: Locale,
-): Promise<{ readonly recipe: RecipeReading | null; readonly shots?: readonly number[]; readonly usage?: Pick<RecipeReadResult, 'modelId' | 'usage'> }> {
+): Promise<{ readonly recipe: RecipeReading | null; readonly shots?: readonly number[]; readonly calls: readonly Call[] }> {
   const url = input.url?.trim();
-  const text = url ? await fetchText(url) : (input.text?.trim() || null);
+  const page = url ? await pages.page(url) : null;
+  const text = url ? page?.text : input.text?.trim();
   const images = detailsOf(input.shots);
-  if (!text && images.length === 0) return { recipe: null };
-  const result = await reader.readRecipe({ ...(text ? { text } : {}), ...(images.length ? { images } : {}), locale });
-  return { recipe: result.recipe ?? null, shots: result.recipeImages ?? [], usage: { modelId: result.modelId, usage: result.usage } };
+  if (!text && images.length === 0) return { recipe: null, calls: [] };
+  const links = page?.links ?? [];
+  const result = await reader.readRecipe({
+    ...(text ? { text } : {}),
+    ...(images.length ? { images } : {}),
+    ...(links.length ? { links: links.map((l) => `${l.text} (${l.url})`) } : {}),
+    locale,
+  });
+  const calls = [callOf(result)];
+  let recipe = result.recipe ?? null;
+  const link = result.valuesLink === undefined ? undefined : links[result.valuesLink];
+  if (recipe?.readyMade && !recipe.nutrition && link) recipe = await makersValues(recipe, link.url, reader, pages, locale, calls);
+  return { recipe, shots: result.recipeImages ?? [], calls };
 }

@@ -181,14 +181,16 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: recipeReaderSystemPrompt(request.locale) },
-        { role: 'user', content: [{ type: 'text', text: recipeReaderUserText(request.text) }, ...numberedParts(images)] },
+        { role: 'user', content: [{ type: 'text', text: recipeReaderUserText(request.text, request.links, request.product) }, ...numberedParts(images)] },
       ],
       RECIPE_SCHEMA,
     );
     const recipe = parseRecipeReading(json);
     const shown = isObj(json) && Array.isArray(json.recipeImages) ? json.recipeImages : [];
     const recipeImages = shown.flatMap((n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= images.length ? [n - 1] : []));
-    return { ...(recipe ? { recipe, recipeImages } : {}), modelId, usage };
+    const link = isObj(json) ? json.valuesLink : undefined;
+    const valuesLink = typeof link === 'number' && Number.isInteger(link) && link >= 1 && link <= (request.links?.length ?? 0) ? link - 1 : undefined;
+    return { ...(recipe ? { recipe, recipeImages, ...(valuesLink !== undefined ? { valuesLink } : {}) } : {}), modelId, usage };
   }
 
   async link(request: Parameters<FoodLinker['link']>[0]): ReturnType<FoodLinker['link']> {

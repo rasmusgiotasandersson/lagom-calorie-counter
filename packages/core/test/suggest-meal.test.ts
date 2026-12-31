@@ -440,7 +440,7 @@ describe('a dish from a recipe', () => {
     expect(s.calls.map((c) => c.purpose)).toEqual(['recognize']);
     expect(s.recipes).toHaveLength(1);
     expect(s.recipes[0]!.ingredients).toEqual([{ foodId: 'lmv:5', grams: 400 }, { foodId: 'lmv:6', grams: 200 }]);
-    expect(s.items[0]!.item).toMatchObject({ grams: 336, ref: { kind: 'recipe', recipeId: s.recipes[0]!.id }, unit: { kind: 'portion', grams: 155 } });
+    expect(s.items[0]!.item).toMatchObject({ grams: 325, ref: { kind: 'recipe', recipeId: s.recipes[0]!.id }, unit: { kind: 'portion', grams: 155 } });
     expect(s.items[0]!.missing).toEqual([{ name: 'parmesan', grams: 20 }]);
     expect(s.unmatchedIngredients).toEqual(['parmesan']);
   });
@@ -455,7 +455,7 @@ describe('a dish from a recipe', () => {
   it('keeps the unit as computed without servings', async () => {
     const { servings: _, ...noServings } = recipe;
     const s = await suggestMeal(withDish('Pasta med sås'), request, {}, noServings);
-    expect(s.items[0]!.item.unit).toEqual({ kind: 'portion', grams: 336 });
+    expect(s.items[0]!.item.unit).toEqual({ kind: 'portion', grams: 325 });
     expect(s.recipes).toHaveLength(1);
   });
 
@@ -485,7 +485,7 @@ describe('a dish from a recipe', () => {
     const s = await suggestFromRecipe(withDish('x'), recipe, 'sv');
     expect(s.items).toHaveLength(1);
     expect(s.calls).toEqual([]);
-    expect(s.items[0]!.item).toMatchObject({ label: 'Pasta med sås', grams: 155, ref: { kind: 'recipe' }, unit: { kind: 'portion', grams: 155 } });
+    expect(s.items[0]!.item).toMatchObject({ label: 'Pasta med sås', grams: 150, ref: { kind: 'recipe' }, unit: { kind: 'portion', grams: 155 } });
     expect(s.recipes[0]!.name).toBe('Pasta med sås');
     expect(s.items[0]!.missing).toEqual([{ name: 'parmesan', grams: 20 }]);
   });
@@ -621,5 +621,63 @@ describe('bread of one kind is never taken for another', () => {
   it('keeps the habit when nothing said speaks against it', async () => {
     const s = await run({ texture: 'soft' });
     expect(s.items[0]!.item).toMatchObject({ label: 'Polarbröd', ref: polar.item.ref });
+  });
+});
+
+describe('a finished product read from a link', () => {
+  const recipe: RecipeReading = { title: 'Burger Testo', servings: 1, readyMade: true, ingredients: [{ name: 'kokt potatis', grams: 100 }, { name: 'hemlig röra', grams: 300 }] };
+  const estimate = async (answers: (() => number | undefined)[]) => {
+    const asked: string[][] = [];
+    const estimator: NonNullable<SuggestDeps['estimator']> = {
+      estimate: async ({ names }) => {
+        asked.push([...names]);
+        const kcal = answers[asked.length - 1]!();
+        return { modelId: 'e', usage, per100g: names.map(() => (kcal === undefined ? undefined : { ENERC_KCAL: kcal })) };
+      },
+    };
+    return { asked, s: await suggestFromRecipe(deps({ estimator }), recipe, 'sv') };
+  };
+  const fails = () => {
+    throw new Error('offline');
+  };
+
+  it('asks again for an estimate that failed or came without energy', async () => {
+    for (const first of [fails, () => undefined]) {
+      const { asked, s } = await estimate([first, () => 300]);
+      expect(asked).toEqual([['hemlig röra'], ['hemlig röra']]);
+      expect(s.items[0]!.missing).toBeUndefined();
+      expect(s.items[0]!.item.grams).toBe(400);
+      expect(s.recipes[0]!.ingredients).toHaveLength(2);
+    }
+  });
+
+  it('leaves what still has no values out of the weight, rather than scaling the rest up over it', async () => {
+    const { s } = await estimate([fails, fails]);
+    expect(s.items[0]!.missing).toEqual([{ name: 'hemlig röra', grams: 300 }]);
+    expect(s.items[0]!.item.grams).toBe(100);
+  });
+
+  it('logs the maker\'s values as they are, at the maker\'s weight', async () => {
+    const s = await suggestFromRecipe(deps(), { ...recipe, ingredients: [], servingGrams: 250, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 700 } } }, 'sv');
+    expect(s.items[0]!.item.grams).toBe(250);
+    expect(s.items[0]!.products![0]!.per100g.ENERC_KCAL).toBe(280);
+  });
+
+  it('is never made of the person\'s own bread or an estimate from before', async () => {
+    const own: Food = { id: 'estimate:1', source: 'estimate', names: { sv: 'julfralla' }, per100g: { ENERC_KCAL: 100 } };
+    const all = [...catalog, own, food('lmv:9', 'Fralla vit')];
+    const offered: string[] = [];
+    const d = deps({
+      foods: { search: async () => all.map((f) => ({ food: f, score: 0.5 })), get: async (id) => all.find((f) => f.id === id), getMany: async (ids) => new Map(all.filter((f) => ids.includes(f.id)).map((f) => [f.id, f])) },
+      choices: async () => [{ label: 'fralla', foodId: own.id }, { label: 'vit fralla', foodId: own.id }],
+      linker: { link: async ({ items }) => (offered.push(...items.flatMap((i) => i.options)), { modelId: 'l', usage, picks: items.map(() => ({})) }) },
+    });
+    const made: RecipeReading = { title: 'Burger Testo', readyMade: true, ingredients: [{ name: 'fralla', grams: 80 }] };
+    await suggestFromRecipe(d, made, 'sv');
+    expect(offered.length).toBeGreaterThan(0);
+    expect(offered.filter((o) => o.includes('julfralla'))).toEqual([]);
+    // A dish the person cooks may well be made of their own.
+    const cooked = await suggestFromRecipe(d, { ...made, readyMade: false }, 'sv');
+    expect(cooked.recipes[0]!.ingredients[0]!.foodId).toBe(own.id);
   });
 });

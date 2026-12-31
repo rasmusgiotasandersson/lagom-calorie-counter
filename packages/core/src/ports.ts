@@ -305,6 +305,10 @@ export interface RecipeReadRequest {
   readonly text?: string;
   readonly images?: readonly ImageInput[];
   readonly locale: Locale;
+  /** The one product to read the values of, when the text is rows of a maker's table of many. */
+  readonly product?: string;
+  /** What the page's links are called, so that the reader can say which leads to the maker's nutrition values. */
+  readonly links?: readonly string[];
 }
 
 export interface RecipeReadResult {
@@ -312,6 +316,8 @@ export interface RecipeReadResult {
   readonly recipe?: RecipeReading;
   /** Which of the pictures show that recipe, by position from 0; the others (a plate, say) do not. */
   readonly recipeImages?: readonly number[];
+  /** For a finished product shown without values: which of the links, by position from 0, leads to them. */
+  readonly valuesLink?: number;
   readonly modelId: string;
   readonly usage: TokenUsage;
 }

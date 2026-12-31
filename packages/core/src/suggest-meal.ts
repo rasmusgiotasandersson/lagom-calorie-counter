@@ -20,6 +20,7 @@
 import { otherBread, type BreadKind } from './bread';
 import { learnedFactor, nameWords, type PastAmount } from './amounts';
 import { dryForCooked, foodMatchScore } from './food-match';
+import { ingredientTotal } from './recipe-edit';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
@@ -174,7 +175,8 @@ async function matchUsual(matcher: UsualMatcher, answer: RecognitionResult, usua
 
 const askedOf = (recipe: RecipeReading) => ({
   recipeTitle: recipe.title,
-  recipeWhole: { grams: Math.round(recipe.ingredients.reduce((sum, i) => sum + i.grams, 0)), ...(recipe.servings ? { servings: recipe.servings } : {}) },
+  // A product known only by its values has no ingredients to add up.
+  recipeWhole: { grams: Math.round(recipe.ingredients.length ? recipeTotalGrams(recipe) : recipeServingGrams(recipe) * (recipe.servings || 1)), ...(recipe.servings ? { servings: recipe.servings } : {}) },
 });
 
 /** Items listed before the recipe is read would be thrown away, so none are resolved. */
@@ -193,8 +195,9 @@ export const recipeTotalGrams = (recipe: RecipeReading): number => recipe.ingred
 
 /** What one serving of the recipe weighs, rounded to a tenth; the whole recipe when it states no servings. */
 export function recipeServingGrams(recipe: RecipeReading): number {
-  // A product known only by its values has no ingredients to add up.
+  // A product known only by its values has no ingredients to add up; with values, a stated weight is the maker's own.
   if (!recipe.ingredients.length) return recipe.servingGrams ?? 300;
+  if (recipe.readyMade && recipe.nutrition && recipe.servingGrams) return recipe.servingGrams;
   const total = recipeTotalGrams(recipe);
   return Math.round((recipe.servings !== undefined && recipe.servings > 0 ? total / recipe.servings : total) * 10) / 10;
 }
@@ -364,6 +367,8 @@ async function linkFoods(
   items: ReadonlySet<string> = new Set(),
   /** By name: the kind of bread it is, so that no other kind is offered for it. */
   breads: ReadonlyMap<string, BreadKind> = new Map(),
+  /** Ingredients of a finished product someone else made: never the person's own bread or an estimate from before. */
+  bought: ReadonlySet<string> = new Set(),
 ): Promise<{
   readonly links: ReadonlyMap<string, Link>;
   /** By draft: the product the model chose, or the generic food it named when none is the same product. */
@@ -382,7 +387,9 @@ async function linkFoods(
   // The primary source's list as it always was, then USDA's best few, which fill its gaps (tamarind, black pepper) and
   // never crowd it out (spec: Food database).
   const shortlist = async (name: string): Promise<FoodMatch[]> => {
-    const all = (await findFoods(deps.foods, name, locale, 70)).filter((m) => !otherBread(breads.get(name), m.food.bread));
+    const all = (await findFoods(deps.foods, name, locale, 70)).filter(
+      (m) => !otherBread(breads.get(name), m.food.bread) && !(bought.has(name) && (m.food.source === 'estimate' || m.food.source === 'user')),
+    );
     const found = all.filter((m) => m.food.source !== 'usda');
     const kind = found.slice(0, BY_KIND);
     const alike = found
@@ -400,10 +407,12 @@ async function linkFoods(
   const before = remembered.length ? await deps.foods.getMany([...new Set(remembered.map((c) => c.foodId))]).catch(() => new Map<string, Food>()) : new Map<string, Food>();
   const notes = new Map<string, Map<string, string>>();
   names.forEach((name, i) => {
-    const known = remembered.filter((c) => before.has(c.foodId));
+    const own = (c: LinkChoice) => ['estimate', 'user', 'product'].includes(before.get(c.foodId)!.source);
+    const known = remembered.filter((c) => before.has(c.foodId) && !(bought.has(name) && own(c)));
     const same = known.find((c) => words(c.label) === words(name));
     if (same && asked.has(name)) return void chosen.set(name, { food: before.get(same.foodId)!, score: 1 });
-    const close = known
+    // A bought product's ingredient takes only what was chosen for the very same words.
+    const close = (bought.has(name) ? [] : known)
       .map((c) => ({ c, s: nameMatchScore(name, c.label) }))
       .filter((x) => x.s >= CLOSE_CHOICE)
       .sort((a, b) => b.s - a.s)
@@ -672,7 +681,8 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   const itemNames = new Set(drafts.flatMap((d) => ('done' in d || d.ask || d.ingredients ? [] : [d.linkName ?? d.item.label])));
   const ingredientNames = new Set(drafts.flatMap((d) => ('done' in d || !d.ingredients ? [] : d.ingredients.map((x) => x.name))));
   const breads = new Map(drafts.flatMap((d, i) => ('done' in d || d.ask || d.ingredients || !recognition.items[i]!.bread ? [] : [[d.linkName ?? d.item.label, recognition.items[i]!.bread!] as const])));
-  const linked = await linkFoods(deps, names, locale, calls, asks, itemNames, breads);
+  const bought = new Set(recipe?.readyMade && recipeAt !== undefined ? drafts.flatMap((d, i) => (i === recipeAt && !('done' in d) ? (d.ingredients ?? []).map((x) => x.name) : [])) : []);
+  const linked = await linkFoods(deps, names, locale, calls, asks, itemNames, breads, bought);
   const { products, plainer, generic } = linked;
   // A name that became a product needs no estimate, unless a dish's breakdown uses it too.
   const { links, foods } = await estimateMissing(deps, linked.links, locale, calls, new Set([...generic.keys()].filter((n) => !ingredientNames.has(n))));
@@ -705,7 +715,10 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
     const t = deps.now();
     const recipe: Recipe = { id: deps.newId(), name: item.label, ingredients, createdAt: t, updatedAt: t };
     recipes.push(recipe);
-    return { item: { ...item, ref: { kind: 'recipe', recipeId: recipe.id } }, candidates: d.candidates ?? [], ...(missing.length ? { missing } : {}), ...extra };
+    // What has no values is left out of the weight: a recipe is scaled to it, so the rest would grow to fill the gap.
+    const counted = ingredientTotal(ingredients);
+    const grams = missing.length ? Math.round(item.grams * (counted / (counted + missing.reduce((sum, m) => sum + m.grams, 0)))) : item.grams;
+    return { item: { ...item, grams, ref: { kind: 'recipe', recipeId: recipe.id } }, candidates: d.candidates ?? [], ...(missing.length ? { missing } : {}), ...extra };
   });
 
   // A food is known only once linked; a dish was scaled before its breakdown, so its recipe has the same weight.
@@ -754,31 +767,37 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   return { items: withUnits, ...(recognition.title && withUnits.length > 1 ? { title: recognition.title } : {}), recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
 }
 
+/** A failed or unusable estimate is asked once more. */
+const ESTIMATE_TRIES = 2;
+
 /**
  * Names still without a food get the model's own estimate, in one call for the meal, so an item never counts as nothing
  * when a food is merely missing from the database. The estimate becomes a food of its own, kept with the user's data,
- * and stays first among candidates the user can switch to. Without an estimator, or when its call fails, the names stay
- * for the user to choose, as before.
+ * and stays first among candidates the user can switch to. A call that fails, or leaves names without energy, is made
+ * again for those. Without an estimator, or when that fails too, the names stay for the user to choose.
  */
 async function estimateMissing(deps: ResolveDeps, links: ReadonlyMap<string, Link>, locale: Locale, calls: ModelCall[], skip: ReadonlySet<string> = new Set()): Promise<{ links: ReadonlyMap<string, Link>; foods: Food[] }> {
-  const missing = [...links].filter(([name, l]) => !l.foodId && !skip.has(name)).map(([name]) => name);
+  let missing = [...links].filter(([name, l]) => !l.foodId && !skip.has(name)).map(([name]) => name);
   if (!deps.estimator || !missing.length) return { links, foods: [] };
-  try {
-    const r = await deps.estimator.estimate({ names: missing, locale });
-    calls.push({ purpose: 'estimate', modelId: r.modelId, usage: r.usage });
-    const out = new Map(links);
-    const foods: Food[] = [];
-    missing.forEach((name, i) => {
-      const per100g = r.per100g[i];
-      if (!per100g || !(per100g.ENERC_KCAL! >= 0)) return;
-      const food = estimatedFood(`estimate:${deps.newId()}`, name, locale, per100g);
-      foods.push(food);
-      out.set(name, { foodId: food.id, candidates: [{ food, score: 1 }, ...links.get(name)!.candidates].slice(0, CANDIDATES) });
-    });
-    return { links: out, foods };
-  } catch {
-    return { links, foods: [] };
+  const out = new Map(links);
+  const foods: Food[] = [];
+  for (let attempt = 0; attempt < ESTIMATE_TRIES && missing.length; attempt++) {
+    try {
+      const r = await deps.estimator.estimate({ names: missing, locale });
+      calls.push({ purpose: 'estimate', modelId: r.modelId, usage: r.usage });
+      missing = missing.filter((name, i) => {
+        const per100g = r.per100g[i];
+        if (!per100g || !(per100g.ENERC_KCAL! >= 0)) return true;
+        const food = estimatedFood(`estimate:${deps.newId()}`, name, locale, per100g);
+        foods.push(food);
+        out.set(name, { foodId: food.id, candidates: [{ food, score: 1 }, ...links.get(name)!.candidates].slice(0, CANDIDATES) });
+        return false;
+      });
+    } catch {
+      // asked again, or left for the user
+    }
   }
+  return { links: out, foods };
 }
 
 /** A model's estimate as a food. Energy in kJ follows from kcal, and sodium from salt, where the model gave only one. */

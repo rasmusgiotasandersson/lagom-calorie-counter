@@ -502,8 +502,9 @@ export function recipeReaderSystemPrompt(locale: Locale): string {
     'You read a recipe for a nutrition-tracking app, from the text of a web page and/or screenshots of a recipe. The text may contain navigation, comments and advertising around the recipe; read only the recipe.',
     'The pictures may mix screenshots of the recipe or product page with photos of the food itself, in any order. Look through all of them and read it from whichever show it; a photo of food first does not mean there is none.',
     '- found: false, with an empty title, servings 0 and no ingredients, when there is no recipe, dish or food product to read. Otherwise true.',
-    '- readyMade: true when it is a finished product sold by the serving (a restaurant\'s burger, a shop\'s sandwich, a product or nutrition page) rather than a recipe to cook. Then title is its name, servings 1, and ingredients are your breakdown of one serving as served, or empty when the page or screenshot shows only its nutrition values.',
-    '- servingGrams: your estimate of the total weight of one serving as served.',
+    '- readyMade: true when it is a finished product sold by the serving (a restaurant\'s burger, a shop\'s sandwich, a product or nutrition page) rather than a recipe to cook. Then title is its name as the page or screenshot writes it, in full, servings 1, and ingredients are your breakdown of one serving as served, or empty when the page or screenshot shows only its nutrition values.',
+    '- servingGrams: the total weight of one serving as served: as stated when it is, else your estimate.',
+    '- valuesLink: for a readyMade product shown WITHOUT nutrition values, when the text is followed by a numbered list of the page\'s links: the number of the link that leads to its maker\'s nutrition values. 0 when none does, and in every other case.',
     '- recipeImages: the numbers, from 1 in the order given, of the pictures that show the recipe or product page itself (its text, ingredient list or nutrition table). A photo of food or of a package is not one of them. Empty when there are no pictures.',
     '- nutrition: the nutrition values shown for the dish or product, as one entry with item 1; empty when none are shown. Copy the numbers; never estimate or calculate one, and null for any not shown; ingredients is the ingredient list shown for it, copied as written, "" when there is none. per: "portion" when they are for one serving or piece, "100g" per 100 g or 100 ml, "total" for the whole recipe or package.',
     `- title: the dish's short everyday name in ${language}, without the site name and without adjectives like "best" or "easy".`,
@@ -515,8 +516,12 @@ export function recipeReaderSystemPrompt(locale: Locale): string {
   ].join('\n');
 }
 
-export function recipeReaderUserText(text?: string): string {
-  return text?.trim() ? `Read the recipe from this page text:\n\n${text.trim()}` : 'Read the recipe in the screenshots.';
+export function recipeReaderUserText(text?: string, links?: readonly string[], product?: string): string {
+  if (!text?.trim()) return 'Read the recipe in the screenshots.';
+  if (product)
+    return `The person ate the product ${quoted(product)}. These are rows of its maker's tables of nutrition values. Read the values of that product only, never of a similar one with a word more or less, and found false when it is not among them:\n\n${text.trim()}`;
+  const list = links?.length ? `\n\nLinks on the page:\n${links.map((l, i) => `${i + 1}. ${l}`).join('\n')}` : '';
+  return `Read the recipe from this page text:\n\n${text.trim()}${list}`;
 }
 
 export const STATED_FIELDS = ['kcal', 'kj', 'proteinG', 'fatG', 'saturatedFatG', 'carbohydrateG', 'sugarsG', 'fibreG', 'saltG'] as const;
@@ -537,7 +542,7 @@ export const RECIPE_SCHEMA = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['found', 'title', 'servings', 'servingsArePieces', 'ingredients', 'readyMade', 'servingGrams', 'nutrition', 'recipeImages'],
+    required: ['found', 'title', 'servings', 'servingsArePieces', 'ingredients', 'readyMade', 'servingGrams', 'nutrition', 'recipeImages', 'valuesLink'],
     properties: {
       found: { type: 'boolean' },
       title: { type: 'string' },
@@ -547,6 +552,7 @@ export const RECIPE_SCHEMA = {
       servingGrams: { type: 'number' },
       nutrition: STATED,
       recipeImages: { type: 'array', items: { type: 'integer' } },
+      valuesLink: { type: 'integer' },
       ingredients: {
         type: 'array',
         items: {

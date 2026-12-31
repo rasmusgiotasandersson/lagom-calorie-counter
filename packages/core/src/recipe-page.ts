@@ -116,7 +116,93 @@ function structured(html: string, maxChars: number): string | undefined {
   return undefined;
 }
 
-/** The recipe on a page as plain text for a model: its embedded Recipe data when it has any, else the page's visible text. */
-export function recipeTextFromHtml(html: string, maxChars = 12000): string {
-  return (structured(html, maxChars) ?? visibleText(html)).slice(0, maxChars);
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The page from the element the link's `#` part names; undefined when the page has no such element. */
+function fromAnchor(html: string, anchor: string): string | undefined {
+  let id = anchor;
+  try {
+    id = decodeURIComponent(anchor);
+  } catch {
+    // a stray % is taken as written
+  }
+  if (!id) return undefined;
+  const at = new RegExp(`<[a-z][a-z0-9]*\\b[^<>]*\\s(?:id|name)\\s*=\\s*["']${escaped(id)}["']`, 'i').exec(html);
+  return at ? html.slice(at.index) : undefined;
+}
+
+/**
+ * The recipe on a page as plain text for a model: its embedded Recipe data when it has any, else the page's visible text.
+ * A link that points into the page (`#`) is read from there on, since a long menu holds far more than fits.
+ */
+export function recipeTextFromHtml(html: string, maxChars = 12000, anchor?: string): string {
+  const found = structured(html, maxChars);
+  if (found !== undefined) return found;
+  const part = anchor ? fromAnchor(html, anchor) : undefined;
+  return ((part !== undefined ? visibleText(part) : '') || visibleText(html)).slice(0, maxChars);
+}
+
+export interface PageLink {
+  readonly text: string;
+  readonly url: string;
+}
+
+/**
+ * The page's links to other pages of the same site, so that a model can say which one leads to the nutrition values.
+ * Only the same site: what a page says must not send the app somewhere else.
+ */
+export function pageLinks(html: string, pageUrl: string, max = 150): PageLink[] {
+  const origin = (u: string) => /^https?:\/\/[^/?#]+/i.exec(u)?.[0];
+  const site = origin(pageUrl);
+  if (!site) return [];
+  const here = pageUrl.split('#')[0]!;
+  const out = new Map<string, string>();
+  for (const m of html.matchAll(/<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a\s*>/gi)) {
+    const href = decode(m[1] ?? m[2] ?? '').trim().split('#')[0]!;
+    let url: string;
+    if (/^https?:/i.test(href)) url = href;
+    else if (href.startsWith('//')) url = `${site.slice(0, site.indexOf(':') + 1)}${href}`;
+    else if (href.startsWith('/')) url = `${site}${href}`;
+    else if (href && !/^[a-z][a-z0-9+.-]*:/i.test(href)) url = `${here.slice(0, here.lastIndexOf('/') + 1 || here.length)}${href}`;
+    else continue;
+    if (origin(url)?.toLowerCase() !== site.toLowerCase() || url === here || out.has(url)) continue;
+    out.set(url, (str(m[3]) ?? '').slice(0, 60));
+    if (out.size === max) break;
+  }
+  return [...out].map(([url, text]) => ({ url, text }));
+}
+
+const oneLine = (html: string): string => visibleText(html.replace(/<\/(?:t[dh])\s*>/gi, ' | ')).replace(/\n/g, ' ');
+
+/**
+ * The rows of a values page that may be about a product, with each table's heading and column names. Code only fetches
+ * the candidates, by the words of the name; which row is the product is for the model (two burgers may differ by a word).
+ * A page without such rows is given as it is.
+ */
+export function valueRowsFromHtml(html: string, product: string, maxChars = 12000): string {
+  const words = [...new Set(product.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3))];
+  const tables: { head: string; rows: { line: string; hits: number }[] }[] = [];
+  let from = 0;
+  for (const t of html.matchAll(/<table\b[\s\S]*?<\/table\s*>/gi)) {
+    const headings = [...html.slice(from, t.index).matchAll(/<(h[1-6]|caption)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)];
+    from = t.index! + t[0].length;
+    const caption = /<caption\b[^>]*>([\s\S]*?)<\/caption\s*>/i.exec(t[0]);
+    const head = /<thead\b[\s\S]*?<\/thead\s*>/i.exec(t[0])?.[0] ?? /<tr\b[\s\S]*?<\/tr\s*>/i.exec(t[0])?.[0] ?? '';
+    const rows = [...t[0].replace(head, ' ').matchAll(/<tr\b[\s\S]*?<\/tr\s*>/gi)].flatMap((r) => {
+      const line = oneLine(r[0]);
+      const lower = line.toLowerCase();
+      const hits = words.filter((w) => lower.includes(w)).length;
+      return hits ? [{ line, hits }] : [];
+    });
+    const title = str(caption?.[1] ?? headings.at(-1)?.[2]);
+    if (rows.length) tables.push({ head: [title, oneLine(head)].filter(Boolean).join('\n'), rows });
+  }
+  if (!tables.length) return recipeTextFromHtml(html, maxChars);
+  // Rows naming most of the product first, so that a long page never pushes the right one out.
+  const best = Math.max(...tables.flatMap((t) => t.rows.map((r) => r.hits)));
+  const blocks = tables.flatMap((t) => {
+    const rows = t.rows.filter((r) => r.hits >= Math.max(1, best - 1));
+    return rows.length ? [[t.head, ...rows.map((r) => r.line)].join('\n')] : [];
+  });
+  return blocks.join('\n\n').slice(0, maxChars);
 }

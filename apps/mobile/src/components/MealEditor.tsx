@@ -82,8 +82,10 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
       void onSizeIngredient?.(e.item.id, pickText(food.names, currentLocale()) ?? food.id).then((grams) => grams !== undefined && sizeIngredient(e.item.id, food.id, grams));
     }
     else {
-      // It was part of the dish's weight all along, so the dish does not get heavier.
+      // Left out of the dish's weight until now, so it gets heavier by its share.
+      const counted = ingredientTotal(recipe.ingredients);
       setIngredients(e, recipe, [...recipe.ingredients, { foodId: food.id, grams: target.grams }], true);
+      if (counted > 0) dispatch({ type: 'setGrams', id: e.item.id, grams: Math.round((e.item.grams * (counted + target.grams)) / counted) });
       products.found(e.item.id, target.index);
     }
   };
