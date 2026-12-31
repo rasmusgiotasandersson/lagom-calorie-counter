@@ -24,8 +24,8 @@ import { ingredientTotal } from './recipe-edit';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type UsualMatcher, type UsualName, type VisionModel } from './ports';
-import { labelPer100, packageAmount, packageLabel, productFromLabel, productFromStated, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSearcher, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type UsualMatcher, type UsualName, type VisionModel } from './ports';
+import { labelIsPlausible, labelPer100, packageAmount, packageLabel, productFromLabel, productFromStated, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
 
@@ -41,6 +41,8 @@ export interface SuggestDeps {
   readonly profile: ModelProfile;
   readonly products?: { own(): Promise<readonly Product[]>; readonly source: ProductSource };
   readonly labels?: LabelReader;
+  /** With it, a bought product found nowhere else is searched for on the web. */
+  readonly searcher?: ProductSearcher;
   /** The user's own version of a dish, edited earlier. */
   readonly ownRecipe?: (dishName: string) => Promise<Recipe | undefined>;
   /** For names no food fits: the model's own estimate of the nutrients, which becomes a food of its own. */
@@ -54,7 +56,7 @@ export interface SuggestDeps {
 }
 
 export interface ModelCall {
-  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'amount' | 'activity' | 'label' | 'link' | 'estimate' | 'review' | 'recipe';
+  readonly purpose: 'recognize' | 'decompose' | 'recall' | 'leftovers' | 'amount' | 'activity' | 'label' | 'link' | 'estimate' | 'review' | 'recipe' | 'search';
   readonly modelId: string;
   readonly usage: TokenUsage;
 }
@@ -243,6 +245,29 @@ async function findProducts(deps: ResolveDeps, reading: PackageReading, locale: 
   const matches = rankProducts(reading, [...own, ...found.filter((p) => !ownIds.has(p.id))]);
   const sure = sureProduct(matches);
   return { options: matches.map((m) => m.product), ...(sure ? { sure } : {}) };
+}
+
+/** Each search costs money, so a meal makes only so many. */
+const MAX_SEARCHES = 3;
+
+/**
+ * A bought product that is neither the person's own nor surely in the product database, searched for on the web. It is
+ * saved as theirs with the meal, so it is searched for once. Only what has a brand: ordinary food is never searched for.
+ */
+async function searchPackage(deps: ResolveDeps, pack: PackageReading, grams: number, count: number, locale: Locale, calls: ModelCall[]): Promise<{ product: Product; grams: number } | undefined> {
+  if (!deps.searcher || !pack.brand) return undefined;
+  try {
+    const r = await deps.searcher.searchProduct({ name: [packageLabel(pack), pack.size].filter(Boolean).join(', '), locale });
+    calls.push({ purpose: 'search', modelId: r.modelId, usage: r.usage });
+    if (!r.found) return undefined;
+    const { nutrition, servingGrams } = r.found;
+    const made = productFromStated(packageLabel(pack), nutrition, servingGrams ? count * servingGrams : grams, count, undefined, deps.newId, deps.now());
+    if (!made || !labelIsPlausible(made.product.per100g)) return undefined;
+    // Kept under what was read on it, so that the same package is known next time.
+    return { grams: made.grams, product: { ...made.product, source: 'web', aliases: [packageLabel(pack)] } };
+  } catch {
+    return undefined; // the product database and the estimate are still there
+  }
 }
 
 interface ReadPackage {
@@ -586,9 +611,10 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
   let recipeAt: number | undefined;
 
   // The user's own products made from labels and given values: found again by name, packaged or not.
-  const labelled = (await deps.products?.own().catch(() => undefined))?.filter((p) => p.source === 'label') ?? [];
+  const labelled = (await deps.products?.own().catch(() => undefined))?.filter((p) => p.source === 'label' || p.source === 'web') ?? [];
   const namedAs = (name: string) => labelled.find((p) => nameWords(productName(p)) === nameWords(name));
   const stated = new Map<number, number>();
+  let searches = 0;
 
   // First what each item is made of, then all names are linked to foods at once, in a single call for the whole meal.
   const drafts = await Promise.all(
@@ -643,6 +669,11 @@ async function resolveSuggestion(deps: ResolveDeps, recognition: RecognitionResu
         // A package's weight is known rather than judged from the photo, so the photo correction does not apply.
         if (pack.count !== undefined) item = { ...item, grams: Math.round(recognition.items[i]!.grams) };
         const { options, sure } = read?.product ? { options: [read.product], sure: read.product } : await findProducts(deps, pack, locale);
+        if (!sure && pack.brand && searches < MAX_SEARCHES) {
+          searches++;
+          const web = await searchPackage(deps, pack, item.grams, count, locale, calls);
+          if (web) return { done: { item: { ...item, label: packageLabel(pack), grams: web.grams, ref: { kind: 'food', foodId: web.product.id } }, kind: 'primitive', candidates: [], pack, products: [web.product, ...options] } };
+        }
         if (options.length) {
           const grams = packageAmount(pack, sure ?? options[0], seen) ?? item.grams;
           const named = { ...item, label: packageLabel(pack), grams };

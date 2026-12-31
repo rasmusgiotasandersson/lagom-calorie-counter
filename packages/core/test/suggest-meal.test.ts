@@ -681,3 +681,39 @@ describe('a finished product read from a link', () => {
     expect(cooked.recipes[0]!.ingredients[0]!.foodId).toBe(own.id);
   });
 });
+
+describe('a bought product found nowhere else', () => {
+  const vision = (brand?: string): SuggestDeps['vision'] => ({
+    modelId: 'v',
+    recognize: async () => ({ modelId: 'v', usage, items: [{ name: 'burgare', grams: 200, confidence: 1, kind: 'primitive', pack: { product: 'Testo', ...(brand ? { brand } : {}) } }] }),
+  });
+  const run = async (brand: string | undefined, found: boolean, own: Product[] = []) => {
+    const asked: string[] = [];
+    const s = await suggestMeal(
+      deps({
+        vision: vision(brand),
+        products: { own: async () => own, source: { byBarcode: async () => undefined, search: async () => [] } },
+        searcher: { searchProduct: async ({ name }) => (asked.push(name), { modelId: 's', usage, ...(found ? { found: { servingGrams: 250, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 700 } } } } : {}) }) },
+      }),
+      request,
+    );
+    return { s, asked };
+  };
+
+  it('is searched for on the web, and known without a search the next time', async () => {
+    const first = await run('Testkedjan', true);
+    expect(first.asked).toEqual(['Testkedjan Testo']);
+    expect(first.s.items[0]!.item.grams).toBe(250);
+    const product = first.s.items[0]!.products![0]!;
+    expect(product).toMatchObject({ source: 'web', per100g: { ENERC_KCAL: 280 } });
+    expect(first.s.calls.map((c) => c.purpose)).toContain('search');
+    const next = await run('Testkedjan', true, [product]);
+    expect(next.asked).toEqual([]);
+    expect(next.s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: product.id });
+  });
+
+  it('is estimated as before when nothing is found, and ordinary food is never searched for', async () => {
+    expect((await run('Testkedjan', false)).s.items[0]!.products ?? []).toEqual([]);
+    expect((await run(undefined, true)).asked).toEqual([]);
+  });
+});

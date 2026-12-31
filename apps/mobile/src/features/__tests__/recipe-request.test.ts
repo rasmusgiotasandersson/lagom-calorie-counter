@@ -78,4 +78,13 @@ describe('a finished product whose page states no values', () => {
     expect((await read(two(async () => ({})).reader, null)).recipe).toEqual(product);
     expect((await read(two(async () => Promise.reject(new Error('offline'))).reader, 'rows')).recipe).toEqual(product);
   });
+
+  it('searches for them when the page leads nowhere', async () => {
+    const asked: string[] = [];
+    const searcher = { searchProduct: async ({ name }: { name: string }) => (asked.push(name), { found: { nutrition }, modelId: 'm', usage }) };
+    const { reader } = two(async () => ({}));
+    const r = await readRecipeFrom({ url: 'https://www.food.example/menu/', shots: [] }, reader, pages(() => 'menu', { links, rows: null }), 'en', searcher);
+    expect(r.recipe).toMatchObject({ nutrition, ingredients: [] });
+    expect(asked).toEqual(['Burger Testo Deluxe (food.example)']);
+  });
 });

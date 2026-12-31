@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { earlierItems, earlierLabels } from '@scc/core';
-import { OpenRouterModel, ProviderError, parseActivity, parseWeekAdvice, parseJsonContent, parseMealName, parseAmount, amountUserText, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseSearch, parseWeekAdvice, parseJsonContent, parseMealName, parseAmount, amountUserText, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -333,5 +333,21 @@ describe('parseMealName', () => {
     expect(parseMealName({ mealName: ' Skinkmacka ', items: [] })).toEqual({ title: 'Skinkmacka' });
     expect(parseMealName({ mealName: '', items: [] })).toEqual({});
     expect(parseMealName({ items: [] })).toEqual({});
+  });
+});
+
+describe('a product searched for', () => {
+  const sources = [{ url: 'https://food.example/burger/', content: 'Testo burger 250 g, 1 234 kcal' }];
+  const answer = { found: true, makersOwnSite: true, url: 'https://food.example/burger', per: 'portion', servingGrams: 250, kcal: 1234, proteinG: 30 };
+
+  it('takes values that stand in the maker\'s own search result', () => {
+    expect(parseSearch(answer, sources)).toEqual({ servingGrams: 250, nutrition: { per: 'portion', nutrients: { ENERC_KCAL: 1234, PROT: 30 } } });
+  });
+
+  it('takes nothing from another site, an unknown page or a figure the result does not show', () => {
+    expect(parseSearch({ ...answer, makersOwnSite: false }, sources)).toBeUndefined();
+    expect(parseSearch({ ...answer, url: 'https://other.example/burger' }, sources)).toBeUndefined();
+    expect(parseSearch({ ...answer, kcal: 234 }, sources)).toBeUndefined();
+    expect(parseSearch({ ...answer, found: false }, sources)).toBeUndefined();
   });
 });

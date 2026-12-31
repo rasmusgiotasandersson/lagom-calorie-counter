@@ -171,6 +171,10 @@ export const source = {
     text: 'From its label · {{kcal}} kcal per 100 {{unit}}',
     note: 'Where the nutrition values of a packaged product come from: the user photographed its label. kcal is calories; unit is g or ml.',
   },
+  'product.source.web': {
+    text: 'From the maker’s website · {{kcal}} kcal per 100 {{unit}}',
+    note: 'Where the nutrition values of a bought product come from: the app found them on the website of the company that makes or sells it. kcal is calories; unit is g or ml.',
+  },
   'product.source.off': {
     text: 'From Open Food Facts · {{kcal}} kcal per 100 {{unit}}',
     note: 'Where the nutrition values of a packaged product come from: the product database Open Food Facts (a name, do not translate). kcal is calories; unit is g or ml.',

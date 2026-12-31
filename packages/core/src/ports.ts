@@ -322,6 +322,18 @@ export interface RecipeReadResult {
   readonly usage: TokenUsage;
 }
 
+export interface ProductSearchResult {
+  /** The maker's values for exactly that product, when the web search showed them. */
+  readonly found?: { readonly nutrition: StatedNutrition; readonly servingGrams?: number };
+  readonly modelId: string;
+  readonly usage: TokenUsage;
+}
+
+/** Looks a bought product's values up on the web (spec: a product searched for). */
+export interface ProductSearcher {
+  searchProduct(request: { readonly name: string; readonly locale: Locale }): Promise<ProductSearchResult>;
+}
+
 export interface RecipeReader {
   readRecipe(request: RecipeReadRequest): Promise<RecipeReadResult>;
 }

@@ -18,7 +18,7 @@ export function useReadRecipe(): (input: RecipeInput) => Promise<{ readonly reci
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
-      const { recipe, shots, calls } = await readRecipeFrom(input, model, { page: fetchRecipePage, values: fetchValueRows }, currentLocale());
+      const { recipe, shots, calls } = await readRecipeFrom(input, model, { page: fetchRecipePage, values: fetchValueRows }, currentLocale(), model);
       if (calls.length) data.logUsage(calls.map((c) => ({ purpose: 'recipe' as const, ...c, at: Date.now(), mode: 'byok' as const }))).catch(() => undefined);
       return recipe ? { recipe, shots: shots ?? [] } : null;
     },

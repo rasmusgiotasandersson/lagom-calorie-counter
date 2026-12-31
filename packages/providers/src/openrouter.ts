@@ -32,6 +32,8 @@ import type { BreadKind,
   RecallModel,
   RecallRequest,
   RecipeDecomposer,
+  ProductSearcher,
+  ProductSearchResult,
   RecipeReadRequest,
   RecipeReader,
   RecipeReadResult,
@@ -70,6 +72,9 @@ import {
   LABEL_SCHEMA,
   LABEL_SYSTEM_PROMPT,
   RECIPE_SCHEMA,
+  SEARCH_SCHEMA,
+  SEARCH_SYSTEM_PROMPT,
+  searchUserText,
   FIND_RECIPE_RULE,
   RECOGNITION_SCHEMA,
   recipeReaderSystemPrompt,
@@ -116,7 +121,7 @@ export class ProviderError extends Error {
 interface ChatResponse {
   id?: string;
   model?: string;
-  choices?: { message?: { content?: string | null } }[];
+  choices?: { message?: { content?: string | null; annotations?: { url_citation?: { url?: string; content?: string } }[] } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
 }
 
@@ -133,7 +138,7 @@ export function parseRecipeFound(json: unknown, pictures: number): RecipeFound |
   return shown.length || inText ? { pictures: shown, inText, words: str(r.eaten) ?? '' } : undefined;
 }
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, UsualMatcher, BreadClassifier, NutrientEstimator, PortionEstimator, WeekReviewer {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, UsualMatcher, BreadClassifier, NutrientEstimator, ProductSearcher, PortionEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -174,6 +179,19 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       DECOMPOSITION_SCHEMA,
     );
     return { ingredients: parseDecomposition(json), modelId, usage };
+  }
+
+  async searchProduct(request: { readonly name: string; readonly locale: Locale }): Promise<ProductSearchResult> {
+    const { json, sources, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: SEARCH_SYSTEM_PROMPT },
+        { role: 'user', content: searchUserText(request.name, request.locale) },
+      ],
+      SEARCH_SCHEMA,
+      { plugins: [SEARCH_PLUGIN] },
+    );
+    const found = parseSearch(json, sources);
+    return { ...(found ? { found } : {}), modelId, usage };
   }
 
   async readRecipe(request: RecipeReadRequest): Promise<RecipeReadResult> {
@@ -326,7 +344,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     return { activity: parseActivity(json), modelId, usage };
   }
 
-  private async chat(messages: unknown[], schema: { name: string; strict: boolean; schema: object }) {
+  private async chat(messages: unknown[], schema: { name: string; strict: boolean; schema: object }, extra: object = {}) {
     const doFetch = this.opts.fetch ?? fetch;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.opts.timeoutMs ?? 60_000);
@@ -342,6 +360,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
           temperature: this.opts.temperature ?? 0,
           response_format: { type: 'json_schema', json_schema: schema },
           usage: { include: true },
+          ...extra,
         }),
         signal: controller.signal,
       });
@@ -366,7 +385,8 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       ...(body.id ? { callId: body.id } : {}),
       output: content,
     };
-    return { json: parseJsonContent(content), modelId: body.model ?? this.opts.modelId, usage };
+    const sources = (body.choices?.[0]?.message?.annotations ?? []).flatMap((a) => (a.url_citation?.url ? [{ url: a.url_citation.url, content: a.url_citation.content ?? '' }] : []));
+    return { json: parseJsonContent(content), sources, modelId: body.model ?? this.opts.modelId, usage };
   }
 }
 
@@ -492,6 +512,35 @@ export function parseDecomposition(json: unknown): { name: string; grams: number
   return json.ingredients
     .filter((i): i is { name: string; grams: number } => isObj(i) && typeof i.name === 'string' && i.name.trim() !== '' && finite(i.grams) && i.grams > 0)
     .map((i) => ({ name: i.name.trim(), grams: i.grams }));
+}
+
+/** The cheapest search tried that found what there was to find: about a quarter of a cent a search (2026-12-31). */
+const SEARCH_PLUGIN = { id: 'web', engine: 'parallel', mode: 'turbo', max_results: 5 };
+
+/** A number as a page may write it: "1034", "1 034", "1,034" or with decimals. */
+const written = (n: number, text: string): boolean => {
+  const digits = String(Math.round(n));
+  const grouped = digits.length > 3 ? `${digits.slice(0, -3)}[\\s.,\\u00a0]?${digits.slice(-3)}` : digits;
+  // Nor the end of a longer number: 234 does not stand in "1 234".
+  const whole = digits.length === 3 ? '(?<!(?<!\\d)\\d{1,2}[\\s.,\\u00a0])' : '';
+  return new RegExp(`${whole}(?<!\\d)${grouped}(?!\\d)`).test(text);
+};
+
+/**
+ * Values are taken only from the maker's own page, and only when the energy stands in the search result the model
+ * names: a figure it recalled or worked out is not the maker's.
+ */
+export function parseSearch(json: unknown, sources: readonly { readonly url: string; readonly content: string }[]): ProductSearchResult['found'] {
+  if (!isObj(json) || json.found !== true || json.makersOwnSite !== true) return undefined;
+  const bare = (u: string) => u.split('#')[0]!.replace(/\/+$/, '');
+  const url = str(json.url);
+  const source = url ? sources.filter((s) => bare(s.url) === bare(url)) : [];
+  const nutrition = parseStated([{ ...json, item: 1 }]).get(1);
+  if (!nutrition) return undefined;
+  const shown = [json.kcal, json.kj].filter(finite);
+  if (!source.some((s) => shown.some((n) => written(n, s.content)))) return undefined;
+  const grams = finite(json.servingGrams) && json.servingGrams > 0 && json.servingGrams <= 3000 ? json.servingGrams : undefined;
+  return { nutrition, ...(grams ? { servingGrams: grams } : {}) };
 }
 
 /** The recipe the model read; undefined when it found none or nothing usable. Servings are kept only when sensible. */

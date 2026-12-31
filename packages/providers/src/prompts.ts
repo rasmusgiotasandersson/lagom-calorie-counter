@@ -536,6 +536,38 @@ const STATED = {
   },
 };
 
+export const SEARCH_SYSTEM_PROMPT = [
+  'You find the nutrition values of a product someone bought, for a nutrition-tracking app, in web search results given to you. A wrong value shown as the maker\'s is far worse than none.',
+  '- found: true only when a result shows the values of exactly that product: never a similar one with a word more or less, another size or another variant. Otherwise false, with null values.',
+  '- makersOwnSite: true only when that result is on the website of the company that makes or sells the product under its own name, in the edition for the person\'s country. A calorie database, a fan or menu-price site, a blog, a reseller, another restaurant and the same chain\'s site for another country are all false.',
+  '- url: the address of that result, exactly as given; "" when not found.',
+  '- per: "100g" when the values are per 100 g or 100 ml, "portion" when they are for one piece, serving or package. When a table gives both, give the portion\'s.',
+  '- servingGrams: the weight of that one portion as the result states it; 0 when it states none. Never estimate it.',
+  '- kcal and the rest: copy the numbers, never estimate, calculate or recall one; null for any not shown.',
+  'Answer with JSON only, matching the schema.',
+].join('\n');
+
+export const searchUserText = (name: string, locale: Locale): string =>
+  `Find the maker's nutrition values for ${quoted(name)}. The person writes ${languageName(locale)}${locale === 'sv' ? ' and buys in Sweden' : ''}.`;
+
+export const SEARCH_SCHEMA = {
+  name: 'product_search',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['found', 'makersOwnSite', 'url', 'per', 'servingGrams', ...STATED_FIELDS],
+    properties: {
+      found: { type: 'boolean' },
+      makersOwnSite: { type: 'boolean' },
+      url: { type: 'string' },
+      per: { type: 'string', enum: ['portion', '100g'] },
+      servingGrams: { type: 'number' },
+      ...Object.fromEntries(STATED_FIELDS.map((k) => [k, { type: ['number', 'null'] }])),
+    },
+  },
+} as const;
+
 export const RECIPE_SCHEMA = {
   name: 'recipe_reading',
   strict: true,

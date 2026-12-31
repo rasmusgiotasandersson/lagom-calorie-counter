@@ -315,7 +315,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, sizing
         <View style={styles.recipeRow}>
           <Text style={[styles.badge, { color: c.primary, borderColor: c.primary }]}>{t('product.badge')}</Text>
           <Text style={{ color: c.muted, flex: 1 }}>
-            {t(product.source === 'label' ? 'product.source.label' : 'product.source.off', { kcal: fmtKcal(product.per100g.ENERC_KCAL ?? 0), unit: product.basis })}
+            {t(`product.source.${product.source}`, { kcal: fmtKcal(product.per100g.ENERC_KCAL ?? 0), unit: product.basis })}
           </Text>
         </View>
       ) : null}

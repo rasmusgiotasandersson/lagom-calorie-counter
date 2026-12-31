@@ -34,7 +34,8 @@ export interface Product extends RecordMeta {
   readonly estimated?: readonly NutrientId[];
   /** What the estimate was made from: the name alone, or the name with the printed ingredient list. Absent on products completed before this was recorded, which count as 'name'. */
   readonly completedFrom?: 'name' | 'list';
-  readonly source: 'off' | 'label';
+  /** web: the maker's values, found by a web search. */
+  readonly source: 'off' | 'label' | 'web';
   /** The printed ingredient list, when photographed. */
   readonly ingredients?: string;
   /** What the model called it when the user confirmed it, so the same package is found again. */

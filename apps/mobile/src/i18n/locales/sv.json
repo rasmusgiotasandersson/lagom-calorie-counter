@@ -45,6 +45,7 @@
   "settings.carbs.hint": "Nordiska och EU-etiketter räknar kolhydrater utan fiber, nordamerikanska med fiber. Det ändrar bara hur kolhydrater visas, inte kalorierna.",
   "product.badge": "Produkt",
   "product.source.label": "Från etiketten · {{kcal}} kcal per 100 {{unit}}",
+  "product.source.web": "Från tillverkarens webbplats · {{kcal}} kcal per 100 {{unit}}",
   "product.source.off": "Från Open Food Facts · {{kcal}} kcal per 100 {{unit}}",
   "product.whole": "Hela förpackningen ({{amount}} {{unit}})",
   "product.which": "Vilken är det?",

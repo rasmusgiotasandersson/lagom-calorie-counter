@@ -1,6 +1,6 @@
 /** Turning a recipe link and screenshots into one reading request: the part of reading a recipe that needs no phone. */
 
-import type { Locale, RecipeReadResult, RecipeReader, RecipeReading } from '@scc/core';
+import type { Locale, ProductSearcher, RecipeReadResult, RecipeReader, RecipeReading } from '@scc/core';
 import { detailsOf, type PendingPhoto } from './pending-photo';
 import type { RecipePage } from './recipe-page';
 
@@ -39,6 +39,20 @@ async function makersValues(recipe: RecipeReading, url: string, reader: RecipeRe
   }
 }
 
+/** As above, searched for on the web when the maker's page did not give them; the site says whose product it is. */
+async function searchedValues(recipe: RecipeReading, url: string | undefined, searcher: ProductSearcher, locale: Locale, calls: Call[]): Promise<RecipeReading> {
+  try {
+    const site = /^https?:\/\/(?:www\.)?([^/?#]+)/i.exec(url ?? '')?.[1];
+    const r = await searcher.searchProduct({ name: site ? `${recipe.title} (${site})` : recipe.title, locale });
+    calls.push({ modelId: r.modelId, usage: r.usage });
+    if (!r.found) return recipe;
+    const servingGrams = r.found.servingGrams ?? recipe.servingGrams;
+    return { ...recipe, ingredients: [], nutrition: r.found.nutrition, ...(servingGrams ? { servingGrams } : {}) };
+  } catch {
+    return recipe;
+  }
+}
+
 /**
  * What the model reads: the page's text (when it could be fetched) and the screenshots, in the larger size small print
  * needs. Null means there was nothing to read or no recipe in it, so the screen offers screenshots. A page that cannot
@@ -49,6 +63,7 @@ export async function readRecipeFrom(
   reader: RecipeReader,
   pages: RecipePages,
   locale: Locale,
+  searcher?: ProductSearcher,
 ): Promise<{ readonly recipe: RecipeReading | null; readonly shots?: readonly number[]; readonly calls: readonly Call[] }> {
   const url = input.url?.trim();
   const page = url ? await pages.page(url) : null;
@@ -66,5 +81,6 @@ export async function readRecipeFrom(
   let recipe = result.recipe ?? null;
   const link = result.valuesLink === undefined ? undefined : links[result.valuesLink];
   if (recipe?.readyMade && !recipe.nutrition && link) recipe = await makersValues(recipe, link.url, reader, pages, locale, calls);
+  if (recipe?.readyMade && !recipe.nutrition && searcher) recipe = await searchedValues(recipe, url, searcher, locale, calls);
   return { recipe, shots: result.recipeImages ?? [], calls };
 }
