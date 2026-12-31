@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #82 The usual never overrides what was written, and shows itself (agent). → [plan](plans/82-the-usual-never-overrides-what-was-written.md)
+
 ## Next
 
 ## Waiting on
