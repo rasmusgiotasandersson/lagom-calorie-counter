@@ -205,6 +205,19 @@ export interface UsualMatcher {
   }>;
 }
 
+/**
+ * Whether the person's words for a food say something more than the item of theirs it was taken to be (another maker, a
+ * named product, a more exact kind). The words as given decide then, not the habit.
+ */
+export interface UsualJudge {
+  judgeUsual(request: { readonly said: string; readonly pairs: readonly { readonly usual: string }[] }): Promise<{
+    /** By position of the pair: the food as the words have it, when they say more than `usual` does. */
+    readonly more: readonly (string | undefined)[];
+    readonly modelId: string;
+    readonly usage: TokenUsage;
+  }>;
+}
+
 /** The kind of bread a name means, for a product or saved dish, which the database has no kind for; {} when not bread. */
 export interface BreadClassifier {
   classifyBread(request: { readonly name: string }): Promise<{ readonly bread: BreadKind; readonly modelId: string; readonly usage: TokenUsage }>;

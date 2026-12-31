@@ -431,6 +431,14 @@ export const source = {
     text: 'The model returned an error. Try again.',
     note: 'Error shown when the AI service answered with an unexpected error. Short, neutral. One or two lines.',
   },
+  'usual.badge': {
+    text: 'As usual',
+    note: 'Small badge on a food row: the app filled it in from what the person usually has.',
+  },
+  'usual.undo': {
+    text: 'Not my usual',
+    note: 'Button next to the "As usual" badge. Tapping it looks the food up from what the person wrote instead.',
+  },
   'item.name': {
     text: 'Food name',
     note: 'Placeholder in the text field where the user types or edits the name of one food item in a meal. Max 20 characters.',

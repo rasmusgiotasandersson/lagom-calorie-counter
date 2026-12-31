@@ -24,7 +24,7 @@ import { ingredientTotal } from './recipe-edit';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
 import { pickText } from './resolve';
 import type { Food, Locale, MealItem, Recipe } from './model';
-import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSearcher, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type UsualMatcher, type UsualName, type VisionModel } from './ports';
+import { earlierItems, type Earlier, type EarlierItem, type FoodDatabase, type FoodLinker, type FoodMatch, type ImageInput, type LabelReader, type LinkChoice, type NutrientEstimator, type ProductSearcher, type ProductSource, type RecallModel, type RecallRequest, type RecipeDecomposer, type RecipeFound, type RecipeReading, type RecognitionRequest, type RecognitionResult, type TokenUsage, type UsualJudge, type UsualMatcher, type UsualName, type VisionModel } from './ports';
 import { labelIsPlausible, labelPer100, packageAmount, packageLabel, productFromLabel, productFromStated, productName, rankProducts, sureProduct, type LabelReading, type PackageReading, type Product } from './products';
 import { suggestedItems, unitFor, type ModelProfile } from './suggest';
 import type { NutrientVector } from './nutrients';
@@ -35,6 +35,8 @@ export interface SuggestDeps {
   readonly linker?: FoodLinker;
   /** With it, a photo without words is read before what the person usually has is brought in. */
   readonly matcher?: UsualMatcher;
+  /** Asked whether the words say more than the item a repeat points at. */
+  readonly judge?: UsualJudge;
   /** The kind of bread of something the database has no kind for, so that the wrong bread is not copied from a habit. */
   readonly breadKindOf?: (name: string) => Promise<BreadKind | undefined>;
   readonly foods: FoodDatabase;
@@ -71,6 +73,8 @@ export interface SuggestedItem {
   /** Ingredients of a dish that matched no food; the recipe leaves them out until the user picks one. */
   readonly missing?: readonly { readonly name: string; readonly grams: number }[];
   readonly products?: readonly Product[];
+  /** Taken from what the person has had before: what the words or the photo call it without that. */
+  readonly usual?: string;
 }
 
 export interface MealSuggestion {
@@ -567,23 +571,28 @@ function repeated(deps: ResolveDeps, from: EarlierItem, item: MealItem, grams: n
 }
 
 /**
- * A food with a brand is a repeat only of that very product. The model named a chain's burger in full and in the same
- * answer marked it as the person's usual burger, which then went before the brand and nothing was looked up.
+ * The person's usual fills in what their words leave out and never overrides them. The model marks a repeat while also
+ * reading what was said (a chain's burger as "the usual burger"), so a repeat is asked about on its own unless the
+ * words are just its name. Without that answer, a brand whose product is not the item's name drops the repeat.
  */
-async function onlySameProduct(deps: ResolveDeps, recognition: RecognitionResult, before: readonly EarlierItem[]): Promise<RecognitionResult> {
-  if (!recognition.items.some((r) => r.pack?.brand && r.repeats !== undefined)) return recognition;
-  const own = (await deps.products?.own().catch(() => undefined)) ?? [];
-  const same = (from: EarlierItem, pack: PackageReading): boolean => {
-    if ([packageLabel(pack), pack.product].some((n) => nameWords(n) === nameWords(from.item.label))) return true;
-    const ref = from.item.ref;
-    const product = ref?.kind === 'food' ? own.find((p) => p.id === ref.foodId) : undefined;
-    return product !== undefined && sureProduct(rankProducts(pack, [product])) !== undefined;
-  };
-  const items = recognition.items.map((r) => {
+async function holdToWords(deps: ResolveDeps, recognition: RecognitionResult, before: readonly EarlierItem[], said: string | undefined, calls: ModelCall[]): Promise<RecognitionResult> {
+  const doubtful = recognition.items.flatMap((r, i) => {
     const from = r.repeats === undefined ? undefined : before[r.repeats - 1];
-    if (!r.pack?.brand || !from || same(from, r.pack)) return r;
+    // Only words that are the item's name and nothing else need no asking: what the reading says it would have called
+    // the food is no guide, having said plain "hamburger" for a chain's named one.
+    return !from || (said && nameWords(said) === nameWords(from.item.label)) ? [] : [{ i, usual: from.item.label }];
+  });
+  if (!doubtful.length) return recognition;
+  const answer = said ? await deps.judge?.judgeUsual({ said, pairs: doubtful }).catch(() => undefined) : undefined;
+  if (answer) calls.push({ purpose: 'link', modelId: answer.modelId, usage: answer.usage });
+  const items = recognition.items.map((r, i) => {
+    const at = doubtful.findIndex((d) => d.i === i);
+    const more = answer?.more[at];
+    const usual = doubtful[at]?.usual;
+    const branded = !!r.pack?.brand && ![r.pack.product, packageLabel(r.pack)].some((n) => usual && nameWords(n) === nameWords(usual));
+    if (at < 0 || (answer ? !more : !branded)) return r;
     const { repeats: _, ...rest } = r;
-    return rest;
+    return { ...rest, name: more ?? r.ownName ?? r.name };
   });
   return { ...recognition, items };
 }
@@ -591,8 +600,8 @@ async function onlySameProduct(deps: ResolveDeps, recognition: RecognitionResult
 async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier, recipe?: RecipeReading): Promise<MealSuggestion> {
   const note = userText?.trim();
   const before = earlierItems(earlier);
-  const recognition = await onlySameProduct(deps, answered, before);
-  const calls: ModelCall[] = [{ purpose, modelId: recognition.modelId, usage: recognition.usage }];
+  const calls: ModelCall[] = [{ purpose, modelId: answered.modelId, usage: answered.usage }];
+  const recognition = await holdToWords(deps, answered, before, note, calls);
   // Words and photos are two ways to say what was eaten; whether it is logged afterwards is the caller's to mark.
   const base = suggestedItems(recognition, deps.profile, deps.newId, { via: 'live', at: deps.now() });
   const recipes: Recipe[] = [];
@@ -684,7 +693,8 @@ async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult,
         const r = repeated(deps, from, item, grams);
         if (r) {
           if (r.recipe) recipes.push(r.recipe);
-          return { done: { item: r.item, kind, candidates: [] } };
+          // What it would have been read as, for the person to go back to.
+          return { done: { item: r.item, kind, candidates: [], usual: recognition.items[i]!.ownName || recognition.items[i]!.name } };
         }
         item = { ...item, label: from.item.label }; // never linked: look its name up like any other
       }

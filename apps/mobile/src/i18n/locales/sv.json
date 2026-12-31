@@ -101,6 +101,8 @@
   "error.network": "Det gick inte att nå modellen. Kontrollera din anslutning och försök igen.",
   "error.app": "Något gick fel i appen. Försök igen.",
   "error.server": "Modellen svarade med ett fel. Försök igen.",
+  "usual.badge": "Som vanligt",
+  "usual.undo": "Inte som vanligt",
   "item.name": "Livsmedlets namn",
   "item.chooseFood": "Välj livsmedel",
   "item.rematch": "Sök igen",

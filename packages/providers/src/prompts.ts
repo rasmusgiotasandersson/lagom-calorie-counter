@@ -648,6 +648,28 @@ export const MATCH_USUAL_SCHEMA = {
   },
 } as const;
 
+export const JUDGE_USUAL_SYSTEM_PROMPT = [
+  'A person wrote what they ate, for a nutrition-tracking app. The app took some foods in it to be things the person usually has, and you check each against their words. For each numbered usual thing give "number" and "said".',
+  '- said is "" when their words for that food mean that thing and add nothing to it: a shorter, looser, inflected, colloquial or nickname form ("bulle" for their kanelbulle), another everyday, slang, childish or playful word for the same food however unlike the usual name it looks ("fikabröd" or "snurra" for their kanelbulle), a fuller name they leave to the app, a reference back ("en till", "samma som igår"), or words that do not mention it apart from the usual thing.',
+  '- Otherwise their words say something the usual thing does not cover: another brand, chain, maker, shop or place, another kind or variety, or a named product or dish that is more than the plain food ("laxburgare från Sjöboden" is more than hamburgare, "kockens korv" more than korv). Then said is the food as their words name it, complete with that name, without the amount.',
+].join('\n');
+
+export const judgeUsualUserText = (said: string, pairs: readonly { readonly usual: string }[]): string =>
+  [`They wrote: ${said}`, 'Taken to be their usual:', ...pairs.map((p, i) => `${i + 1}. ${p.usual}`)].join('\n');
+
+export const JUDGE_USUAL_SCHEMA = {
+  name: 'usual_checks',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['checks'],
+    properties: {
+      checks: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['number', 'said'], properties: { number: { type: 'integer' }, said: { type: 'string' } } } },
+    },
+  },
+} as const;
+
 export function linkUserText(items: readonly { readonly name: string; readonly options: readonly string[]; readonly product?: 'package' | 'food' }[]): string {
   return items.map((it, i) => [`${i + 1}. ${it.name}${it.product === 'package' ? ' (package)' : it.product === 'food' ? ' (products)' : ''}`, ...it.options.map((o, k) => `   ${k + 1}: ${o}`)].join('\n')).join('\n');
 }

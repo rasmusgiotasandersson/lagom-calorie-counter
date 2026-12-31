@@ -245,3 +245,13 @@ describe('an item added by hand', () => {
     expect(s.items[0]!.baseGrams).toBe(5);
   });
 });
+
+describe('not the usual after all', () => {
+  it('takes the name read without it, once', () => {
+    const s = initialState([{ ...toEditItem(item('a', 100)), usual: 'ord' }]);
+    const next = editorReducer(s, { type: 'notUsual', id: 'a' });
+    expect(next.items[0]).toMatchObject({ item: { label: 'ord' }, touched: true });
+    expect(next.items[0]!.usual).toBeUndefined();
+    expect(editorReducer(next, { type: 'notUsual', id: 'a' })).toEqual(next);
+  });
+});

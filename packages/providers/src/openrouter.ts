@@ -12,7 +12,7 @@ import type { BreadKind,
   ActivityResult,
   DecompositionRequest,
   DecompositionResult,
-  FoodLinker, UsualMatcher, BreadClassifier,
+  FoodLinker, UsualJudge, UsualMatcher, BreadClassifier,
   ImageInput,
   Intensity,
   LabelReader,
@@ -86,6 +86,9 @@ import {
   itemSchema,
   BREAD_SCHEMA,
   BREAD_SYSTEM_PROMPT,
+  JUDGE_USUAL_SCHEMA,
+  JUDGE_USUAL_SYSTEM_PROMPT,
+  judgeUsualUserText,
   MATCH_USUAL_SCHEMA,
   MATCH_USUAL_SYSTEM_PROMPT,
   matchUsualUserText,
@@ -138,7 +141,7 @@ export function parseRecipeFound(json: unknown, pictures: number): RecipeFound |
   return shown.length || inText ? { pictures: shown, inText, words: str(r.eaten) ?? '' } : undefined;
 }
 
-export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, UsualMatcher, BreadClassifier, NutrientEstimator, ProductSearcher, PortionEstimator, WeekReviewer {
+export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeReader, RecallModel, LeftoversEstimator, AmountEstimator, ActivityReader, LabelReader, FoodLinker, UsualJudge, UsualMatcher, BreadClassifier, NutrientEstimator, ProductSearcher, PortionEstimator, WeekReviewer {
   readonly modelId: string;
   private readonly opts: OpenRouterOptions;
 
@@ -231,6 +234,22 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       BREAD_SCHEMA,
     );
     return { bread: isObj(json) && json.bread === true ? (parseBread(json) ?? {}) : {}, modelId, usage };
+  }
+
+  async judgeUsual(request: Parameters<UsualJudge['judgeUsual']>[0]): ReturnType<UsualJudge['judgeUsual']> {
+    const { json, modelId, usage } = await this.chat(
+      [
+        { role: 'system', content: JUDGE_USUAL_SYSTEM_PROMPT },
+        { role: 'user', content: judgeUsualUserText(request.said, request.pairs) },
+      ],
+      JUDGE_USUAL_SCHEMA,
+    );
+    const checks = isObj(json) && Array.isArray(json.checks) ? json.checks.filter(isObj) : [];
+    const more = request.pairs.map((_, i) => {
+      const said = checks.find((c) => c.number === i + 1)?.said;
+      return typeof said === 'string' && said.trim() ? said.trim() : undefined;
+    });
+    return { more, modelId, usage };
   }
 
   async matchUsual(request: Parameters<UsualMatcher['matchUsual']>[0]): ReturnType<UsualMatcher['matchUsual']> {

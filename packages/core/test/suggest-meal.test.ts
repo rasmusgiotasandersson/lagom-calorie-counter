@@ -769,3 +769,48 @@ describe('a brand in the words and a repeat', () => {
     expect(item.ref).toEqual({ kind: 'food', foodId: 'lmv:1' });
   });
 });
+
+describe('the words hold over the usual', () => {
+  const usualBalls = { item: { id: 'u', label: 'bollar', grams: 120, ref: { kind: 'food' as const, foodId: 'lmv:1' }, via: 'live' as const, loggedAt: 0 }, words: [], count: 3 };
+  const run = async (ownName: string, more: string | undefined) => {
+    const asked: string[] = [];
+    const s = await suggestFromRecall(
+      {
+        ...deps(),
+        judge: { judgeUsual: async ({ said }) => (asked.push(said), { modelId: 'j', usage, more: [more] }) },
+        recall: { recall: async () => ({ modelId: 'r', usage, items: [{ name: 'bollar', grams: 120, confidence: 1, kind: 'primitive' as const, amountFrom: 'words' as const, repeats: 1, ownName }] }) },
+      },
+      { text: ownName, images: [], locale: 'sv', hints: [], earlier: { now: 'today 12:00', meals: [], usual: [usualBalls] } },
+    );
+    return { row: s.items[0]!, asked };
+  };
+
+  it('drops the repeat when the words say more, and reads them', async () => {
+    const { row, asked } = await run('testbollar', 'testbollar');
+    expect(asked).toEqual(['testbollar']);
+    expect(row.item.label).toBe('testbollar');
+    expect(row.usual).toBeUndefined();
+  });
+
+  it('keeps it for another way of saying the same, and says where it came from', async () => {
+    const { row } = await run('bulle', undefined);
+    expect(row.item).toMatchObject({ label: 'bollar', ref: { kind: 'food', foodId: 'lmv:1' } });
+    expect(row.usual).toBe('bulle');
+  });
+
+  it('asks even when the reading calls the words by the usual name', async () => {
+    const s = await suggestFromRecall(
+      {
+        ...deps(),
+        judge: { judgeUsual: async () => ({ modelId: 'j', usage, more: ['testbollar'] }) },
+        recall: { recall: async () => ({ modelId: 'r', usage, items: [{ name: 'bollar', grams: 120, confidence: 1, kind: 'primitive' as const, amountFrom: 'words' as const, repeats: 1, ownName: 'bollar' }] }) },
+      },
+      { text: 'testbollar', images: [], locale: 'sv', hints: [], earlier: { now: 'today 12:00', meals: [], usual: [usualBalls] } },
+    );
+    expect(s.items[0]!.item.label).toBe('testbollar');
+  });
+
+  it('asks nothing when the words are the usual name', async () => {
+    expect((await run('bollar', 'x')).asked).toEqual([]);
+  });
+});
