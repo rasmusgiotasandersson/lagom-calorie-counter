@@ -5,6 +5,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #78 Search the web for a bought product's values (agent). → [plan](plans/78-search-the-web-for-a-products-values.md)
+- #79 Half a piece is counted as half (agent). → [plan](plans/79-half-a-piece-is-counted-as-half.md)
 
 ## Next
 
