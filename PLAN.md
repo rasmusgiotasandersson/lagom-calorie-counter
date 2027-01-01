@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #87 A label that gave no values is said so (agent). → [plan](plans/87-a-label-without-values-is-said-so.md)
+
 ## Next
 
 ## Waiting on
