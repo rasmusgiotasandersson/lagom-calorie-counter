@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { useTranslation } from 'react-i18next';
-import { addDays, correctedAmount, dayOf, pastAmounts, type AmountEstimate, type AmountRequest, type Lookup, type MealItem } from '@scc/core';
+import { addDays, amountsAgainstDishes, correctedAmount, dayOf, pastAmounts, type AmountEstimate, type AmountRequest, type Lookup, type MealItem } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { useData, useSecrets } from '../data';
 import { useToast } from '../components/Toast';
@@ -47,7 +47,8 @@ export function useSizing(state: EditorState, dispatch: Dispatch<EditorAction>, 
         const known = item.ref?.kind === 'food' && item.ref.foodId.startsWith('product:') && item.grams > 0 && item.grams !== 100 ? item.grams : undefined;
         return { name: item.label.trim(), ...(known ? { known } : {}) };
       });
-      const r = await model.estimateAmounts({ foods: asked, images, note: inputs.note, others, ...(dish ? { dish } : {}), locale: currentLocale() });
+      const answer = await model.estimateAmounts({ foods: asked, images, note: inputs.note, others, ...(dish ? { dish } : {}), locale: currentLocale() });
+      const r = amountsAgainstDishes(answer, others, DEFAULT_MODEL.gramsFactor);
       data.logUsage([{ purpose: 'amount', modelId: r.modelId, usage: r.usage, at: Date.now(), mode: 'byok' }]).catch(() => undefined);
       if (r.foods.every((f) => f.grams === undefined)) throw new Error('No amount in the answer');
       const today = dayOf(Date.now(), 0);

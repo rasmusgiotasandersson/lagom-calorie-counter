@@ -312,6 +312,37 @@ describe('stated nutrition', () => {
   });
 });
 
+describe('what the food is served in', () => {
+  const dish = { servedIn: 'bowl', scale: 'fork', widthCm: 12, depthCm: 6, fullness: 0.5, gramsPerMl: 1 };
+  const read = { widthCm: 12, depthCm: 6, fullness: 0.5, gramsPerMl: 1 };
+  const ask = async (json: object, run: (m: OpenRouterModel) => Promise<any>) => {
+    const seen: { body?: any } = {};
+    const result = await run(new OpenRouterModel({ apiKey: 'k', modelId: 'm', fetch: fakeFetch(200, { choices: [{ message: { content: JSON.stringify(json) } }] }, seen) }));
+    return { result, schema: seen.body.response_format.json_schema.schema, system: seen.body.messages[0].content as string };
+  };
+
+  it('is answered before the foods, which point at it', async () => {
+    const { result, schema } = await ask({ dishes: [dish], items: [{ name: 'a', dish: 1, grams: 10, kind: 'primitive' }, { name: 'b', dish: 0, grams: 10, kind: 'primitive' }] }, (m) => m.recognize({ image, locale: 'sv', hints: [], packages: true }));
+    expect(Object.keys(schema.properties)[0]).toBe('dishes');
+    expect(result.dishes).toEqual([read]);
+    expect(result.items.map((i: any) => i.dish)).toEqual([0, undefined]);
+  });
+
+  it('is asked for only with photos, and not for an ingredient of a dish', async () => {
+    const amounts = { dishes: [{ ...dish, others: [1, 7] }], foods: [{ food: 1, dish: 1, grams: 30 }], others: [] };
+    const foods = [{ name: 'a' }], others = [{ name: 'b', grams: 20 }];
+    const withPhoto = await ask(amounts, (m) => m.estimateAmounts({ foods, others, images: [image], locale: 'sv' }));
+    expect(withPhoto.result.dishes).toEqual([{ ...read, others: [0] }]);
+    expect(withPhoto.result.foods[0].dish).toBe(0);
+    for (const more of [{ images: [] }, { images: [image], dish: { name: 'c', grams: 100 } }]) {
+      const r = await ask(amounts, (m) => m.estimateAmounts({ foods, others, locale: 'sv', ...more }));
+      expect(r.schema.required).not.toContain('dishes');
+      expect(r.system).not.toContain('widthCm');
+    }
+    expect((await ask({ items: [] }, (m) => m.recall({ text: 'x', images: [], locale: 'sv', hints: [] }))).schema.required).not.toContain('dishes');
+  });
+});
+
 describe('the amounts of added foods', () => {
   it('asks about all of them at once, with the other foods and which of those the person set', () => {
     const text = amountUserText({ foods: [{ name: 'Flingor' }, { name: 'Yoghurt', known: 150 }], note: 'frukost', others: [{ name: 'Banan', grams: 50.4, set: true }], images: [] });

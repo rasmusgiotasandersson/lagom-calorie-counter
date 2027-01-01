@@ -31,6 +31,30 @@ const PACKAGE_RULES = [
   'Several photos show the same meal or the same package from different sides: never count anything twice. If the photos show only a label, list the product it belongs to.',
 ];
 
+const NUMBER = { type: 'number' } as const;
+const objects = (properties: Record<string, unknown>) => ({ type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } });
+
+/**
+ * Answered before any amount is, so that the amounts follow from the size of this bowl and not of a usual one: asked for
+ * grams alone, the model gives a small bowl a standard helping (plans/101). The code works
+ * the weight out from the measures (core/dishes.ts).
+ */
+export const DISHES_RULE = [
+  'dishes: answer this first, before any food. One entry for each thing that the food is in or on, once also when several photos show it (a plate, a bowl, a glass, a board, a hand); an empty list when the pictures show no served food, only a package, a screen or a text. Measure, do not assume: small bowls, side plates and saucers are common, and fill the picture just as well when photographed from close by.',
+  '- servedIn: what it is.',
+  '- scale: what else in the photo shows how large it is, and how large that thing is in reality: a hand (an adult\'s palm is about 8 cm across), a fork or spoon, a can, a food that has a known size. Not the dish itself, nor what is standard for one. "" when nothing does.',
+  '- widthCm: how wide it is across the rim, measured against that.',
+  '- depthCm: how deep it is inside, when its sides hold the food in, as a bowl, a cup or a glass does; 0 for a plate, a board, a hand or anything else the food lies on.',
+  '- fullness: how much of it is filled by the food that is eaten, without what the words say is left or shared: 1 is level with the rim, above 1 when it is heaped over it.',
+  '- gramsPerMl: how much one millilitre of its content weighs: 1 for what is moist or dense (a drink, soup, yoghurt, porridge, a stew, cut fruit), about 0.7 for boiled rice or pasta, 0.3 for breakfast cereal, 0.1 for loose leaves or popcorn; in between for a mixture.',
+].join('\n');
+
+/** On each food, so that its amount can be set against the dish it is in. */
+export const DISH_OF_RULE = '- dish: the number, from 1, of the entry in dishes that this food is in or on; 0 when it is in none of them.';
+
+const DISH_FIELDS = { servedIn: { type: 'string' }, scale: { type: 'string' }, widthCm: NUMBER, depthCm: NUMBER, fullness: NUMBER, gramsPerMl: NUMBER };
+const DISHES = objects(DISH_FIELDS);
+
 /** Values the person gives are data to keep, not something to estimate over. */
 export const STATED_RULES = [
   '- nutrition: the nutrition values the person gives for a food they ate, typed or pasted in their words, or shown in a screenshot of a web page, menu or app. One entry per such food; an empty list when none are given, which is usual. Copy the numbers; never estimate, calculate or recall one, and null for any not given.',
@@ -89,11 +113,14 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
   return [
     'You estimate the food in a photo for a nutrition-tracking app. The person is about to eat what is shown.',
     '',
+    DISHES_RULE,
+    '',
     'List each distinct food item that will be eaten. For each item give:',
     `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition (e.g. "boiled potatoes", "fried egg", "white rice, boiled").`,
     '  Name each food in the state it is eaten in. Pasta, rice, other grains and dried beans or lentils are eaten boiled: name them boiled (in Swedish "kokt").',
     '- grams: your best estimate of the edible weight of that item as served. Exclude plates, packaging and inedible parts such as bones or peel. Judge size from the plate, cutlery, hands and typical portions.',
     '- confidence: 0 to 1, how sure you are of both the identification and the weight.',
+    DISH_OF_RULE,
     '- kind: "primitive" for a single food that a food composition database lists directly (including simple prepared forms such as "boiled pasta"); "composite" for a mixed dish that should be broken into ingredients (e.g. lasagne, stew, a dressed salad, a sandwich).',
     '',
     'Include visible sauces, dressings, butter, oil and drinks. Do not split a composite dish into its ingredients yourself; that happens later. If there is no food in the photo, return an empty list.',
@@ -212,17 +239,19 @@ export const RECOGNITION_SCHEMA = {
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['mealName', 'items'],
+    required: ['dishes', 'mealName', 'items'],
     properties: {
+      dishes: DISHES,
       mealName: { type: 'string' },
       items: {
         type: 'array',
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['name', 'grams', 'confidence', 'kind'],
+          required: ['name', 'dish', 'grams', 'confidence', 'kind'],
           properties: {
             name: { type: 'string' },
+            dish: NUMBER,
             grams: { type: 'number' },
             confidence: { type: 'number' },
             kind: { type: 'string', enum: ['primitive', 'composite'] },
@@ -233,11 +262,12 @@ export const RECOGNITION_SCHEMA = {
   },
 } as const;
 
-export function recallSystemPrompt(locale: Locale): string {
+export function recallSystemPrompt(locale: Locale, withPhotos = false): string {
   const language = languageName(locale);
   return [
     'You turn what a person remembers eating or drinking into a list of foods for a nutrition-tracking app. They write in their own words and units, possibly with photos.',
     '',
+    ...(withPhotos ? [DISHES_RULE, ''] : []),
     'List each distinct food or drink. For each item give:',
     `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition.`,
     '  Name each food in the state it is eaten in. Pasta, rice, other grains and dried beans or lentils are eaten boiled: name them boiled (in Swedish "kokt") unless the person says the weight is dry or uncooked, and give the boiled weight.',
@@ -245,6 +275,7 @@ export function recallSystemPrompt(locale: Locale): string {
     `- ${ONE_PIECE_RULE}`,
     '- amountFrom: "stated" if the person gives the weight or volume itself (grams, decilitres and the like); "photo" if you judged the weight from a photo; otherwise "words" (pieces, cups, packs or a typical portion, whose weight you judged).',
     '- confidence: 0 to 1, how sure you are of both the food and the weight.',
+    ...(withPhotos ? [DISH_OF_RULE] : []),
     '- kind: "primitive" for a single food that a food composition database lists directly; "composite" for a mixed dish that should be broken into ingredients.',
     '',
     'Include only what the person says they ate or drank. A photo illustrates the text; do not add foods from it that the text excludes. If there is no text, list the food in the photos. Do not split a composite dish into its ingredients. If nothing was eaten, return an empty list.',
@@ -289,8 +320,9 @@ const RECIPE_FOUND = {
   properties: { pictures: { type: 'array', items: { type: 'integer' } }, inText: { type: 'boolean' }, eaten: { type: 'string' } },
 };
 
-export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean; readonly findRecipe?: boolean; readonly refersBack?: boolean }) {
-  const base = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
+export function itemSchema(name: string, add: { readonly amountFrom?: boolean; readonly packages?: boolean; readonly repeats?: boolean; readonly findRecipe?: boolean; readonly refersBack?: boolean; readonly dishes?: boolean }) {
+  const { name: itemName, dish, ...rest } = RECOGNITION_SCHEMA.schema.properties.items.items.properties;
+  const base = { name: itemName, ...(add.dishes ? { dish } : {}), ...rest };
   const properties = {
     ...base,
     ...(add.amountFrom ? { amountFrom: { type: 'string', enum: ['photo', 'words', 'stated'] } } : {}),
@@ -309,8 +341,8 @@ export function itemSchema(name: string, add: { readonly amountFrom?: boolean; r
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['mealName', 'items', 'nutrition', ...(add.findRecipe ? ['recipe'] : []), ...(add.refersBack ? ['refersBack'] : [])],
-      properties: { mealName: { type: 'string' }, items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED, ...(add.findRecipe ? { recipe: RECIPE_FOUND } : {}), ...(add.refersBack ? { refersBack: { type: 'boolean' } } : {}) },
+      required: [...(add.dishes ? ['dishes'] : []), 'mealName', 'items', 'nutrition', ...(add.findRecipe ? ['recipe'] : []), ...(add.refersBack ? ['refersBack'] : [])],
+      properties: { ...(add.dishes ? { dishes: DISHES } : {}), mealName: { type: 'string' }, items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } }, nutrition: STATED, ...(add.findRecipe ? { recipe: RECIPE_FOUND } : {}), ...(add.refersBack ? { refersBack: { type: 'boolean' } } : {}) },
     },
   };
 }
@@ -376,22 +408,23 @@ export function amountUserText(request: Omit<AmountRequest, 'images' | 'locale'>
   ].join('\n');
 }
 
-const NUMBER = { type: 'number' } as const;
-const objects = (properties: Record<string, unknown>) => ({ type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } });
+/** With photos, what the food is in is answered first. Not for an ingredient, which is a part of what is in the dish. */
+export const amountSystemPrompt = (withPhotos: boolean): string => (withPhotos ? AMOUNT_SYSTEM_PROMPT.replace('\nfoods:', () => `\n${DISHES_RULE}\n- others: the numbers of the meal's other foods that are in it; an empty list when there are none.\nfoods:`).replace('\n- grams:', () => `\n${DISH_OF_RULE}\n- grams:`) : AMOUNT_SYSTEM_PROMPT);
 
-export const AMOUNT_SCHEMA = {
+export const amountSchema = (withPhotos: boolean) => ({
   name: 'amounts',
   strict: true,
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['foods', 'others'],
+    required: [...(withPhotos ? ['dishes'] : []), 'foods', 'others'],
     properties: {
-      foods: objects({ food: NUMBER, grams: NUMBER, stated: { type: 'boolean' }, pieces: NUMBER, portionGrams: NUMBER, replaces: NUMBER }),
+      ...(withPhotos ? { dishes: objects({ ...DISH_FIELDS, others: { type: 'array', items: NUMBER } }) } : {}),
+      foods: objects({ food: NUMBER, ...(withPhotos ? { dish: NUMBER } : {}), grams: NUMBER, stated: { type: 'boolean' }, pieces: NUMBER, portionGrams: NUMBER, replaces: NUMBER }),
       others: objects({ other: NUMBER, grams: NUMBER }),
     },
   },
-} as const;
+});
 
 export const LEFTOVERS_SYSTEM_PROMPT = [
   'You estimate what a person left uneaten, for a nutrition-tracking app. You get a numbered list of the foods that were served and a photo of what remains.',

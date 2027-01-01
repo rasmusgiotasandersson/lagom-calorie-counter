@@ -19,6 +19,7 @@
 
 import { otherBread, type BreadKind } from './bread';
 import { learnedFactor, nameWords, type PastAmount } from './amounts';
+import { againstDishes } from './dishes';
 import { dryForCooked, foodMatchScore } from './food-match';
 import { ingredientTotal } from './recipe-edit';
 import { AUTO_MATCH_THRESHOLD, nameMatchScore } from './match';
@@ -681,7 +682,7 @@ async function resolveSuggestion(given: ResolveDeps, answered: RecognitionResult
   const note = userText?.trim();
   const before = earlierItems(earlier);
   const calls: ModelCall[] = [{ purpose, modelId: answered.modelId, usage: answered.usage }];
-  const held = await holdToWords(given, answered, before, note, calls);
+  const held = await holdToWords(given, againstDishes(answered, given.profile.gramsFactor), before, note, calls);
   const { recognition, turnedDown } = await confirmUsuals(given, held.recognition, before, note, held.pointedBack);
   const deps = without(given, turnedDown);
   // Words and photos are two ways to say what was eaten; whether it is logged afterwards is the caller's to mark.

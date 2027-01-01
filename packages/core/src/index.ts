@@ -17,6 +17,7 @@ export * from './budget';
 export * from './calibration';
 export * from './leftovers';
 export * from './amounts';
+export * from './dishes';
 export * from './plan';
 export * from './week-review';
 export * from './nutrient-rows';

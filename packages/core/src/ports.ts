@@ -12,6 +12,18 @@ import type { ActivityFields } from './profile';
 export type AmountFrom = 'photo' | 'words' | 'stated';
 
 /** One item the vision model sees in a photo. */
+/** What food is served in, as measured from the photo. */
+export interface ServingDish {
+  readonly widthCm: number;
+  /** 0 when its sides hold nothing in: a plate, a board. */
+  readonly depthCm: number;
+  /** 1 is level with the rim. */
+  readonly fullness: number;
+  readonly gramsPerMl: number;
+  /** Of added foods: the positions in the request's `others` of those that are in it. */
+  readonly others?: readonly number[];
+}
+
 export interface RecognizedItem {
   /** In the requested locale. */
   readonly name: string;
@@ -41,6 +53,8 @@ export interface RecognizedItem {
   readonly ownName?: string;
   /** Of bread: its kind as the words or the photo give it. */
   readonly bread?: BreadKind;
+  /** The position in `dishes` of what it is served in. */
+  readonly dish?: number;
   /** Nutrition values the user gave for it. They are logged as they stand, in place of any database food or estimate. */
   readonly stated?: StatedNutrition;
 }
@@ -148,6 +162,7 @@ export interface RecognitionResult {
   /** With `separate` and a note: the words point back to something eaten before, which only the earlier meals tell. */
   readonly refersBack?: boolean;
   readonly items: readonly RecognizedItem[];
+  readonly dishes?: readonly ServingDish[];
   /** What the meal as a whole is called; absent for a single item. */
   readonly title?: string;
   /** Only when asked for (`findRecipe`) and there is one. */
@@ -415,6 +430,8 @@ export interface AmountEstimate {
   readonly portion?: number;
   /** The position in `others` of the same food under a vaguer name, whose place it takes. */
   readonly replaces?: number;
+  /** The position in `dishes` of what it is served in. */
+  readonly dish?: number;
 }
 
 export interface AmountResult {
@@ -422,6 +439,7 @@ export interface AmountResult {
   readonly foods: readonly AmountEstimate[];
   /** New raw estimates for others, by position. */
   readonly others: readonly { readonly index: number; readonly grams: number }[];
+  readonly dishes?: readonly ServingDish[];
   readonly modelId: string;
   readonly usage: TokenUsage;
 }

@@ -42,6 +42,7 @@ import type { BreadKind,
   RecognitionRequest,
   RecognitionResult,
   RecognizedItem,
+  ServingDish,
   StatedNutrition,
   TokenUsage,
   VisionModel,
@@ -64,8 +65,8 @@ import {
   LINK_SCHEMA,
   LINK_SYSTEM_PROMPT,
   linkUserText,
-  AMOUNT_SCHEMA,
-  AMOUNT_SYSTEM_PROMPT,
+  amountSchema,
+  amountSystemPrompt,
   amountUserText,
   LEFTOVERS_SCHEMA,
   LEFTOVERS_SYSTEM_PROMPT,
@@ -166,11 +167,11 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
           ],
         },
       ],
-      note || request.packages || earlier || request.findRecipe ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true, refersBack: request.separate === true && note !== undefined }) : RECOGNITION_SCHEMA,
+      note || request.packages || earlier || request.findRecipe ? itemSchema(note ? 'noted_food_recognition' : 'food_recognition', { dishes: true, amountFrom: note !== undefined, packages: request.packages === true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true, refersBack: request.separate === true && note !== undefined }) : RECOGNITION_SCHEMA,
     );
     const recipeFound = request.findRecipe ? parseRecipeFound(json, 1 + (request.more?.length ?? 0)) : undefined;
     const refersBack = isObj(json) && json.refersBack === true;
-    return { items: parseRecognition(json, earlier), ...(refersBack ? { refersBack } : {}), ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
+    return { items: parseRecognition(json, earlier), ...parseDishes(json), ...(refersBack ? { refersBack } : {}), ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
   }
 
   async decompose(request: DecompositionRequest): Promise<DecompositionResult> {
@@ -295,10 +296,10 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     const earlier = hasEarlier(request.earlier, request.text.trim() !== '') ? request.earlier : undefined;
     const { json, modelId, usage } = await this.chat(
       [
-        { role: 'system', content: [recallSystemPrompt(request.locale), ...(request.findRecipe ? [FIND_RECIPE_RULE] : [])].join('\n') },
+        { role: 'system', content: [recallSystemPrompt(request.locale, request.images.length > 0), ...(request.findRecipe ? [FIND_RECIPE_RULE] : [])].join('\n') },
         { role: 'user', content: [{ type: 'text', text: recallUserText(request.text, request.hints, earlier, request.recipeTitle, request.recipeWhole, request.images.length) }, ...(request.findRecipe && request.images.length > 1 ? numberedParts(request.images) : request.images.map(imagePart))] },
       ],
-      itemSchema('food_recall', { amountFrom: true, packages: true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true }),
+      itemSchema('food_recall', { dishes: request.images.length > 0, amountFrom: true, packages: true, repeats: earlier !== undefined, findRecipe: request.findRecipe === true }),
     );
     // Without photos no weight can come from one, whatever the model says: it judged it from the words.
     const items = parseRecognition(json, earlier).map((i): RecognizedItem => {
@@ -306,7 +307,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       return { ...(request.images.length ? i : withStatedSize(i, request.text)), amountFrom: from };
     });
     const recipeFound = request.findRecipe ? parseRecipeFound(json, request.images.length) : undefined;
-    return { items, ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
+    return { items, ...(request.images.length ? parseDishes(json) : {}), ...parseMealName(json), ...(recipeFound ? { recipeFound } : {}), modelId, usage };
   }
 
   async readLabel(request: { readonly images: readonly ImageInput[]; readonly locale: Locale }): Promise<LabelResult> {
@@ -321,12 +322,13 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
   }
 
   async estimateAmounts(request: AmountRequest): Promise<AmountResult> {
+    const dishes = request.images.length > 0 && !request.dish;
     const { json, modelId, usage } = await this.chat(
       [
-        { role: 'system', content: AMOUNT_SYSTEM_PROMPT },
+        { role: 'system', content: amountSystemPrompt(dishes) },
         { role: 'user', content: [{ type: 'text', text: amountUserText(request) }, ...request.images.map(imagePart)] },
       ],
-      AMOUNT_SCHEMA,
+      amountSchema(dishes),
     );
     return { ...parseAmounts(json, request.foods.length, request.others), modelId, usage };
   }
@@ -451,11 +453,28 @@ export function parseRecognition(json: unknown, earlier?: Earlier): RecognizedIt
       ...repeatOf(it.repeats, labels),
       ...(str(it.ownName) ? { ownName: str(it.ownName)! } : {}),
       ...(parseBread(it) ? { bread: parseBread(it)! } : {}),
+      ...dishOf(it.dish),
       ...parsePackage(it),
       ...(stated.has(i + 1) ? { stated: stated.get(i + 1)! } : {}),
     });
   }
   return out;
+}
+
+/** The model counts dishes from 1, and says 0 for none. */
+const dishOf = (v: unknown): { dish: number } | object => (finite(v) && Number.isInteger(v) && v >= 1 ? { dish: v - 1 } : {});
+
+/** Every entry is kept, since foods point at them by position; one without measures weighs nothing (core/dishes.ts). */
+export function parseDishes(json: unknown, others = 0): { dishes: ServingDish[] } | object {
+  if (!isObj(json) || !Array.isArray(json.dishes) || !json.dishes.length) return {};
+  const number = (v: unknown) => (finite(v) ? v : 0);
+  return {
+    dishes: json.dishes.map((d: unknown): ServingDish => {
+      const o = isObj(d) ? d : {};
+      const within = Array.isArray(o.others) ? o.others.filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= others).map((n) => n - 1) : [];
+      return { widthCm: number(o.widthCm), depthCm: number(o.depthCm), fullness: number(o.fullness), gramsPerMl: number(o.gramsPerMl), ...(within.length ? { others: within } : {}) };
+    }),
+  };
 }
 
 /** The label the model gave, as the earlier item's number from 1; unknown labels count as none. */
@@ -644,7 +663,7 @@ export function parseLinks(json: unknown, optionCounts: readonly number[]): { op
   return out;
 }
 
-export function parseAmounts(json: unknown, count: number, others: AmountRequest['others']): Pick<AmountResult, 'foods' | 'others'> {
+export function parseAmounts(json: unknown, count: number, others: AmountRequest['others']): Pick<AmountResult, 'foods' | 'others' | 'dishes'> {
   if (!isObj(json) || !Array.isArray(json.foods)) throw new ProviderError('Amount output has no foods array');
   const index = (v: unknown, length: number) => (finite(v) && Number.isInteger(v) && v >= 1 && v <= length ? v - 1 : undefined);
   const grams = (v: unknown) => (finite(v) && v > 0 && v <= 5000 ? v : undefined);
@@ -660,7 +679,7 @@ export function parseAmounts(json: unknown, count: number, others: AmountRequest
     // Two added foods cannot take one place.
     const replaces = at !== undefined && !replaced.has(at) ? at : undefined;
     if (replaces !== undefined) replaced.add(replaces);
-    foods[i] = { ...(weight !== undefined ? { grams: weight } : {}), stated: f.stated === true, ...(pieces ? { pieces } : {}), ...(portion ? { portion } : {}), ...(replaces !== undefined ? { replaces } : {}) };
+    foods[i] = { ...(weight !== undefined ? { grams: weight } : {}), stated: f.stated === true, ...(pieces ? { pieces } : {}), ...(portion ? { portion } : {}), ...(replaces !== undefined ? { replaces } : {}), ...dishOf(f.dish) };
   }
   const changed = (Array.isArray(json.others) ? json.others : []).flatMap((o: unknown) => {
     if (!isObj(o)) return [];
@@ -668,7 +687,7 @@ export function parseAmounts(json: unknown, count: number, others: AmountRequest
     const weight = grams(o.grams);
     return i === undefined || weight === undefined || others[i]!.set || replaced.has(i) ? [] : [{ index: i, grams: weight }];
   });
-  return { foods, others: changed };
+  return { foods, others: changed, ...parseDishes(json, others.length) };
 }
 
 /** Grams left by position; an item the model does not mention counts as eaten. */
