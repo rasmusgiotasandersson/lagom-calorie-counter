@@ -28,8 +28,6 @@ export interface EditItem {
   readonly unsized?: boolean;
   /** The person set the amount, so the model leaves it. */
   readonly amountSet?: boolean;
-  /** Taken from what the person usually has: what it is read as without that, while the row is still that item. */
-  readonly usual?: string;
   /** Why the photographed label of its package gave no values. */
   readonly labelGap?: SuggestedItem['labelGap'];
 }
@@ -55,7 +53,6 @@ export type EditorAction =
   | { type: 'setPiece'; id: string; grams: number }
   | { type: 'remove'; id: string }
   /** Not the usual after all: the row takes the name read without it, to be resolved for that. */
-  | { type: 'notUsual'; id: string }
   | { type: 'setTitle'; title: string }
   /** Change how many of the whole meal it is: every item's amount changes by the same factor. */
   | { type: 'scaleMeal'; portions: number }
@@ -123,12 +120,6 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case 'setLabel':
       return update(state, action.id, (e) => ({ ...e, item: { ...e.item, label: action.label } }));
-    case 'notUsual':
-      return update(state, action.id, (e) => {
-        if (!e.usual) return e;
-        const { usual, ...rest } = e;
-        return { ...rest, touched: true, item: { ...e.item, label: usual } };
-      });
     case 'setGrams':
       // Where no unit is known, the grams typed become it, so that − and + step by them. A known one (a piece, a
       // portion) keeps its weight and the count follows.
@@ -188,7 +179,7 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     case 'link':
       return update(state, action.id, (e) => {
         const label = action.label ?? e.item.label;
-        const { pieceSet: _, usual: _usual, ...rest } = e;
+        const { pieceSet: _, ...rest } = e;
         return { ...rest, touched: true, chosen: true, item: { ...e.item, label, ref: action.ref }, matchedLabel: label, kind: action.ref.kind === 'recipe' ? 'composite' : 'primitive' };
       });
     case 'relinked':

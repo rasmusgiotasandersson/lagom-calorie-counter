@@ -13,3 +13,7 @@ The app never takes a food from what the person had before without asking. While
 ## How it is checked
 
 Core tests on made-up figures, typecheck, and the check for "pointed back" against the real model.
+
+## Outcome
+
+Done 2027-01-01 as planned. The question is a step of the core's resolving (`confirmUsual`), after the words have had their say and before anything is taken from the earlier food, so a no costs no second estimate. The amount stays the one estimated. Whether the words point back is a new field in the answer that already checks them; the real model was right on 20 of 20 (about $0.004), and the two new translations were corrected by the review ($0.012). The box has not been seen on a phone.

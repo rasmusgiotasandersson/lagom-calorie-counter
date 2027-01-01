@@ -103,7 +103,7 @@ export function mergeRecognized(state: EditorState, items: MealSuggestion['items
     const loggedAt = before?.item.loggedAt ?? (Number.isFinite(earliest) ? earliest : s.item.loggedAt);
     const item: MealItem = { ...s.item, loggedAt };
     const made = toEditItem(before && before.item.servedGrams !== undefined ? withEatenShare({ ...item, servedGrams: item.grams }, before.share) : item, s.kind);
-    const e: EditItem = { ...made, ...(s.usual ? { usual: s.usual } : {}), ...(s.labelGap ? { labelGap: s.labelGap } : {}) };
+    const e: EditItem = { ...made, ...(s.labelGap ? { labelGap: s.labelGap } : {}) };
     if (!before) fresh.add(e);
     return e;
   });

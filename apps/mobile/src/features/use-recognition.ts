@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from 'react';
 import { Keyboard } from 'react-native';
-import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestFromRecipe, suggestMeal, suggestNamed, type BreadKind, type Locale, type MealSuggestion } from '@scc/core';
+import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestFromRecipe, suggestMeal, suggestNamed, type BreadKind, type Locale, type MealSuggestion, type UsualQuestion } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
@@ -76,15 +76,15 @@ export function useRelink(): (item: { readonly name: string; readonly grams: num
 }
 
 /** `editing` is the saved meal being recognized again, which its own words must not refer back to. */
-export function useRecognize(): (source: MealSource, settled?: readonly string[], editing?: string, findRecipe?: boolean) => Promise<MealSuggestion> {
+export function useRecognize(): (source: MealSource, confirmUsual: (q: UsualQuestion) => Promise<boolean>, settled?: readonly string[], editing?: string, findRecipe?: boolean) => Promise<MealSuggestion> {
   const data = useData();
   const secrets = useSecrets();
   return useCallback(
-    async (source, settled = [], editing, findRecipe = false) => {
+    async (source, confirmUsual, settled = [], editing, findRecipe = false) => {
       const apiKey = await secrets.getApiKey();
       if (!apiKey) throw new NoApiKeyError();
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
-      const deps = resolveDeps(data, model);
+      const deps = { ...resolveDeps(data, model), confirmUsual };
       const help = { details: detailsOf(source.photos.filter((p) => !p.recipeShot)), ...(source.barcode ? { barcode: source.barcode } : {}) };
       const locale = currentLocale();
       const note = noteFor(source, settled);
@@ -138,6 +138,8 @@ export interface MealInputs {
   readonly changed: boolean;
   readonly busy: boolean;
   readonly reading: boolean;
+  /** A food that may be one they had before, waiting for their word; estimating goes on with the answer. */
+  readonly question: (UsualQuestion & { readonly answer: (yes: boolean) => void }) | null;
   readonly error: SuggestErrorKind | null;
   /** The last answer found no food, so the meal was left as it was. */
   readonly foundNothing: boolean;
@@ -179,6 +181,24 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
   const [foundNothing, setFoundNothing] = useState(false);
   const [recipeProblem, setRecipeProblem] = useState<'link' | 'shots' | null>(null);
   const running = useRef(false);
+  const [question, setQuestion] = useState<MealInputs['question']>(null);
+  /** What they answered for this meal, so that estimating it again asks nothing twice. */
+  const answers = useRef(new Map<string, boolean>());
+  const confirmUsual = (q: UsualQuestion): Promise<boolean> => {
+    const asked = `${q.usual}\n${q.read}`.toLocaleLowerCase();
+    const before = answers.current.get(asked);
+    if (before !== undefined) return Promise.resolve(before);
+    return new Promise((resolve) =>
+      setQuestion({
+        ...q,
+        answer: (yes) => {
+          answers.current.set(asked, yes);
+          setQuestion(null);
+          resolve(yes);
+        },
+      }),
+    );
+  };
   // The editor as it is when the answer arrives, not when the call started.
   const latest = useRef(state);
   useEffect(() => {
@@ -227,7 +247,7 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
         setPhotos(shown);
         return true;
       };
-      const ask = (findRecipe = false) => recognize(source(), settledOf(state, fixed), editing, findRecipe);
+      const ask = (findRecipe = false) => recognize(source(), confirmUsual, settledOf(state, fixed), editing, findRecipe);
       // Nothing is estimated from a linked recipe that could not be read; screenshots are offered instead.
       if (url && !recipe && !(await read({ url, shots: shown }))) return setRecipeProblem(photos.length ? 'shots' : 'link');
       // Without a link, the call that reads the meal also says whether there is a recipe among what was given.
@@ -292,6 +312,7 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
     changed,
     busy,
     reading,
+    question,
     error,
     foundNothing,
     recipeProblem,

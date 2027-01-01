@@ -249,7 +249,8 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       const said = checks.find((c) => c.number === i + 1)?.said;
       return typeof said === 'string' && said.trim() ? said.trim() : undefined;
     });
-    return { more, modelId, usage };
+    const back = request.pairs.map((_, i) => checks.find((c) => c.number === i + 1)?.back === true);
+    return { more, back, modelId, usage };
   }
 
   async matchUsual(request: Parameters<UsualMatcher['matchUsual']>[0]): ReturnType<UsualMatcher['matchUsual']> {

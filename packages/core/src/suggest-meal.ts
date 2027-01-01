@@ -51,10 +51,20 @@ export interface SuggestDeps {
   readonly estimator?: NutrientEstimator;
   /** Foods the user chose for names before, and estimates made for them, in the user's language. */
   readonly choices?: (locale: Locale) => Promise<readonly LinkChoice[]>;
+  /**
+   * Asks the person whether a food is one they had before (`usual`), which the app read as `read`. Nothing of theirs is
+   * used for a food without a yes. Left out (tests, measurements), it is used unasked.
+   */
+  readonly confirmUsual?: (question: UsualQuestion) => Promise<boolean>;
   /** Items the user photographed before, newest first: their corrections teach each food's amounts. */
   readonly pastAmounts?: () => Promise<readonly PastAmount[]>;
   readonly newId: () => string;
   readonly now: () => number;
+}
+
+export interface UsualQuestion {
+  readonly usual: string;
+  readonly read: string;
 }
 
 export interface ModelCall {
@@ -73,8 +83,6 @@ export interface SuggestedItem {
   /** Ingredients of a dish that matched no food; the recipe leaves them out until the user picks one. */
   readonly missing?: readonly { readonly name: string; readonly grams: number }[];
   readonly products?: readonly Product[];
-  /** Taken from what the person has had before: what the words or the photo call it without that. */
-  readonly usual?: string;
   /** For a package whose label was photographed and gave no values: why, so the person is not asked for that photo again. */
   readonly labelGap?: LabelGap;
 }
@@ -601,14 +609,14 @@ function repeated(deps: ResolveDeps, from: EarlierItem, item: MealItem, grams: n
  * reading what was said (a chain's burger as "the usual burger"), so a repeat is asked about on its own unless the
  * words are just its name. Without that answer, a brand whose product is not the item's name drops the repeat.
  */
-async function holdToWords(deps: ResolveDeps, recognition: RecognitionResult, before: readonly EarlierItem[], said: string | undefined, calls: ModelCall[]): Promise<RecognitionResult> {
+async function holdToWords(deps: ResolveDeps, recognition: RecognitionResult, before: readonly EarlierItem[], said: string | undefined, calls: ModelCall[]): Promise<{ recognition: RecognitionResult; pointedBack: ReadonlySet<number> }> {
   const doubtful = recognition.items.flatMap((r, i) => {
     const from = r.repeats === undefined ? undefined : before[r.repeats - 1];
     // Only words that are the item's name and nothing else need no asking: what the reading says it would have called
     // the food is no guide, having said plain "hamburger" for a chain's named one.
     return !from || (said && nameWords(said) === nameWords(from.item.label)) ? [] : [{ i, usual: from.item.label }];
   });
-  if (!doubtful.length) return recognition;
+  if (!doubtful.length) return { recognition, pointedBack: new Set() };
   const answer = said ? await deps.judge?.judgeUsual({ said, pairs: doubtful }).catch(() => undefined) : undefined;
   if (answer) calls.push({ purpose: 'link', modelId: answer.modelId, usage: answer.usage });
   const items = recognition.items.map((r, i) => {
@@ -620,14 +628,62 @@ async function holdToWords(deps: ResolveDeps, recognition: RecognitionResult, be
     const { repeats: _, ...rest } = r;
     return { ...rest, name: more ?? r.ownName ?? r.name };
   });
-  return { ...recognition, items };
+  const pointedBack = new Set(doubtful.flatMap((d, at) => (answer?.back[at] && !answer.more[at] ? [d.i] : [])));
+  return { recognition: { ...recognition, items }, pointedBack };
 }
 
-async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier, recipe?: RecipeReading): Promise<MealSuggestion> {
+/** Whether `name` stands in the words as it is. */
+const written = (said: string, name: string): boolean => {
+  const spaced = (t: string) => ` ${t.toLocaleLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean).join(' ')} `;
+  return spaced(said).includes(spaced(name));
+};
+
+/** What was turned down, so that no other way of remembering brings it back. */
+interface TurnedDown {
+  readonly foods: ReadonlySet<string>;
+  readonly dishes: ReadonlySet<string>;
+}
+
+/**
+ * Asks about each food taken to be an earlier one, one at a time, unless the person wrote its name or pointed back to it
+ * themselves. A no leaves the food as it would be read had they never had it.
+ */
+async function confirmUsuals(deps: ResolveDeps, recognition: RecognitionResult, before: readonly EarlierItem[], said: string | undefined, pointedBack: ReadonlySet<number>): Promise<{ recognition: RecognitionResult; turnedDown: TurnedDown }> {
+  const foods = new Set<string>();
+  const dishes = new Set<string>();
+  const items = [...recognition.items];
+  for (const [i, r] of items.entries()) {
+    const from = r.repeats === undefined ? undefined : before[r.repeats - 1];
+    if (!deps.confirmUsual || !from || pointedBack.has(i) || (said && written(said, from.item.label))) continue;
+    // The usual of another kind of bread is refused without asking.
+    if (r.bread && otherBread(r.bread, await kindOf(deps, from))) continue;
+    const read = r.ownName || r.name;
+    if (await deps.confirmUsual({ usual: from.item.label, read })) continue;
+    const { repeats: _, ...rest } = r;
+    items[i] = { ...rest, name: read };
+    if (from.item.ref?.kind === 'food') foods.add(from.item.ref.foodId);
+    if (from.recipe) dishes.add(nameWords(from.recipe.name));
+  }
+  return { recognition: { ...recognition, items }, turnedDown: { foods, dishes } };
+}
+
+/** The lookups without what was turned down: a remembered name or a saved dish would otherwise bring it straight back. */
+const without = (deps: ResolveDeps, { foods, dishes }: TurnedDown): ResolveDeps => {
+  const { choices, ownRecipe } = deps;
+  return {
+    ...deps,
+    ...(choices ? { choices: async (locale: Locale) => (await choices(locale)).filter((c) => !foods.has(c.foodId)) } : {}),
+    ...(ownRecipe ? { ownRecipe: async (name: string) => (dishes.has(nameWords(name)) ? undefined : ownRecipe(name)) } : {}),
+  };
+};
+
+async function resolveSuggestion(given: ResolveDeps, answered: RecognitionResult, locale: Locale, purpose: 'recognize' | 'recall', userText: string | undefined, help: PackageHelp, earlier?: Earlier, recipe?: RecipeReading): Promise<MealSuggestion> {
   const note = userText?.trim();
   const before = earlierItems(earlier);
   const calls: ModelCall[] = [{ purpose, modelId: answered.modelId, usage: answered.usage }];
-  const recognition = await holdToWords(deps, answered, before, note, calls);
+  const held = await holdToWords(given, answered, before, note, calls);
+  const { recognition, turnedDown } = await confirmUsuals(given, held.recognition, before, note, held.pointedBack);
+  const deps = without(given, turnedDown);
   // Words and photos are two ways to say what was eaten; whether it is logged afterwards is the caller's to mark.
   const base = suggestedItems(recognition, deps.profile, deps.newId, { via: 'live', at: deps.now() });
   const recipes: Recipe[] = [];
@@ -670,7 +726,7 @@ async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult,
   let recipeAt: number | undefined;
 
   // The user's own products made from labels and given values: found again by name, packaged or not.
-  const labelled = (await deps.products?.own().catch(() => undefined))?.filter((p) => p.source === 'label' || p.source === 'web') ?? [];
+  const labelled = (await deps.products?.own().catch(() => undefined))?.filter((p) => (p.source === 'label' || p.source === 'web') && !turnedDown.foods.has(p.id)) ?? [];
   const namedAs = (name: string) => labelled.find((p) => nameWords(productName(p)) === nameWords(name));
   const stated = new Map<number, number>();
   let searches = 0;
@@ -719,8 +775,7 @@ async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult,
         const r = repeated(deps, from, item, grams);
         if (r) {
           if (r.recipe) recipes.push(r.recipe);
-          // What it would have been read as, for the person to go back to.
-          return { done: { item: r.item, kind, candidates: [], usual: recognition.items[i]!.ownName || recognition.items[i]!.name } };
+          return { done: { item: r.item, kind, candidates: [] } };
         }
         item = { ...item, label: from.item.label }; // never linked: look its name up like any other
       }

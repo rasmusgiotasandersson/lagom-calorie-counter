@@ -146,14 +146,6 @@ export function MealEditor({ state, dispatch, lookup, foods, newId, onFoodPicked
           dispatch={dispatch}
           products={products}
           onRename={onRename ? () => onRename(e) : undefined}
-          onNotUsual={
-            onRename && e.usual
-              ? () => {
-                  dispatch({ type: 'notUsual', id: e.item.id });
-                  onRename({ ...e, item: { ...e.item, label: e.usual! } });
-                }
-              : undefined
-          }
           relinking={relinking?.has(e.item.id) ?? false}
           sizing={sizing?.has(e.item.id) ?? false}
           onChoose={() => setPicking({ id: e.item.id, query: e.item.label })}
@@ -209,8 +201,6 @@ interface RowProps {
   dispatch: Dispatch<EditorAction>;
   products: ProductTools;
   onRename: (() => void) | undefined;
-  /** For a row taken from the usual: read it without that. */
-  onNotUsual: (() => void) | undefined;
   relinking: boolean;
   sizing: boolean;
   onChoose: () => void;
@@ -218,7 +208,7 @@ interface RowProps {
   onPickIngredient: (target: IngredientTarget, query: string) => void;
 }
 
-function ItemRow({ edit, lookup, dispatch, products, onRename, onNotUsual, relinking, sizing, onChoose, onIngredients, onPickIngredient }: RowProps) {
+function ItemRow({ edit, lookup, dispatch, products, onRename, relinking, sizing, onChoose, onIngredients, onPickIngredient }: RowProps) {
   const { t } = useTranslation();
   const c = useTheme();
   const missing = products.missing.get(edit.item.id) ?? [];
@@ -264,13 +254,6 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, onNotUsual, relin
           <Text style={{ color: c.danger, fontSize: 22 }}>×</Text>
         </Pressable>
       </View>
-
-      {onNotUsual ? (
-        <View style={[styles.recipeRow, { flexWrap: 'wrap' }]}>
-          <Text style={[styles.badge, { color: c.primary, borderColor: c.primary }]}>{t('usual.badge')}</Text>
-          <Button title={t('usual.undo')} variant="ghost" onPress={onNotUsual} />
-        </View>
-      ) : null}
 
       {sizing ? (
         <View style={styles.recipeRow}>

@@ -443,13 +443,25 @@ export const source = {
     text: 'The model returned an error. Try again.',
     note: 'Error shown when the AI service answered with an unexpected error. Short, neutral. One or two lines.',
   },
-  'usual.badge': {
-    text: 'As usual',
-    note: 'Small badge on a food row: the app filled it in from what the person usually has.',
+  'usual.ask.title': {
+    text: 'Is this {{name}}?',
+    note: 'Title of a box shown while a meal is estimated, asking before the app uses a food the person had before. {{name}} is that food\'s name, which may be a brand product.',
   },
-  'usual.undo': {
-    text: 'Not my usual',
-    note: 'Button next to the "As usual" badge. Tapping it looks the food up from what the person wrote instead.',
+  'usual.ask.read': {
+    text: 'It seems to be something you have had before. I read it as “{{read}}”.',
+    note: 'Text of the box "Is this {{name}}?". {{read}} is what the app read from the photo or the words, before thinking of earlier foods.',
+  },
+  'usual.ask.body': {
+    text: 'It seems to be something you have had before.',
+    note: 'Text of the box "Is this {{name}}?" when the app read exactly that name.',
+  },
+  'usual.ask.yes': {
+    text: 'Yes',
+    note: 'Button answering "Is this {{name}}?": use the food they had before. One short word.',
+  },
+  'usual.ask.no': {
+    text: 'No',
+    note: 'Button answering "Is this {{name}}?": it is something else. One short word.',
   },
   'item.name': {
     text: 'Food name',

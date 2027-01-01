@@ -29,6 +29,7 @@ import { Button } from './Button';
 import { InputsPanel } from './InputsPanel';
 import { MealEditor, mealKcal } from './MealEditor';
 import { NameDialog } from './NameDialog';
+import { UsualDialog } from './UsualDialog';
 import { PastMealRows } from './PastMealRows';
 import { SaveBar } from './SaveBar';
 import { ScanPanel } from './ScanPanel';
@@ -349,6 +350,7 @@ export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
         ) : null}
       </ScrollView>
       {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t(keepOnly ? 'common.save' : 'meal.save')} busy={saving} disabled={state.items.every(isBlank) || inputs.busy || sizing.busy} onPress={() => save()} error={saveError ? t('meal.saveFailed') : undefined} other={id || keepOnly ? undefined : { title: t('save.keep'), onPress: () => save(true) }} /> : null}
+      {inputs.question ? <UsualDialog usual={inputs.question.usual} read={inputs.question.read} onAnswer={inputs.question.answer} /> : null}
       {naming ? <NameDialog initial={naming.initial} taken={(n) => nameTaken(naming.entries, n)} onDone={naming.done} /> : null}
       <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
         {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}

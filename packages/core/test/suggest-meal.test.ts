@@ -798,7 +798,7 @@ describe('the words hold over the usual', () => {
     const s = await suggestFromRecall(
       {
         ...deps(),
-        judge: { judgeUsual: async ({ said }) => (asked.push(said), { modelId: 'j', usage, more: [more] }) },
+        judge: { judgeUsual: async ({ said }) => (asked.push(said), { modelId: 'j', usage, more: [more], back: [false] }) },
         recall: { recall: async () => ({ modelId: 'r', usage, items: [{ name: 'bollar', grams: 120, confidence: 1, kind: 'primitive' as const, amountFrom: 'words' as const, repeats: 1, ownName }] }) },
       },
       { text: ownName, images: [], locale: 'sv', hints: [], earlier: { now: 'today 12:00', meals: [], usual: [usualBalls] } },
@@ -810,20 +810,18 @@ describe('the words hold over the usual', () => {
     const { row, asked } = await run('testbollar', 'testbollar');
     expect(asked).toEqual(['testbollar']);
     expect(row.item.label).toBe('testbollar');
-    expect(row.usual).toBeUndefined();
   });
 
-  it('keeps it for another way of saying the same, and says where it came from', async () => {
+  it('keeps it for another way of saying the same', async () => {
     const { row } = await run('bulle', undefined);
     expect(row.item).toMatchObject({ label: 'bollar', ref: { kind: 'food', foodId: 'lmv:1' } });
-    expect(row.usual).toBe('bulle');
   });
 
   it('asks even when the reading calls the words by the usual name', async () => {
     const s = await suggestFromRecall(
       {
         ...deps(),
-        judge: { judgeUsual: async () => ({ modelId: 'j', usage, more: ['testbollar'] }) },
+        judge: { judgeUsual: async () => ({ modelId: 'j', usage, more: ['testbollar'], back: [false] }) },
         recall: { recall: async () => ({ modelId: 'r', usage, items: [{ name: 'bollar', grams: 120, confidence: 1, kind: 'primitive' as const, amountFrom: 'words' as const, repeats: 1, ownName: 'bollar' }] }) },
       },
       { text: 'testbollar', images: [], locale: 'sv', hints: [], earlier: { now: 'today 12:00', meals: [], usual: [usualBalls] } },
@@ -833,5 +831,58 @@ describe('the words hold over the usual', () => {
 
   it('asks nothing when the words are the usual name', async () => {
     expect((await run('bollar', 'x')).asked).toEqual([]);
+  });
+});
+
+describe('a usual food is asked about before it is used', () => {
+  const balls = { item: { id: 'u', label: 'Testbollar', grams: 120, ref: { kind: 'food' as const, foodId: 'lmv:1' }, via: 'live' as const, loggedAt: 0 }, words: [], count: 3 };
+  const earlier = { now: 'today 12:00', meals: [], usual: [balls] };
+  const run = async (text: string, yes: boolean, back = false) => {
+    const asked: { usual: string; read: string }[] = [];
+    const s = await suggestFromRecall(
+      {
+        ...deps(),
+        confirmUsual: async (q) => (asked.push(q), yes),
+        judge: { judgeUsual: async () => ({ modelId: 'j', usage, more: [undefined], back: [back] }) },
+        recall: { recall: async () => ({ modelId: 'r', usage, items: [{ name: 'Testbollar', ownName: 'bollar', grams: 120, confidence: 1, kind: 'primitive' as const, amountFrom: 'words' as const, repeats: 1 }] }) },
+      },
+      { text, images: [], locale: 'sv', hints: [], earlier },
+    );
+    return { item: s.items[0]!.item, asked };
+  };
+
+  it('uses it after a yes', async () => {
+    const { item, asked } = await run('bollar', true);
+    expect(asked).toEqual([{ usual: 'Testbollar', read: 'bollar' }]);
+    expect(item).toMatchObject({ label: 'Testbollar', ref: balls.item.ref });
+  });
+
+  it('reads the food as if they never had it after a no', async () => {
+    const { item } = await run('bollar', false);
+    expect(item.label).toBe('bollar');
+    expect(item.ref).not.toEqual(balls.item.ref);
+  });
+
+  it('asks nothing when they wrote its name, also among other words', async () => {
+    const { item, asked } = await run('testbollar och ett glas mjölk', false);
+    expect(asked).toEqual([]);
+    expect(item.label).toBe('Testbollar');
+  });
+
+  it('asks nothing when they pointed back to it', async () => {
+    expect((await run('samma som igår', false, true)).asked).toEqual([]);
+  });
+
+  it('asks about a photo, and a name remembered for it does not bring it back', async () => {
+    const s = await suggestMeal(
+      deps({
+        vision: { modelId: 'v', recognize: async () => ({ modelId: 'v', usage, items: [{ name: 'Testbollar', grams: 120, confidence: 1, kind: 'primitive' }] }) },
+        matcher: { matchUsual: async () => ({ picks: [0], modelId: 'm', usage }) },
+        confirmUsual: async () => false,
+        choices: async () => [{ label: 'Testbollar', foodId: 'lmv:1' }],
+      }),
+      { ...request, earlier },
+    );
+    expect(s.items[0]!.item.ref).not.toEqual(balls.item.ref);
   });
 });
