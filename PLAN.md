@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #95 No pace line on the week's bar (agent). → [plan](plans/95-no-pace-line-on-the-week-bar.md)
+
 ## Next
 
 ## Waiting on
