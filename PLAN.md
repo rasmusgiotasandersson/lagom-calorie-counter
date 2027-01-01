@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #91 Earlier days show the bars too (agent). → [plan](plans/91-bars-for-earlier-days-too.md)
+
 ## Next
 
 ## Waiting on
