@@ -13,3 +13,7 @@ The scale of both bars: up to the target, the bar ends at the target; over it, a
 ## How it is checked
 
 Tests of the three scales, typecheck and the tests, and the component rendered to a picture.
+
+## Outcome
+
+Built as asked in `barParts`. Tests and typecheck pass; the component was rendered to a picture. Not seen on a phone.

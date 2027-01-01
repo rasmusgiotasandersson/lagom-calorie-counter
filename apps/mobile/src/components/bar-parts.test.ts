@@ -4,8 +4,9 @@ import { barParts } from './bar-parts';
 const tones = (...a: Parameters<typeof barParts>) => barParts(...a).segments.map((s) => [s.tone, s.from, s.to]);
 
 describe('barParts with the target under the need', () => {
-  it('is all within while under the target, both lines shown', () => {
-    expect(barParts(1000, 2000, 2500)).toEqual({ segments: [{ from: 0, to: 0.4, tone: 'within' }], target: 0.8, need: 1 });
+  it('ends at the target while not past it, the need off the scale', () => {
+    expect(barParts(1000, 2000, 2500)).toEqual({ segments: [{ from: 0, to: 0.5, tone: 'within' }], target: 1 });
+    expect(barParts(2000, 2000, 2500)).toEqual({ segments: [{ from: 0, to: 1, tone: 'within' }], target: 1 });
   });
 
   it('is over between the two', () => {
@@ -38,6 +39,7 @@ describe('barParts otherwise', () => {
 
   it('places the pace, and leaves it out at the target', () => {
     expect(barParts(0, 2000, undefined, 1000).pace).toBe(0.5);
+    expect(barParts(500, 2000, 1500).need).toBe(0.75);
     expect(barParts(0, 2000, undefined, 2000).pace).toBeUndefined();
   });
 

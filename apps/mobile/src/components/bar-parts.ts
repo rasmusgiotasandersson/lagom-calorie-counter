@@ -12,21 +12,21 @@ export interface BarParts {
 const amount = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 /**
- * The bar's whole width is the largest of what was eaten, the target and the energy need, which can come in any
- * order. A pace at the target is left out: it is the same line.
+ * The bar's whole width is the target until that is passed, then the larger of what was eaten and the energy need.
+ * The two limits can come in either order, and a need past the end of the bar has no line. A pace at the target is left out: it is the same line.
  */
 export function barParts(eaten: number, target: number, need?: number, pace?: number): BarParts {
   const e = amount(eaten);
   const t = amount(target);
   const n = need === undefined ? undefined : amount(need);
-  const full = Math.max(e, t, n ?? 0) || 1;
+  const full = (e > t || t === 0 ? Math.max(e, t, n ?? 0) : t) || 1;
   const segment = (from: number, to: number, tone: BarTone) => (to > from ? [{ from: from / full, to: to / full, tone }] : []);
   // Over the target the rest is "over" up to a need above it, and "over both" from the higher of the two.
   const both = n === undefined ? e : Math.max(t, n);
   return {
     segments: [...segment(0, Math.min(e, t), 'within'), ...segment(t, Math.min(e, both), 'over'), ...segment(both, e, 'overBoth')],
     target: t / full,
-    ...(n !== undefined ? { need: n / full } : {}),
+    ...(n !== undefined && n <= full ? { need: n / full } : {}),
     ...(pace !== undefined && Math.round(pace) !== Math.round(t) ? { pace: amount(pace) / full } : {}),
   };
 }
