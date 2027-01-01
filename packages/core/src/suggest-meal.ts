@@ -393,6 +393,25 @@ const optionName = (p: Product) => [productName(p), p.packageAmount !== undefine
 /** Products offered for a generic food that no database food is. */
 const GENERIC_PRODUCTS = 6;
 
+type LinkAsk = Parameters<FoodLinker['link']>[0]['items'][number];
+type LinkPick = Awaited<ReturnType<FoodLinker['link']>>['picks'][number];
+
+/**
+ * Every name asked about on its own, side by side: asked together, one name in five got another food when the names
+ * beside it changed (plans/97). By position; undefined for a name that got no answer, also when asked again. One entry in `calls` for them all.
+ */
+async function linkEach(linker: FoodLinker, items: readonly LinkAsk[], locale: Locale, calls: ModelCall[]): Promise<(LinkPick | undefined)[]> {
+  const ask = (item: LinkAsk) => linker.link({ items: [item], locale });
+  const answers = await Promise.all(items.map((item) => ask(item).catch(() => ask(item)).catch(() => undefined)));
+  const got = answers.filter((a) => a !== undefined);
+  if (got[0]) {
+    const costs = got.flatMap((a) => (a.usage.costUsd === undefined ? [] : [a.usage.costUsd]));
+    const sum = (of: (a: (typeof got)[number]) => number) => got.reduce((n, a) => n + of(a), 0);
+    calls.push({ purpose: 'link', modelId: got[0].modelId, usage: { ...got[0].usage, inputTokens: sum((a) => a.usage.inputTokens), outputTokens: sum((a) => a.usage.outputTokens), ms: Math.max(...got.map((a) => a.usage.ms ?? 0)), output: got.map((a) => a.usage.output ?? '').join('\n'), ...(costs.length ? { costUsd: costs.reduce((a, b) => a + b, 0) } : {}) } });
+  }
+  return answers.map((a) => (a ? (a.picks[0] ?? {}) : undefined));
+}
+
 async function linkFoods(
   deps: ResolveDeps,
   all: readonly string[],
@@ -474,18 +493,19 @@ async function linkFoods(
   const ask = names.map((name, i) => ({ name, list: lists[i]! })).filter((a) => asked.has(a.name) && !chosen.has(a.name));
   if (deps.linker && (ask.length || productAsks.length)) {
     try {
-      const r = await deps.linker.link({
-        items: [
+      const picks = await linkEach(
+        deps.linker,
+        [
           ...ask.map((a) => ({ name: a.name, options: a.list.map((m) => option(a.name, m)) })),
           ...productAsks.map((p) => ({ name: askName(p.pack), options: p.options.map(optionName), product: 'package' as const })),
         ],
         locale,
-      });
-      calls.push({ purpose: 'link', modelId: r.modelId, usage: r.usage });
-      for (const a of ask) judged.add(a.name);
+        calls,
+      );
+      ask.forEach((a, i) => void (picks[i] && judged.add(a.name)));
       await Promise.all(
         productAsks.map(async (p, k) => {
-          const { option, plainer: plain } = r.picks[ask.length + k] ?? {};
+          const { option, plainer: plain } = picks[ask.length + k] ?? {};
           const product = option === undefined ? undefined : p.options[option];
           if (product) return void picked.set(p.at, product);
           // None is the same product: the generic food the model names stands in, if the matcher agrees on its kind.
@@ -500,7 +520,9 @@ async function linkFoods(
       };
       const missed: { name: string; plainer?: string }[] = [];
       for (const [i, a] of ask.entries()) {
-        const { option, plainer } = r.picks[i] ?? {};
+        const answer = picks[i];
+        if (!answer) continue; // no answer: the matcher's choice stands
+        const { option, plainer } = answer;
         const pick = take(a.name, a.list, option);
         if (pick) chosen.set(a.name, pick);
         else if (option === undefined) missed.push({ name: a.name, ...(plainer ? { plainer } : {}) });
@@ -516,29 +538,27 @@ async function linkFoods(
       for (const g of again) if (exact(g)) chosen.set(g.name, exactIn(g.plainer, g.list)!);
       const second = again.filter((g) => g.list.length && !exact(g));
       if (second.length || byProduct.length) {
-        try {
-          const r2 = await deps.linker.link({
-            items: [
-              // Asked by the plainer name, with the name it stands for, so the model still knows what was eaten.
-              ...second.map((g) => ({ name: `${g.plainer} (${g.name})`, options: g.list.map((m) => foodName(m.food, locale)) })),
-              ...byProduct.map((p) => ({ name: p.name, options: p.options.map(optionName), product: 'food' as const })),
-            ],
-            locale,
-          });
-          calls.push({ purpose: 'link', modelId: r2.modelId, usage: r2.usage });
-          second.forEach((g, k) => {
-            const pick = take(g.plainer, g.list, r2.picks[k]?.option);
-            if (pick) chosen.set(g.name, pick);
-          });
-          byProduct.forEach((p, k) => {
-            const option = r2.picks[second.length + k]?.option;
-            const product = option === undefined ? undefined : p.options[option];
-            if (product) generic.set(p.name, { product, options: p.options });
-          });
-        } catch {
+        const picks2 = await linkEach(
+          deps.linker,
+          [
+            // Asked by the plainer name, with the name it stands for, so the model still knows what was eaten.
+            ...second.map((g) => ({ name: `${g.plainer} (${g.name})`, options: g.list.map((m) => foodName(m.food, locale)) })),
+            ...byProduct.map((p) => ({ name: p.name, options: p.options.map(optionName), product: 'food' as const })),
+          ],
+          locale,
+          calls,
+        );
+        second.forEach((g, k) => {
+          const answer = picks2[k];
           // Unanswered: the plainer name's best, where the matcher is sure of its kind. A "none" from the model stands.
-          for (const g of second) if ((g.list[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD) chosen.set(g.name, g.list[0]!);
-        }
+          const pick = answer ? take(g.plainer, g.list, answer.option) : (g.list[0]?.score ?? 0) >= AUTO_MATCH_THRESHOLD ? g.list[0] : undefined;
+          if (pick) chosen.set(g.name, pick);
+        });
+        byProduct.forEach((p, k) => {
+          const option = picks2[second.length + k]?.option;
+          const product = option === undefined ? undefined : p.options[option];
+          if (product) generic.set(p.name, { product, options: p.options });
+        });
       }
     } catch {
       // the matcher's choice stands

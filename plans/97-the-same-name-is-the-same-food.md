@@ -8,8 +8,21 @@ Found while measuring [#96](96-amounts-judged-together.md): "pan-fried chicken b
 
 ## What will change
 
-The food the model links a name to is remembered on the phone, and the same words get it again without asking. What the person chose always wins. The memory is dropped when the food database or the linking instructions change, so a better answer is not kept out by an old one.
+Each name is asked about in a call of its own, side by side, so nothing else in the meal can change its food.
+
+The first plan was to remember the model's links on the phone. The measurement below showed that the cause could be removed instead, which needs no storage, gives every phone the same answer and keeps no old mistake alive.
 
 ## How it is checked
 
 How often a name changes food with its company is measured first (spend cap $0.30). Then tests and typecheck.
+
+## Outcome
+
+Built as above: `linkEach` in `packages/core/src/suggest-meal.ts`. A call that fails is made once more; a name still without an answer falls back on the word matcher, alone. Measured on 2027-01-01, $0.29 in all:
+
+- **Stability**, 122 names read from benchmark photos: linked four at a time in three different companies, 24 names changed food, some by a lot ("pan-fried beef steak" between 145 and 305 kcal per 100 g). One at a time, run twice: none changed.
+- **Accuracy**, 249 names with blind verdicts from earlier (answers never judged before are left out): 164 hard names 139 right and 8 wrong one at a time, against 137 and 11 together; 85 everyday names 79 and 1, against 82 and 1, the rest not judged.
+- **Time and cost** at the pace of real meals: 1.8 s per ten names, as before, and $0.0021 against $0.0009. All 54 calls were answered.
+- Hundreds of calls at once lost about half of them, silently, which is why a failed call is made again.
+
+Names that differ by a word ("steamed white fish fillet", "steamed fish fillet") are still judged as two names.

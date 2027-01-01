@@ -212,7 +212,7 @@ describe('linking with a model', () => {
   const request = { image: { base64: '', mimeType: 'image/jpeg' as const }, locale: 'sv', hints: [] };
   const one = (name: string): Partial<SuggestDeps> => ({ vision: { modelId: 'v', async recognize() { return { modelId: 'v', usage, items: [{ name, grams: 100, confidence: 1, kind: 'primitive' }] }; } } });
 
-  it('takes the model\'s pick, and asks once per meal and not about exact names', async () => {
+  it('takes the model\'s pick, and does not ask about exact names', async () => {
     asked.length = 0;
     const s = await suggestMeal(deps({ ...one('köttbullar, kalla'), linker: linker((_, o) => o.indexOf('Köttbullar nöt stekta')) }), request);
     expect(asked.map((a) => a.map((i) => i.name))).toEqual([['köttbullar, kalla']]);
@@ -220,6 +220,27 @@ describe('linking with a model', () => {
     expect(s.calls.map((c) => c.purpose)).toEqual(['recognize', 'link']);
     await suggestMeal(deps({ ...one('kokt potatis'), linker: linker(() => 0) }), request);
     expect(asked).toHaveLength(1);
+  });
+
+  it('asks about each name on its own, so that its food does not hang on the others, and one failure stays with its name', async () => {
+    asked.length = 0;
+    const items = ['köttbullar, kalla', 'sylt av lingonsylt'].map((name) => ({ name, grams: 100, confidence: 1, kind: 'primitive' as const }));
+    const pick = linker((_, o) => o.indexOf('Köttbullar nöt stekta'));
+    const failing: FoodLinker = { link: (r) => (r.items[0]!.name.startsWith('sylt') ? Promise.reject(new Error('down')) : pick.link(r)) };
+    const vision = { modelId: 'v', async recognize() { return { modelId: 'v', usage, items }; } };
+    const s = await suggestMeal(deps({ vision, linker: failing }), request);
+    expect(asked.map((a) => a.length)).toEqual([1]);
+    expect(s.items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:2' });
+    asked.length = 0;
+    const both = await suggestMeal(deps({ vision, linker: pick }), request);
+    expect(asked.map((a) => a.map((i) => i.name)).sort()).toEqual([['köttbullar, kalla'], ['sylt av lingonsylt']]);
+    let down = true; // a call that fails once is made again
+    const flaky: FoodLinker = { link: (r) => (down ? ((down = false), Promise.reject(new Error('down'))) : pick.link(r)) };
+    expect((await suggestMeal(deps({ ...one('köttbullar, kalla'), linker: flaky }), request)).items[0]!.item.ref).toEqual({ kind: 'food', foodId: 'lmv:2' });
+    // One entry in the ledger, with what both cost.
+    const links = both.calls.filter((c) => c.purpose === 'link');
+    expect(links).toHaveLength(1);
+    expect(links[0]!.usage).toMatchObject({ inputTokens: 20, outputTokens: 10, costUsd: 0.0002 });
   });
 
   it('takes the model\'s pick over the words, even of another kind than the words suggest', async () => {
