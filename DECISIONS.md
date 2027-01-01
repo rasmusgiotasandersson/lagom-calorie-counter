@@ -6,6 +6,7 @@ The calls that shape this project, newest first: when, who made the call, what w
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
 
+- **2027-01-01** · Rasmus · The week stays one lying bar, the chosen day lit in a lighter shade of the same colours and named, with the week against its target and need. Day columns were proposed and turned down. Why: another view already draws the days, and this one should be simpler. → spec.md, Weekly budget
 - **2027-01-01** · Rasmus, on Claude's proposal · An earlier day shows its day's bar against the target it had, and its week by what is known now: a finished week by how it ended, a running one as it stands. Why: later days and a week's end change what an earlier day's week means. → spec.md, Weekly budget; [plan 91](plans/91-bars-for-earlier-days-too.md)
 - **2027-01-01** · Rasmus · The calorie bar draws no line or name while the target is the only thing on it; target and need are named together once both show or the target is passed. Why: a single mark needs no legend. → spec.md, Weekly budget; [plan 90](plans/90-lines-only-when-several-things-are-marked.md)
 - **2027-01-01** · Rasmus · The calorie bar ends at the target until that is passed, then at the larger of need and intake, at a constant width on screen. Why: the scale shows only what is reached. → spec.md, Weekly budget; [plan 89](plans/89-the-bar-scales-to-what-is-reached.md)

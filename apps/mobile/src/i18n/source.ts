@@ -808,6 +808,26 @@ export const source = {
     text: 'The whole week, {{counted}} of {{days}} days complete',
     note: 'Heading above the weekly calorie bar when the user looks at a day of a week that has ended. Only days the user marked complete are counted: {{counted}} of the week\'s {{days}} days. Both whole numbers. Short.',
   },
+  'plan.bar.chosen': {
+    text: '{{day}}: {{kcal}} kcal',
+    note: 'Key under the weekly calorie bar, beside a small swatch in the lit-up shade: which day that part of the bar is and what was eaten then. {{day}} is a weekday name or the word for today, {{kcal}} a whole number. Very short.',
+  },
+  'plan.past.over': {
+    text: '{{kcal}} kcal over the goal for the week',
+    note: 'One line under the weekly calorie bar of an earlier day: how far over the weekly calorie goal the week is. {{kcal}} is a whole number. Neutral, no judging.',
+  },
+  'plan.past.under': {
+    text: '{{kcal}} kcal under the goal for the week',
+    note: 'One line under the weekly calorie bar of an earlier day: how far under the weekly calorie goal the week is. {{kcal}} is a whole number. Neutral, no judging.',
+  },
+  'plan.past.need.over': {
+    text: '{{kcal}} kcal over the energy need',
+    note: 'One line under the weekly calorie bar of an earlier day: how far over the energy need (what would keep the weight the same) the finished week was. {{kcal}} is a whole number. Neutral, no judging.',
+  },
+  'plan.past.need.under': {
+    text: '{{kcal}} kcal under the energy need',
+    note: 'One line under the weekly calorie bar of an earlier day: how far under the energy need (what would keep the weight the same) the finished week was. {{kcal}} is a whole number. Neutral, no judging.',
+  },
   'plan.week.paceEnd': {
     text: 'To stay on pace, be at {{kcal}} kcal at the end of today.',
     note: 'Small muted line under the week\'s progress bar on the home screen, when the pace coincides with the weekly goal. {{kcal}} is a whole number formatted for the locale. Calm, not a demand. One sentence; "kcal" stays.',

@@ -13,3 +13,7 @@ The frame goes. The chosen day's stretch is a lighter shade of each colour it cr
 ## How it is checked
 
 Typecheck, tests and the component rendered in both themes.
+
+## Outcome
+
+Built as planned; the translation review cost under one US cent. Tests and typecheck pass; the component was rendered in the light theme through a stand-in for React Native. Not seen on a phone.

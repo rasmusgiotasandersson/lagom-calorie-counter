@@ -13,6 +13,10 @@ export interface Palette {
   readonly marker: string;
   /** The part of a bar over both the target and the energy need. */
   readonly overBoth: string;
+  /** Brighter, lighter shades of the three, for the chosen day's stretch of a week's bar. */
+  readonly primaryLit: string;
+  readonly markerLit: string;
+  readonly overBothLit: string;
   readonly onPrimary: string;
   readonly danger: string;
   readonly warn: string;
@@ -30,6 +34,9 @@ export const light: Palette = {
   primary: '#1F5B5E',
   marker: '#E9B63D',
   overBoth: '#D4702F',
+  primaryLit: '#45C4C0',
+  markerLit: '#FFE38F',
+  overBothLit: '#FFA766',
   onPrimary: '#FFF8EC',
   danger: '#A3261B',
   warn: '#8A5A00',
@@ -46,6 +53,9 @@ export const dark: Palette = {
   primary: '#7FC0C0',
   marker: '#F2D27A',
   overBoth: '#E0834A',
+  primaryLit: '#D6FFFB',
+  markerLit: '#FFF6CC',
+  overBothLit: '#FFC7A0',
   onPrimary: '#0A1E1F',
   danger: '#F08A7C',
   warn: '#E0B050',

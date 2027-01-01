@@ -51,11 +51,13 @@ export function BaselineCard({ plan }: { plan: Plan }) {
 }
 
 /** An earlier day against the target it had, and its week by what is known now: how it ended, or where it stands. */
-export function PastDayCard({ past, now }: { past: PastDay; now?: Budget }) {
+export function PastDayCard({ past, now, dayName }: { past: PastDay; now?: Budget; dayName: string }) {
   const { t } = useTranslation();
   const c = useTheme();
   const week = past.running ? (now ? { eaten: now.weekEaten, target: now.weekBudget, need: now.weekNeed, pace: now.paceKcal, part: past.part } : undefined) : past.closed;
-  const bar = (v: { eaten: number; target: number; need?: number | undefined; pace?: number; part?: BarPart }) => (
+  const over = week ? Math.round(week.eaten) - Math.round(week.target) : 0;
+  const overNeed = week?.need !== undefined ? Math.round(week.eaten) - Math.round(week.need) : undefined;
+  const bar = (v: { eaten: number; target: number; need?: number | undefined; pace?: number; part?: BarPart }, name?: string) => (
     <Bar
       eaten={v.eaten}
       target={v.target}
@@ -63,7 +65,7 @@ export function PastDayCard({ past, now }: { past: PastDay; now?: Budget }) {
       {...(v.need !== undefined ? { need: v.need } : {})}
       needName={t('plan.bar.need')}
       {...(v.pace !== undefined ? { pace: v.pace } : {})}
-      {...(v.part ? { part: v.part } : {})}
+      {...(v.part && name ? { part: { ...v.part, name } } : {})}
       label={t('plan.bar.label', { eaten: fmt0(v.eaten), target: fmt0(v.target), need: fmt0(v.need ?? 0) })}
     />
   );
@@ -79,7 +81,10 @@ export function PastDayCard({ past, now }: { past: PastDay; now?: Budget }) {
             {past.closed ? t('plan.past.week', { counted: past.closed.counted, days: past.closed.days }) : t('plan.week.title')}
           </Text>
           <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>{t('plan.week.of', { eaten: fmt0(week.eaten), budget: fmt0(week.target) })}</Text>
-          {bar(week)}
+          {bar(week, t('plan.bar.chosen', { day: dayName, kcal: fmt0(week.part?.amount ?? 0) }))}
+          {/* The week as a whole, in words. The need is said once the week has ended. */}
+          <Text style={[styles.figure, { color: c.text }]}>{t(over > 0 ? 'plan.past.over' : 'plan.past.under', { kcal: fmt0(Math.abs(over)) })}</Text>
+          {past.closed && overNeed !== undefined ? <Text style={{ color: c.text }}>{t(overNeed > 0 ? 'plan.past.need.over' : 'plan.past.need.under', { kcal: fmt0(Math.abs(overNeed)) })}</Text> : null}
           {past.running && now && Math.round(now.paceKcal) !== Math.round(now.weekBudget) ? (
             <Text style={{ color: c.muted }}>{t(barParts(now.weekEaten, now.weekBudget, now.weekNeed).target === undefined ? 'plan.week.pace' : 'plan.week.paceAmongNamed', { kcal: fmt0(now.paceKcal) })}</Text>
           ) : null}
@@ -134,7 +139,7 @@ export function TargetCard({ plan }: { plan: Plan }) {
           {...(b.weekNeed !== undefined ? { need: b.weekNeed } : {})}
           needName={t('plan.bar.need')}
           pace={b.paceKcal}
-          part={{ start: b.weekEaten - b.todayEaten, amount: b.todayEaten }}
+          part={{ start: b.weekEaten - b.todayEaten, amount: b.todayEaten, name: t('plan.bar.chosen', { day: t('today.isToday'), kcal: fmt0(b.todayEaten) }) }}
           label={t('plan.bar.labelPace', { eaten: fmt0(b.weekEaten), target: fmt0(b.weekBudget), need: fmt0(b.weekNeed ?? 0), pace: fmt0(b.paceKcal) })}
         />
         <Text style={{ color: c.muted }}>{t(Math.round(b.paceKcal) === Math.round(b.weekBudget) ? 'plan.week.paceEnd' : barParts(b.weekEaten, b.weekBudget, b.weekNeed).target === undefined ? 'plan.week.pace' : 'plan.week.paceAmongNamed', { kcal: fmt0(b.paceKcal) })}</Text>

@@ -16,7 +16,7 @@ import { WeekSoFarCard } from '../components/WeekSoFarCard';
 import { BaselineCard, PastDayCard, SetupCard, TargetCard } from '../components/PlanCards';
 import { radius, spacing, useTheme } from '../components/theme';
 import { formatDate, formatDay, formatNumber } from '../i18n';
-import { stepDay } from '../features/days';
+import { localNoon, stepDay } from '../features/days';
 import { loadTargets, pastDay, type PastDay } from '../features/history';
 import { loadHome, mealsOfDay, type HomeData } from '../features/plan';
 import { dayTotals, mealTotals } from '../features/totals';
@@ -128,7 +128,7 @@ export default function Today() {
         )
       ) : null}
 
-      {!isToday && past?.of === day ? <PastDayCard past={past.shown} {...(result.ready && !result.plan.baseline.active ? { now: result.plan.budget } : {})} /> : null}
+      {!isToday && past?.of === day ? <PastDayCard past={past.shown} dayName={formatDate(localNoon(day), { weekday: 'long' })} {...(result.ready && !result.plan.baseline.active ? { now: result.plan.budget } : {})} /> : null}
 
       {isToday ? <LastWeekCard home={home} /> : null}
       {isToday ? <WeekSoFarCard home={home} /> : null}
