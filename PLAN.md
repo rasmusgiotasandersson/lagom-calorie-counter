@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #85 The bar shows the energy need too (agent). → [plan](plans/85-the-bar-shows-the-energy-need.md)
 
 ## Next
 
