@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #88 Change a saved recipe for one logging, or as a variant (agent). → [plan](plans/88-change-a-recipe-for-one-logging-or-as-a-variant.md)
 
 ## Next
 

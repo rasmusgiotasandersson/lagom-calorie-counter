@@ -4,6 +4,7 @@ The work that has been finished or given up, newest first: each item's line as i
 
 - **2027-01-01** · Done · #89 The bar's scale follows what is reached (agent). → [plan](plans/89-the-bar-scales-to-what-is-reached.md)
 - **2027-01-01** · Done · #87 A label that gave no values is said so (agent). → [plan](plans/87-a-label-without-values-is-said-so.md)
+- **2027-01-01** · Done · #88 Change a saved recipe for one logging, or as a variant (agent). → [plan](plans/88-change-a-recipe-for-one-logging-or-as-a-variant.md)
 - **2027-01-01** · Done · #86 A page for saved products and recipes (agent). → [plan](plans/86-a-page-for-saved-products-and-recipes.md)
 - **2027-01-01** · Done · #85 The bar shows the energy need too (agent). → [plan](plans/85-the-bar-shows-the-energy-need.md)
 - **2027-01-01** · Done · #83 The bar shows what went over (agent). → [plan](plans/83-the-bar-shows-what-went-over.md)
