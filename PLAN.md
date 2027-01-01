@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #96 Amounts that cannot be judged one by one are judged together (agent). → [plan](plans/96-amounts-judged-together.md)
-
 ## Next
 
 ## Waiting on
