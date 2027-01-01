@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #83 The bar shows what went over (agent). → [plan](plans/83-the-bar-shows-what-went-over.md)
+
 ## Next
 
 ## Waiting on
