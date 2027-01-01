@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #101 What the food is served in is judged before the amounts (agent). → [plan](plans/101-the-dish-it-is-served-in-is-judged-first.md)
-
 ## Next
 
 ## Waiting on

@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2027-01-01** · Done · #101 What the food is served in is judged before the amounts (agent). → [plan](plans/101-the-dish-it-is-served-in-is-judged-first.md)
 - **2027-01-01** · Done · #100 The total of a mixed bowl is judged before its shares (agent). → [plan](plans/100-the-total-is-judged-before-the-shares.md)
 - **2027-01-01** · Done · #99 A usual food is asked about before it is used (Rasmus). → [plan](plans/99-a-usual-food-is-asked-about-before-it-is-used.md)
 - **2027-01-01** · Done · #98 The photos kept in the app can be taken out of it as one zip file (agent). → [plan](plans/98-photos-can-be-taken-out-of-the-app.md)
