@@ -30,3 +30,11 @@ Measured on 2027-01-01 with benchmark photos of known weights ($0.29 in all, ove
 - Reading a whole plate (80 plates): median error 18.3% with the rule against 18.1% without; where they differed, the old prompt was closer more often (22 plates against 13). A first wording of the rule pulled estimates 2% lower, and was tightened to apply only where a food cannot be judged on its own.
 
 Not tried: a real bowl with two scanned barcodes, on a phone.
+
+### Measured again on nutrients
+
+Rasmus, 2027-01-01: a benchmark should score energy, macronutrients and micronutrients as far as the test data allows. The figures above scored grams only. The same 80 plates were run again through the app's whole chain (photo, foods, nutrients), one run per arm, $0.50. Error here is the summed absolute error over the summed truth. Energy, protein, fat and carbohydrate are compared with the dataset's weighed values; the other nutrients with a truth made by linking each true ingredient to the app's food database once and using its weighed grams. That linking alone is 16% off the dataset in energy and about 30% in fat and carbohydrate, so the micronutrient figures are rough.
+
+- **Whole plates are worse with the rule in the photo prompt:** energy 28.1% without and 31.0% with, protein 41.1% and 48.4% (95% interval of the difference 3.4 to 12.1 points), mean over 26 nutrients 48.0% and 50.9%. Four nutrients clearly worse, none clearly better.
+- **Two added foods, asked together or one at a time (44 plates):** no clear difference, mean over 26 nutrients 29.1% against 28.9%; salt and calcium were clearly better together. The advantage in grams above does not show in nutrients.
+- The script and its saved answers are in `tools/model-bench/.cache/together/` (not committed).
