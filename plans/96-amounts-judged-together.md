@@ -45,3 +45,14 @@ Rasmus, 2027-01-01: a benchmark should score energy, macronutrients and micronut
 - Typed meals (the true ingredient names as words, no amounts, no photo, 80 meals): no clear difference (energy 80.9% without and 82.2% with, mean over 26 nutrients against linked truth 84.0% and 83.1%).
 
 The rule was then taken out of the photo prompt (Rasmus).
+
+### The mechanism, dish by dish
+
+Rasmus, 2027-01-01, asked how better instructions can give worse macronutrients. The worst plates, looked at one by one, show nothing that follows from what the rule says: weights moved both ways (22 same-named items heavier, 23 lighter). What makes the nutrients jump comes after the weights:
+
+- The same name and nearly the same weight can be linked to another database food when something else on the plate is worded differently: "pan-fried chicken breast" went from 23 to 33 g protein per 100 g when the salad beside it got a longer name.
+- A dropped word can leave the database food for a model estimate ("steamed white fish fillet" and "steamed fish fillet").
+- Two of the worst plates are failures to link in the benchmark run, counted as zero by the script.
+- At least one plate's dataset truth lacks the chicken that is plainly in the photo.
+
+So the measured difference is weak evidence against the rule itself.
