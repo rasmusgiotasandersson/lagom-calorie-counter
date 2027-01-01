@@ -199,6 +199,18 @@ export const source = {
     text: '{{kcal}} kcal per 100 {{unit}} · {{amount}} {{unit}}',
     note: 'Second line of a packaged product in a list, with the package size. kcal is calories; unit is g or ml; amount is the size of the package.',
   },
+  'product.label.ingredients': {
+    text: 'The label in the photos gives ingredients but no nutrition values, so these are estimates from the ingredient list.',
+    note: 'Notice on a packaged product that no product database knew, after the person photographed its label. Shown above a button for a new label photo. Calm, up to three lines.',
+  },
+  'product.label.noValues': {
+    text: 'No nutrition values could be read on the label in the photos, so these are estimates.',
+    note: 'Notice on a packaged product that no product database knew, after the person photographed its label. Shown above a button for a new label photo. Calm, up to three lines.',
+  },
+  'product.label.failed': {
+    text: 'The label could not be read this time, so these are estimates. Try with a new photo.',
+    note: 'Notice on a packaged product that no product database knew, after the person photographed its label. Shown above a button for a new label photo. Calm, up to three lines.',
+  },
   'product.notFound': {
     text: 'This product was not found, so the values are estimates. A photo of its label makes them exact.',
     note: 'Notice on a packaged product that no product database knew. The next button lets the user photograph its nutrition table or barcode. Up to three lines.',

@@ -281,6 +281,16 @@ describe('several photos of one package', () => {
   const table: LabelReading = { per: '100g', size: '40 g', ingredients: 'socker, jordnötter', nutrients: { ENERC_KCAL: 500 } };
   const pack: PackageReading = { brand: 'Bar', product: 'Nöt', count: 1, showsLabel: true };
 
+  it('says why a photographed label gave no values', async () => {
+    const gap = async (label: LabelReading) => (await run([pack], label)).result.items[0]!.labelGap;
+    expect(await gap({ per: '100g', ingredients: 'vete, salt', nutrients: {} })).toBe('ingredients');
+    expect(await gap({ per: '100g', nutrients: {} })).toBe('noValues');
+    expect(await gap(table)).toBeUndefined();
+    // A reading that fails: the label is not there to answer with.
+    expect(await gap(undefined as never)).toBe('failed');
+    expect((await run([pack], table, { details: false })).result.items[0]!.labelGap).toBeUndefined();
+  });
+
   it('takes values, size and ingredients from the photos and the name from the front', async () => {
     const { result } = await run([pack], table, { barcode: '7311443210509' });
     expect(result.items[0]!.item).toMatchObject({ grams: 40, ref: { kind: 'food', foodId: 'product:7311443210509' } });

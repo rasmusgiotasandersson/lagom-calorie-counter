@@ -13,3 +13,7 @@ The suggestion says of a package whose label was read without values, or could n
 ## How it is checked
 
 Tests of the three outcomes with made-up labels, typecheck and the tests.
+
+## Outcome
+
+Built as planned: `SuggestedItem.labelGap` carries the reason to the review screen. Tests and typecheck pass; the translation review cost under one US cent. Not tried on a phone. Not covered: a package whose photos the first reading did not take for a label is still asked for one.

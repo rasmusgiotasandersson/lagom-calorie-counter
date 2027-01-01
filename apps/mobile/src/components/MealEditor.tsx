@@ -369,7 +369,7 @@ function ItemRow({ edit, lookup, dispatch, products, onRename, onNotUsual, relin
           })}
         </View>
       ) : null}
-      {choice && choice.options.length === 0 && !product ? <Text style={{ color: c.warn }}>{t('product.notFound')}</Text> : null}
+      {choice && choice.options.length === 0 && !product ? <Text style={{ color: c.warn }}>{t(edit.labelGap ? (`product.label.${edit.labelGap}` as const) : 'product.notFound')}</Text> : null}
       {canReadLabel ? (
         <Button title={t('label.photo')} variant="ghost" busy={products.reading === item.id} disabled={products.reading !== null} onPress={() => products.readLabel(edit)} />
       ) : null}

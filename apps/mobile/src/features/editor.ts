@@ -3,7 +3,7 @@
  * Edits recompute locally with no model call (spec: Core user flow, step 5).
  */
 
-import { withIngredients, eatenShare, servedGrams, withEatenShare, type ItemRef, type LinkChoice, type Meal, type MealItem, type Recipe, type RecipeIngredient } from '@scc/core';
+import { type SuggestedItem, withIngredients, eatenShare, servedGrams, withEatenShare, type ItemRef, type LinkChoice, type Meal, type MealItem, type Recipe, type RecipeIngredient } from '@scc/core';
 
 export interface EditItem {
   readonly item: MealItem;
@@ -28,6 +28,8 @@ export interface EditItem {
   readonly unsized?: boolean;
   /** Taken from what the person usually has: what it is read as without that, while the row is still that item. */
   readonly usual?: string;
+  /** Why the photographed label of its package gave no values. */
+  readonly labelGap?: SuggestedItem['labelGap'];
 }
 
 export interface EditorState {

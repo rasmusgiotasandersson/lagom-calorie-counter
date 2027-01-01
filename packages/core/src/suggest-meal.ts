@@ -75,7 +75,12 @@ export interface SuggestedItem {
   readonly products?: readonly Product[];
   /** Taken from what the person has had before: what the words or the photo call it without that. */
   readonly usual?: string;
+  /** For a package whose label was photographed and gave no values: why, so the person is not asked for that photo again. */
+  readonly labelGap?: LabelGap;
 }
+
+/** `ingredients`: only an ingredient list was read; `noValues`: neither that nor values; `failed`: the reading call failed. */
+export type LabelGap = 'ingredients' | 'noValues' | 'failed';
 
 export interface MealSuggestion {
   readonly items: readonly SuggestedItem[];
@@ -276,7 +281,8 @@ async function searchPackage(deps: ResolveDeps, pack: PackageReading, grams: num
 }
 
 interface ReadPackage {
-  readonly label: LabelReading;
+  /** Absent when the reading failed. */
+  readonly label?: LabelReading;
   readonly product?: Product;
 }
 
@@ -305,7 +311,7 @@ async function readPackage(deps: ResolveDeps, recognition: RecognitionResult, lo
     const product = productFromLabel(label, known, packageLabel(pack), deps.newId, deps.now());
     return { label, ...(product ? { product } : {}) };
   } catch {
-    return undefined; // the product can still be found by name
+    return {}; // the product can still be found by name
   }
 }
 
@@ -719,7 +725,7 @@ async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult,
         item = { ...item, grams: packageAmount(pack, undefined, seen) ?? item.grams };
       }
       // No values anywhere, but a printed ingredient list: break it down like a dish.
-      const printed = pack && read && !labelPer100(read.label) ? read.label.ingredients : undefined;
+      const printed = pack && read && read.label && !labelPer100(read.label) ? read.label.ingredients : undefined;
       const extra = { kind, ...(pack ? { pack } : {}) };
       if ((kind === 'primitive' || pack) && !printed) return { item, extra };
       if (!pack) item = learn(item, i);
@@ -829,7 +835,11 @@ async function resolveSuggestion(deps: ResolveDeps, answered: RecognitionResult,
     return { ...s, item: unit ? { ...item, unit } : item };
   });
 
-  return { items: withUnits, ...(recognition.title && withUnits.length > 1 ? { title: recognition.title } : {}), recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
+  // One package at most had its label read.
+  const gap: LabelGap | undefined = !read ? undefined : !read.label ? 'failed' : labelPer100(read.label) ? undefined : read.label.ingredients ? 'ingredients' : 'noValues';
+  const told = gap ? withUnits.map((s) => (s.pack ? { ...s, labelGap: gap } : s)) : withUnits;
+
+  return { items: told, ...(recognition.title && withUnits.length > 1 ? { title: recognition.title } : {}), recipes, foods, unmatchedIngredients, calls, modelId: recognition.modelId };
 }
 
 /** A failed or unusable estimate is asked once more. */
