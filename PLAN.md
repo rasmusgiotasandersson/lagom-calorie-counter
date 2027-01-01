@@ -5,6 +5,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #83 The bar shows what went over (agent). → [plan](plans/83-the-bar-shows-what-went-over.md)
+- #84 Save a product or recipe without logging it (agent). → [plan](plans/84-save-a-product-or-recipe-without-logging-it.md)
 
 ## Next
 
