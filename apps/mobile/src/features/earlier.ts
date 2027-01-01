@@ -5,6 +5,7 @@
 
 import { addDays, dayOf, type Earlier, type EarlierItem, type Meal, type Recipe, type UsualItem } from '@scc/core';
 import type { AppData } from '../data';
+import { currentMeals, currentRecipe, isGone, loadChanges } from './replaced';
 
 /** A week back, at most this many meals: enough for "the same as on Monday", a few hundred tokens. */
 const DAYS = 7;
@@ -115,9 +116,11 @@ export function savedOf(recipes: readonly Recipe[], listed: ReadonlySet<string>,
 export async function loadEarlier(data: AppData, now: number, exclude?: string): Promise<Earlier | undefined> {
   // Calendar days are enough for a window; which day a meal counts toward does not matter here.
   const today = dayOf(now, 0);
-  const meals = await data.mealsInDays(addDays(today, -USUAL_DAYS), addDays(today, 1));
+  const changes = await loadChanges(data);
+  const stored = await data.mealsInDays(addDays(today, -USUAL_DAYS), addDays(today, 1));
+  const meals = currentMeals(stored.map((m) => ({ ...m, items: m.items.filter((i) => !isGone(i, changes)) })), changes);
   const ids = [...new Set(meals.flatMap((m) => m.items.flatMap((i) => (i.ref?.kind === 'recipe' ? [i.ref.recipeId] : []))))];
-  const recipes = await data.getRecipes(ids);
+  const recipes = new Map([...(await data.getRecipes(ids))].map(([id, r]) => [id, currentRecipe(r, changes)]));
   const recent = earlierOf(
     meals.filter((m) => m.day >= addDays(today, -DAYS)),
     recipes,
@@ -128,7 +131,7 @@ export async function loadEarlier(data: AppData, now: number, exclude?: string):
   // Only the usual items are left out: the recent meals are dropped again for a photo alone, and a dish made this week must still be offered then.
   const listed = new Set(usual.map((e) => e.item.label.trim().toLowerCase()));
   // A failing read just leaves the saved dishes out.
-  const saved = savedOf(await data.recentRecipes(SAVED_READ).catch(() => []), listed);
+  const saved = savedOf((await data.recentRecipes(SAVED_READ).catch(() => [])).map((r) => currentRecipe(r, changes)), listed);
   if (!recent && usual.length === 0 && saved.length === 0) return undefined;
   return { now: nowText(now), meals: recent?.meals ?? [], ...(usual.length ? { usual } : {}), ...(saved.length ? { saved } : {}) };
 }

@@ -176,6 +176,42 @@ export class SqlAppData implements AppData {
     }
   }
 
+  async remove(ids: readonly string[]): Promise<void> {
+    const t = this.now();
+    await this.db.transaction(async (tx) => {
+      for (const chunk of chunks(ids)) {
+        for (const table of ['products', 'recipes'] as const) {
+          await tx.run(`UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE id IN (${marks(chunk.length)}) AND deleted_at IS NULL`, [t, t, ...chunk]);
+        }
+      }
+    });
+  }
+
+  async removed(): Promise<ReadonlySet<string>> {
+    const rows = await this.db.all<{ id: string }>('SELECT id FROM products WHERE deleted_at IS NOT NULL UNION SELECT id FROM recipes WHERE deleted_at IS NOT NULL');
+    return new Set(rows.map((r) => r.id));
+  }
+
+  async allRecipes(): Promise<readonly Recipe[]> {
+    const rows = await this.db.all<{ id: string }>('SELECT id FROM recipes ORDER BY updated_at DESC, id');
+    const recipes = await this.getRecipes(rows.map((r) => r.id));
+    return rows.flatMap((r) => recipes.get(r.id) ?? []);
+  }
+
+  async mealsUsing(ids: readonly string[]): Promise<number> {
+    const meals = new Set<string>();
+    for (const chunk of chunks(ids)) {
+      const m = marks(chunk.length);
+      const rows = await this.db.all<{ id: string }>(
+        `SELECT DISTINCT m.id AS id FROM meals m JOIN meal_items i ON i.meal_id = m.id WHERE m.deleted_at IS NULL
+         AND (i.food_id IN (${m}) OR i.recipe_id IN (${m}) OR i.recipe_id IN (SELECT recipe_id FROM recipe_ingredients WHERE food_id IN (${m})))`,
+        [...chunk, ...chunk, ...chunk],
+      );
+      for (const r of rows) meals.add(r.id);
+    }
+    return meals.size;
+  }
+
   async products(): Promise<Product[]> {
     return loadProducts(this.db);
   }

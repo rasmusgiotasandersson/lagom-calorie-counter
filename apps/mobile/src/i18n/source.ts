@@ -1468,6 +1468,102 @@ export const source = {
     text: 'Change',
     note: 'Short link text after the name of the food an item is matched to; tapping opens the food search to choose another. Also read aloud as a hint. Max 12 characters.',
   },
+  'library.title': {
+    text: 'My products and recipes',
+    note: 'Title of a screen listing the products and recipes the person has, and label of the button on the home screen that opens it. Max 28 characters.',
+  },
+  'library.add': {
+    text: 'Add product or recipe',
+    note: 'Button at the top of the products and recipes screen: adds a new one without logging it as eaten. Max 30 characters.',
+  },
+  'library.add.title': {
+    text: 'Add to my list',
+    note: 'Title of the screen where a new product or recipe is added to that list without being logged. Max 24 characters.',
+  },
+  'library.edit.title': {
+    text: 'Change',
+    note: 'Title of the screen for changing one product or recipe. Max 20 characters.',
+  },
+  'library.search': {
+    text: 'Search',
+    note: 'Label of the field that filters the list of products and recipes by name.',
+  },
+  'library.empty': {
+    text: 'Nothing here yet.',
+    note: 'Shown when the list of products and recipes has nothing in it.',
+  },
+  'library.noMatch': {
+    text: 'No matches.',
+    note: 'Shown when the search in the list of products and recipes finds nothing.',
+  },
+  'library.product': {
+    text: 'Product',
+    note: 'Small label under a row in the list: a packaged product.',
+  },
+  'library.recipe': {
+    text: 'Recipe',
+    note: 'Small label under a row in the list: a recipe, a dish with its ingredients.',
+  },
+  'library.saved': {
+    text: 'Saved meal',
+    note: 'Small label under a row in the list: several foods saved together, without being logged.',
+  },
+  'library.gone': {
+    text: 'This is no longer in the list.',
+    note: 'Shown when the product or recipe being opened has been deleted.',
+  },
+  'library.name': {
+    text: 'Name',
+    note: 'Label of the name field of a product or recipe.',
+  },
+  'library.brand': {
+    text: 'Brand',
+    note: 'Label of the brand field of a product.',
+  },
+  'library.per100': {
+    text: 'Per 100 {{unit}}',
+    note: 'Heading over a product\'s nutrition fields. {{unit}} is g or ml.',
+  },
+  'library.kcal': {
+    text: 'Calories (kcal)',
+    note: 'Label of the energy field of a product.',
+  },
+  'library.piece': {
+    text: 'Weight of one piece (g)',
+    note: 'Label of the field for what one piece (a biscuit, a slice) of the product weighs in grams.',
+  },
+  'library.total': {
+    text: '{{grams}} g in all, {{kcal}} kcal',
+    note: 'Line under a recipe\'s ingredients: total weight and energy. Both placeholders are whole numbers.',
+  },
+  'library.delete': {
+    text: 'Delete',
+    note: 'Button and dialog answer that removes a product or recipe from the list. Max 12 characters.',
+  },
+  'library.delete.title': {
+    text: 'Delete {{name}}?',
+    note: 'Title of the dialog confirming removal. {{name}} is the product or recipe.',
+  },
+  'library.delete.body': {
+    text: 'It leaves the list and search. Meals already logged stay as they are.',
+    note: 'Body of the dialog confirming removal of a product or recipe.',
+  },
+  'library.past.title': {
+    text: 'Meals already logged',
+    note: 'Title of the dialog shown when saving a change to a product or recipe that logged meals contain.',
+  },
+  'library.past.body': {
+    text: 'Logged meals with this: {{n}}. Keep them as they were, or count them again with the change?',
+    note: 'Body of that dialog. {{n}} is the number of meals (1 or more).',
+  },
+  'library.past.keep': {
+    text: 'Keep them',
+    note: 'Dialog answer: past meals stay as they were, the change applies from now on. Max 14 characters.',
+  },
+  'library.past.recount': {
+    text: 'Count again',
+    note: 'Dialog answer: past meals are counted with the new contents. Max 14 characters.',
+  },
   'save.keep': {
     text: 'Save without logging',
     note: 'Quiet button under the Save button on the screen of a new meal: stores the product or recipe on the screen so it can be found and logged later, without counting it as eaten now. Imperative, max 28 characters.',

@@ -17,3 +17,7 @@ A page, My products and recipes, reached from Today: every product and recipe, o
 ## How it is checked
 
 Tests with made-up figures of the versions, the swapping and deleting; typecheck and the tests.
+
+## Outcome
+
+Done 2027-01-01. Rasmus chose everything in the list, asking about past meals, and keeping the button. Deleting and versions use the tables' existing `deleted_at` and one new setting, so there is no schema change. Several foods saved together got a delete-only row, so that nothing saved is without a way out. Known edges: an old meal holding a replaced or deleted product shows it without its product line in the editor; fibre and other nutrients cannot be typed on the page. Tested with made-up figures against the real database code; the screens were not looked at on a phone. Translation review $0.027.

@@ -23,8 +23,9 @@ interface ProductRow {
   updated_at: number;
 }
 
-export async function loadProducts(db: Db): Promise<Product[]> {
-  const rows = await db.all<ProductRow>('SELECT * FROM products WHERE deleted_at IS NULL ORDER BY updated_at DESC, id');
+/** `removed`: those taken out of lists too, which the meals that hold them still need. */
+export async function loadProducts(db: Db, removed = false): Promise<Product[]> {
+  const rows = await db.all<ProductRow>(`SELECT * FROM products ${removed ? '' : 'WHERE deleted_at IS NULL'} ORDER BY updated_at DESC, id`);
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -80,7 +81,7 @@ export class FoodsWithProducts implements FoodDatabase {
     const user = (id: string) => id.startsWith('product:') || id.startsWith('estimate:') || id.startsWith('user:');
     const out = new Map(await this.foods.getMany(ids.filter((id) => !user(id))));
     if (ids.some((id) => id.startsWith('product:'))) {
-      for (const p of await loadProducts(this.userDb)) if (ids.includes(p.id)) out.set(p.id, productFood(p));
+      for (const p of await loadProducts(this.userDb, true)) if (ids.includes(p.id)) out.set(p.id, productFood(p));
     }
     const own = ids.filter((id) => user(id) && !id.startsWith('product:'));
     for (const f of await loadUserFoods(this.userDb, own)) out.set(f.id, f);

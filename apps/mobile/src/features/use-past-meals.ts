@@ -4,7 +4,8 @@ import { useData } from '../data';
 import { USUAL_DAYS } from './earlier';
 import { loadKept } from './kept';
 import { loadLookup } from './lookup';
-import { EMPTY_LOOKUP } from './totals';
+import { currentMeals, currentRecipe, isGone, loadChanges } from './replaced';
+import { EMPTY_LOOKUP, recipeIdsOf } from './totals';
 
 export interface PastMeals {
   readonly meals: readonly Meal[];
@@ -25,8 +26,11 @@ export function usePastMeals(wanted: boolean): PastMeals {
     void (async () => {
       const today = dayOf(Date.now(), 0);
       // What was saved without being logged is offered whatever its age.
-      const meals = (await Promise.all([data.mealsInDays(addDays(today, -USUAL_DAYS), addDays(today, 1)), loadKept(data)])).flat();
-      const [lookup, products] = await Promise.all([loadLookup(data, meals), data.products()]);
+      const [stored, kept, changes] = await Promise.all([data.mealsInDays(addDays(today, -USUAL_DAYS), addDays(today, 1)), loadKept(data), loadChanges(data)]);
+      // A meal holding something deleted is left out whole: a tap logs all of it.
+      const meals = currentMeals([...stored, ...kept].filter((m) => !m.items.some((i) => isGone(i, changes))), changes);
+      const recipes = [...(await data.getRecipes(recipeIdsOf(meals))).values()].map((r) => currentRecipe(r, changes));
+      const [lookup, products] = await Promise.all([loadLookup(data, meals, recipes), data.products()]);
       if (!stale) setPast({ meals, lookup, drinks: new Set(products.filter((p) => p.basis === 'ml').map((p) => p.id)) });
     })().catch(() => undefined);
     return () => {

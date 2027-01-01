@@ -39,6 +39,8 @@ interface Props {
   day?: string | undefined;
   /** For a new meal: open the barcode scanner at once. */
   scan?: boolean;
+  /** For a new meal: it is only to be saved to the library, never logged. */
+  keepOnly?: boolean;
 }
 
 /**
@@ -46,7 +48,7 @@ interface Props {
  * (MealEditor) and Save. Every part is optional and they can be used in any order. A meal for a day that has passed is
  * marked as filled in afterwards when first saved (spec: Day completion).
  */
-export function MealScreen({ id, day: dayParam, scan }: Props) {
+export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
@@ -219,12 +221,13 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
       () => {
         if (keeping.current) toast({ message: t('save.kept'), action: { label: t('common.undo'), onPress: () => void forgetKept(data, meal!.id).catch(() => undefined) } });
         if (id) router.back();
+        else if (keepOnly) router.back();
         else router.replace('/');
       },
     );
   // Save's prompt for unused words or photos: estimates from them and then saves.
   const updateThenSave = useUpdateThenSave(inputs, store);
-  const save = (keep = false) => {
+  const save = (keep = !!keepOnly) => {
     if (inputs.busy || renaming.busy || sizing.busy) return;
     keeping.current = keep;
     // Words or photos the meal was not estimated from are never dropped without a word.
@@ -272,7 +275,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
-        {logged ? (
+        {keepOnly ? null : logged ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Button title="‹" accessibilityLabel={t('meal.day.earlier')} variant="ghost" onPress={() => setDay(addDays(day, -1))} />
             <Text style={{ flex: 1, textAlign: 'center', color: c.text, fontWeight: '600' }}>{t('meal.day', { date: formatDay(day) })}</Text>
@@ -299,7 +302,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
           </View>
         ) : null}
       </ScrollView>
-      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.every(isBlank) || inputs.busy || sizing.busy} onPress={() => save()} error={saveError ? t('meal.saveFailed') : undefined} other={id ? undefined : { title: t('save.keep'), onPress: () => save(true) }} /> : null}
+      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t(keepOnly ? 'common.save' : 'meal.save')} busy={saving} disabled={state.items.every(isBlank) || inputs.busy || sizing.busy} onPress={() => save()} error={saveError ? t('meal.saveFailed') : undefined} other={id || keepOnly ? undefined : { title: t('save.keep'), onPress: () => save(true) }} /> : null}
       <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
         {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}
       </Modal>

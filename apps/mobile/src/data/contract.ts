@@ -26,6 +26,8 @@ export interface Settings {
   saltCorrected: boolean;
   /** Saved without being logged (#84): each as the meal it would have been, offered by name and counted nowhere. */
   kept: readonly Meal[];
+  /** Products and recipes changed on the library page with past meals kept (#86): old id to the one to use from then on. */
+  replaced: Readonly<Record<string, string>>;
 }
 
 /** The model's advice on a finished week, with what it was written from. */
@@ -52,6 +54,14 @@ export interface AppData {
   missingProducts(): Promise<readonly string[]>;
   /** Every product the user has logged, latest first. */
   products(): Promise<Product[]>;
+  /** Take products and recipes out of lists and search. Meals and dishes that point at them still read them. */
+  remove(ids: readonly string[]): Promise<void>;
+  /** Ids of the products and recipes taken out. */
+  removed(): Promise<ReadonlySet<string>>;
+  /** Every recipe, removed ones too, last saved first. */
+  allRecipes(): Promise<readonly Recipe[]>;
+  /** How many meals hold any of these products or recipes, also as an ingredient. */
+  mealsUsing(ids: readonly string[]): Promise<number>;
   /** Replace stored products by id, as `saveMeal` does for the ones a meal refers to. */
   saveProducts(products: readonly Product[]): Promise<void>;
   /** Meals counting toward days from..to inclusive, newest first, excluding soft-deleted ones. */

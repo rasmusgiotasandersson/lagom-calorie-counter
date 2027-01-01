@@ -183,6 +183,7 @@ export default function Today() {
         {weekProgress.total > 0 ? <Text style={{ color: c.muted }}>{t('day.progress', { done: weekProgress.done, total: weekProgress.total })}</Text> : null}
       </Card>
 
+      <Button title={t('library.title')} variant="ghost" onPress={() => router.push('/library')} />
       <Button title={t('history.open')} variant="ghost" onPress={() => router.push('/history')} />
       <Button title={t('weight.open')} variant="ghost" onPress={() => router.push('/weight')} />
     </ScrollView>

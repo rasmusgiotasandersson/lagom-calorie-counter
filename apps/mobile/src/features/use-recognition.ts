@@ -15,6 +15,7 @@ import type { RecipeInput } from './recipe-request';
 import { classifyError, NoApiKeyError, type SuggestErrorKind } from './errors';
 import { addCorrections, canRecognize, correctionsOf, isOwn, mergeRecognized, noteFor, settledOf, splitLink, type MealSource } from './rerecognize';
 import { productSource } from './use-products';
+import { currentRecipe, loadChanges } from './replaced';
 
 /** How far back corrections teach amounts: a season of meals, a few thousand items at most. */
 const AMOUNT_DAYS = 90;
@@ -36,7 +37,10 @@ async function breadKindOf(data: AppData, model: OpenRouterModel, name: string):
 }
 
 /** What resolving names needs, around one model; the same for a whole meal and for one renamed item. */
-const resolveDeps = (data: AppData, model: OpenRouterModel) => ({ decomposer: model, linker: model, matcher: model, judge: model, breadKindOf: (name: string) => breadKindOf(data, model, name), estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, searcher: model, ownRecipe: (n: string) => data.ownRecipe(n), pastAmounts: () => loadPastAmounts(data) });
+const resolveDeps = (data: AppData, model: OpenRouterModel) => ({ decomposer: model, linker: model, matcher: model, judge: model, breadKindOf: (name: string) => breadKindOf(data, model, name), estimator: model, choices: (l: string) => data.choices(l), foods: data.foods, profile: DEFAULT_MODEL, newId, now: Date.now, products: { own: () => data.products(), source: productSource }, labels: model, searcher: model, ownRecipe: async (n: string) => {
+  const r = await data.ownRecipe(n);
+  return r && currentRecipe(r, await loadChanges(data));
+}, pastAmounts: () => loadPastAmounts(data) });
 
 /** Spent tokens go to the ledger, and estimates are kept and remembered by their names, so the same name is the same food next time. */
 async function keepResult(data: AppData, suggestion: MealSuggestion, locale: Locale): Promise<void> {
