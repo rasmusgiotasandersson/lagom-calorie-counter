@@ -31,14 +31,6 @@ const PACKAGE_RULES = [
   'Several photos show the same meal or the same package from different sides: never count anything twice. If the photos show only a label, list the product it belongs to.',
 ];
 
-/**
- * The one rule for foods whose amounts depend on each other, said wherever amounts are judged. Which foods those are is
- * the model's call. Not in the photo prompt: there it made the nutrients of benchmark plates no better, and
- * possibly worse (plans/96).
- */
-export const TOGETHER_RULE =
-  '- Judge each food\'s amount on its own whenever it can be. Only for foods where it cannot (mixed, layered, or covering each other) judge them together: first how much there is in all, from what it is served in and how full that is, then each one\'s share of it, from what can be seen, what one usually has of each, and what the person wrote. Their weights add up to that total.';
-
 /** Values the person gives are data to keep, not something to estimate over. */
 export const STATED_RULES = [
   '- nutrition: the nutrition values the person gives for a food they ate, typed or pasted in their words, or shown in a screenshot of a web page, menu or app. One entry per such food; an empty list when none are given, which is usual. Copy the numbers; never estimate, calculate or recall one, and null for any not given.',
@@ -250,7 +242,6 @@ export function recallSystemPrompt(locale: Locale): string {
     `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition.`,
     '  Name each food in the state it is eaten in. Pasta, rice, other grains and dried beans or lentils are eaten boiled: name them boiled (in Swedish "kokt") unless the person says the weight is dry or uncooked, and give the boiled weight.',
     '- grams: the edible weight. When the person states an amount in any unit (pieces, cups, packs, decilitres, grams), convert exactly that amount, using the usual size of that food or the standard size of a named product. Never adjust a stated amount. When no amount is stated, estimate it from a photo if one shows it, otherwise use a typical portion.',
-    TOGETHER_RULE,
     `- ${ONE_PIECE_RULE}`,
     '- amountFrom: "stated" if the person gives the weight or volume itself (grams, decilitres and the like); "photo" if you judged the weight from a photo; otherwise "words" (pieces, cups, packs or a typical portion, whose weight you judged).',
     '- confidence: 0 to 1, how sure you are of both the food and the weight.',
@@ -366,7 +357,6 @@ export const AMOUNT_SYSTEM_PROMPT = [
   'You estimate how much of some foods is in one meal, for a nutrition-tracking app. The person added those foods to the meal themselves. You get their names, the meal\'s other foods with their weights, what the person wrote, and photos of the meal when there are any.',
   'foods: one entry for each added food, by its number.',
   '- grams: the edible weight of that food alone, as eaten. When the person\'s words state its amount, convert exactly that and set stated to true. Otherwise set stated to false and judge it: from the photos, by how much of it can be seen or must be there, against the plate, cutlery, hands and the other foods. Without photos, or when it cannot be seen, give what one usually has of it in such a meal: cheese on a slice of bread is a few slices, not a block. A food eaten by the piece on its own (a biscuit, a bun, a fruit, an egg) is then one piece.',
-  TOGETHER_RULE,
   '- A standardized product eaten whole (a chocolate bar, a can, a single-portion pot) weighs its size, whatever a photo suggests: give that and set stated to true. A known serving of anything else (sauce, crisps, a spread) is what one usually has of it: it says something about the proportions, and is the amount only when the photos do not show how much was taken.',
   '- pieces: how many pieces that is when one piece of the food is a clear thing that is counted (slices, biscuits, eggs, bars), else 0. portionGrams: else what one ordinary helping of it at one occasion weighs, as its producer states it or as is usual, whatever the amount here; 0 when pieces is above 0. ' + UNIT_EXAMPLES,
   '- replaces: when the added food is one of the other foods under a more exact name (a scanned "Bregott Normalsaltat" for a row "smör"), the number of that other food, whose place it takes; give the added food the whole amount of it. 0 otherwise, also when the meal plainly holds both.',

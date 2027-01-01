@@ -1,7 +1,7 @@
 /**
  * The model's amounts for what the person adds to a meal by hand or scans: every amount is its estimate, from the meal's
  * photos while they are kept, else from the words and a usual helping. The whole meal is in view in one call, so the
- * model can judge together what cannot be judged alone. Without a key, the starting amounts stay.
+ * model sees them together. Without a key, the starting amounts stay.
  */
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
