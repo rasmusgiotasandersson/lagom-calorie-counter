@@ -33,7 +33,8 @@ const PACKAGE_RULES = [
 
 /**
  * The one rule for foods whose amounts depend on each other, said wherever amounts are judged. Which foods those are is
- * the model's call.
+ * the model's call. Not in the photo prompt: there it made the nutrients of benchmark plates no better, and
+ * possibly worse (plans/96).
  */
 export const TOGETHER_RULE =
   '- Judge each food\'s amount on its own whenever it can be. Only for foods where it cannot (mixed, layered, or covering each other) judge them together: first how much there is in all, from what it is served in and how full that is, then each one\'s share of it, from what can be seen, what one usually has of each, and what the person wrote. Their weights add up to that total.';
@@ -100,7 +101,6 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
     `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition (e.g. "boiled potatoes", "fried egg", "white rice, boiled").`,
     '  Name each food in the state it is eaten in. Pasta, rice, other grains and dried beans or lentils are eaten boiled: name them boiled (in Swedish "kokt").',
     '- grams: your best estimate of the edible weight of that item as served. Exclude plates, packaging and inedible parts such as bones or peel. Judge size from the plate, cutlery, hands and typical portions.',
-    TOGETHER_RULE,
     '- confidence: 0 to 1, how sure you are of both the identification and the weight.',
     '- kind: "primitive" for a single food that a food composition database lists directly (including simple prepared forms such as "boiled pasta"); "composite" for a mixed dish that should be broken into ingredients (e.g. lasagne, stew, a dressed salad, a sandwich).',
     '',

@@ -38,3 +38,10 @@ Rasmus, 2027-01-01: a benchmark should score energy, macronutrients and micronut
 - **Whole plates are worse with the rule in the photo prompt:** energy 28.1% without and 31.0% with, protein 41.1% and 48.4% (95% interval of the difference 3.4 to 12.1 points), mean over 26 nutrients 48.0% and 50.9%. Four nutrients clearly worse, none clearly better.
 - **Two added foods, asked together or one at a time (44 plates):** no clear difference, mean over 26 nutrients 29.1% against 28.9%; salt and calcium were clearly better together. The advantage in grams above does not show in nutrients.
 - The script and its saved answers are in `tools/model-bench/.cache/together/` (not committed).
+
+### Why, and typed meals
+
+- The model runs at temperature 0 and a rerun gave the same names and grams on all 80 plates. But it is fragile to any wording: the rule changed the foods or grams of 51 plates, and a sentence saying nothing about amounts, put in its place, changed 49. Total weight and mean energy per plate hardly moved. So the worse protein figure cannot be laid on what the rule says: the interval above covers which plates were drawn, not which wording happened to be tried. The neutral sentence was not scored on nutrients.
+- Typed meals (the true ingredient names as words, no amounts, no photo, 80 meals): no clear difference (energy 80.9% without and 82.2% with, mean over 26 nutrients against linked truth 84.0% and 83.1%).
+
+The rule was then taken out of the photo prompt (Rasmus).

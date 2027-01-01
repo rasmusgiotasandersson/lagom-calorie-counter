@@ -5,6 +5,7 @@ The calls that shape this project, newest first: when, who made the call, what w
 <!-- One line each:
 - **YYYY-MM-DD** · Ada, on Claude's proposal · What was decided, in a sentence. Why: the reason that tipped it, in a sentence. → Document section, commit
 -->
+- **2027-01-01** · Rasmus, on Claude's proposal · The rule for judging amounts together is taken out of the photo prompt and kept where added foods are sized and words are read. Why: on 80 benchmark plates it made nutrients no better and possibly worse. → [plan](plans/96-amounts-judged-together.md)
 - **2027-01-01** · Rasmus · Where ingredients cannot be judged one by one, the total amount is judged first and then the proportions, from the photo, standard portions and what was written; one general rule, no special cases. Why: a photo shows how much is in all even when it cannot show each part, and special rules are never wanted. → [plan](plans/96-amounts-judged-together.md)
 
 - **2027-01-01** · Rasmus, on Claude's proposal · No pace line on the week's bar: it marks only the target and the need, by the day's rule; the pace stays as a sentence. It ends the line asked for on 2026-12-19. Why: a line before it is needed is clutter. → spec.md, Weekly budget; [plan 95](plans/95-no-pace-line-on-the-week-bar.md)
