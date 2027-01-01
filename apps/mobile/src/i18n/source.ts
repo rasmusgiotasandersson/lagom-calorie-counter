@@ -1576,6 +1576,30 @@ export const source = {
     text: 'Count again',
     note: 'Dialog answer: past meals are counted with the new contents. Max 14 characters.',
   },
+  'variant.ask': {
+    text: 'You changed {{name}}',
+    note: 'Title of the dialog shown when saving after changing the ingredients of a saved recipe. {{name}} is the recipe. The three answers below say what the change applies to.',
+  },
+  'variant.once': {
+    text: 'Only this time',
+    note: 'Dialog answer: the change is only for the meal being saved; the saved recipe stays. Max 14 characters.',
+  },
+  'variant.change': {
+    text: 'Change saved',
+    note: 'Dialog answer: the saved recipe takes the change from now on. Max 14 characters.',
+  },
+  'variant.new': {
+    text: 'New variant',
+    note: 'Dialog answer and button: save as a new recipe or product beside the old one, under its own name. Max 14 characters.',
+  },
+  'variant.title': {
+    text: 'Name the variant',
+    note: 'Title of the dialog asking what the new variant is called.',
+  },
+  'variant.taken': {
+    text: 'You already have something with this name.',
+    note: 'Error under the name field when the typed name is already used by another product or recipe.',
+  },
   'save.keep': {
     text: 'Save without logging',
     note: 'Quiet button under the Save button on the screen of a new meal: stores the product or recipe on the screen so it can be found and logged later, without counting it as eaten now. Imperative, max 28 characters.',

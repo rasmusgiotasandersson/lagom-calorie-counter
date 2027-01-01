@@ -14,6 +14,8 @@ import { usePastMeals } from '../features/use-past-meals';
 import { keepSource, loadSource } from '../features/photo-cache';
 import { allOptions, choicesOf } from '../features/products';
 import { withWords, type MealSource } from '../features/rerecognize';
+import { loadEntries, nameTaken, type Entry } from '../features/library';
+import { afterSaving, changedRecipes, chosenRecipe, type Changed, type Choice } from '../features/variants';
 import { useScannedItem } from '../features/scanned-item';
 import { useSizing } from '../features/use-sizing';
 import { EMPTY_LOOKUP } from '../features/totals';
@@ -26,6 +28,7 @@ import { currentLocale, formatDay } from '../i18n';
 import { Button } from './Button';
 import { InputsPanel } from './InputsPanel';
 import { MealEditor, mealKcal } from './MealEditor';
+import { NameDialog } from './NameDialog';
 import { PastMealRows } from './PastMealRows';
 import { SaveBar } from './SaveBar';
 import { ScanPanel } from './ScanPanel';
@@ -75,6 +78,13 @@ export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
   const [unknownBarcode, setUnknownBarcode] = useState(false);
 
   const onFoodPicked = (food: Food) => setLookup((l) => ({ foods: new Map(l.foods).set(food.id, food), recipes: l.recipes }));
+  /** Recipes made by changing ingredients here. */
+  const changedIds = useRef(new Set<string>());
+  const [naming, setNaming] = useState<{ initial: string; entries: readonly Entry[]; done: (name: string | null) => void } | null>(null);
+  const onRecipeEdited = (r: Recipe) => {
+    changedIds.current.add(r.id);
+    onRecipe(r);
+  };
   const onRecipe = (r: Recipe) => setLookup((l) => ({ foods: l.foods, recipes: new Map(l.recipes).set(r.id, r) }));
   const products = useProducts(dispatch, onFoodPicked);
   const loadProducts = products.load;
@@ -192,13 +202,46 @@ export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
   };
   /** Whether Save is to log the meal or, for a new one, only to keep what is on it. */
   const keeping = useRef(false);
-  const persist = async (typed: boolean) => {
+  /** What to do with each saved recipe that was changed; null when the person backs out. */
+  const askChanged = async (): Promise<readonly (readonly [Changed, Choice])[] | null> => {
+    const changed = await changedRecipes(data, state.items.map((e) => e.item), lookup.recipes, changedIds.current);
+    const out: (readonly [Changed, Choice])[] = [];
+    for (const c of changed) {
+      const kind = await new Promise<Choice['kind'] | null>((done) => {
+        // Android takes three buttons at most; backing out is the system's back or a tap outside.
+        const once = { text: t('variant.once'), onPress: () => done('once') };
+        const others = [
+          { text: t('variant.change'), onPress: () => done('change') },
+          { text: t('variant.new'), onPress: () => done('variant') },
+        ];
+        Alert.alert(t('variant.ask', { name: c.saved.name }), undefined, keeping.current ? others : [once, ...others], { cancelable: true, onDismiss: () => done(null) });
+      });
+      if (!kind) return null;
+      if (kind !== 'variant') {
+        out.push([c, { kind }]);
+        continue;
+      }
+      const entries = await loadEntries(data);
+      const name = await new Promise<string | null>((done) => setNaming({ initial: c.saved.name, entries, done }));
+      setNaming(null);
+      if (!name) return null;
+      out.push([c, { kind, name }]);
+    }
+    return out;
+  };
+  const persist = async (typed: boolean, choices: readonly (readonly [Changed, Choice])[]) => {
     const source = inputs.toKeep(typed);
-    const next = built(source);
-    const recipes = referencedRecipes(state, lookup.recipes);
-    const packaged = await withAllNutrients(data, secrets, products.toSave(state, lookup.recipes));
+    const meal_ = built(source);
+    const chosen = new Map(lookup.recipes);
+    for (const [c, choice] of choices) chosen.set(c.recipe.id, chosenRecipe(c, choice));
+    const named = new Map(choices.flatMap(([c, choice]) => (choice.kind === 'variant' ? [[c.itemId, choice.name] as const] : [])));
+    const next = { ...meal_, items: meal_.items.map((i) => ({ ...i, label: named.get(i.id) ?? i.label })) };
+    const recipes = referencedRecipes(state, chosen);
+    const after = await Promise.all(choices.map(([c, choice]) => afterSaving(data, c, choice)));
+    const packaged = await withAllNutrients(data, secrets, products.toSave(state, chosen));
     if (keeping.current) await keepMeal(data, next, recipes, packaged);
     else await data.saveMeal(next, recipes, packaged);
+    for (const apply of after) await apply();
     data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
     if (source && !keeping.current) await keepSource(next.id, source).catch(() => undefined);
   };
@@ -215,9 +258,15 @@ export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
       setSaving(false);
     }
   };
+  /** Asks first, then saves with `then` after. */
+  const saveAsking = (typed: boolean, after: () => void) =>
+    void askChanged().then(
+      (choices) => (choices ? run(() => persist(typed, choices), after) : undefined),
+      () => setSaveError(true),
+    );
   const store = (typed: boolean) =>
-    void run(
-      () => persist(typed),
+    saveAsking(
+      typed,
       () => {
         if (keeping.current) toast({ message: t('save.kept'), action: { label: t('common.undo'), onPress: () => void forgetKept(data, meal!.id).catch(() => undefined) } });
         if (id) router.back();
@@ -245,10 +294,7 @@ export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
   const openLeftovers = () => {
     if (inputs.busy || sizing.busy) return;
     keeping.current = false;
-    void run(
-      () => persist(true),
-      () => router.replace({ pathname: '/leftovers', params: { id: id! } }),
-    );
+    saveAsking(true, () => router.replace({ pathname: '/leftovers', params: { id: id! } }));
   };
   // Deleted at once, with Undo: deleting only marks the meal, and its photos are kept until they expire anyway.
   const remove = () =>
@@ -296,13 +342,14 @@ export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
         ) : null}
         {logged || inputs.error || inputs.foundNothing ? (
           <View pointerEvents={inputs.busy ? 'none' : 'auto'} style={{ opacity: inputs.busy ? 0.5 : 1 }}>
-            <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipe} products={products.tools} onRename={renaming.rename} relinking={renaming.pending} sizing={sizing.pending} onSizeIngredient={sizing.ingredient}>
+            <MealEditor state={state} dispatch={dispatch} lookup={lookup} foods={data.foods} newId={newId} onFoodPicked={onFoodPicked} onRecipe={onRecipeEdited} products={products.tools} onRename={renaming.rename} relinking={renaming.pending} sizing={sizing.pending} onSizeIngredient={sizing.ingredient}>
               {id ? <Button title={t('meal.delete')} variant="danger" disabled={busy} onPress={remove} /> : null}
             </MealEditor>
           </View>
         ) : null}
       </ScrollView>
       {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t(keepOnly ? 'common.save' : 'meal.save')} busy={saving} disabled={state.items.every(isBlank) || inputs.busy || sizing.busy} onPress={() => save()} error={saveError ? t('meal.saveFailed') : undefined} other={id || keepOnly ? undefined : { title: t('save.keep'), onPress: () => save(true) }} /> : null}
+      {naming ? <NameDialog initial={naming.initial} taken={(n) => nameTaken(naming.entries, n)} onDone={naming.done} /> : null}
       <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
         {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}
       </Modal>

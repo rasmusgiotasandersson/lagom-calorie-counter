@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { NutrientId, Product } from '@scc/core';
 import { newId, useData } from '../data';
-import { saveProductEdit, type Past } from '../features/library';
+import { saveProductEdit, saveProductVariant, type Past } from '../features/library';
 import { parseDecimal } from '../features/number';
 import { formatNumber } from '../i18n';
 import { Button } from './Button';
@@ -22,12 +22,14 @@ const show = (n: number | undefined) => (n === undefined ? '' : formatNumber(n, 
 export interface FormProps {
   save: (contents: boolean, write: (past?: Past) => Promise<void>) => Promise<void>;
   onDelete: () => void;
+  /** Asks for a name, starting from `initial`, and stores under it. */
+  variant: (initial: string, write: (name: string) => Promise<void>) => void;
   busy: boolean;
   error: string | undefined;
 }
 
 /** A product's name, brand, main values per 100 g or ml, and what one piece weighs. */
-export function ProductForm({ product, save, onDelete, busy, error }: FormProps & { product: Product }) {
+export function ProductForm({ product, save, onDelete, variant, busy, error }: FormProps & { product: Product }) {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
@@ -36,7 +38,8 @@ export function ProductForm({ product, save, onDelete, busy, error }: FormProps 
   const [values, setValues] = useState(() => VALUES.map(([id]) => show(product.per100g[id])));
   const [piece, setPiece] = useState(show(product.pieceGrams));
 
-  const submit = () => {
+  /** The product as the fields have it, and which values were typed. */
+  const typedProduct = () => {
     const per100g = { ...product.per100g };
     const typed: NutrientId[] = [];
     VALUES.forEach(([id], i) => {
@@ -63,7 +66,11 @@ export function ProductForm({ product, save, onDelete, busy, error }: FormProps 
       // What the person typed is no longer the model's estimate.
       ...(product.estimated ? { estimated: product.estimated.filter((id) => !typed.includes(id)) } : {}),
     };
-    void save(typed.length > 0, (past) => saveProductEdit(data, product, next, newId, past));
+    return { next, changed: typed.length > 0 };
+  };
+  const submit = () => {
+    const { next, changed } = typedProduct();
+    void save(changed, (past) => saveProductEdit(data, product, next, newId, past));
   };
 
   return (
@@ -77,6 +84,11 @@ export function ProductForm({ product, save, onDelete, busy, error }: FormProps 
       <Field label={t('library.piece')} value={piece} keyboardType="decimal-pad" onChangeText={setPiece} />
       {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
       <Button title={t('common.save')} busy={busy} onPress={submit} />
+      <Button title={t('variant.new')} variant="secondary" disabled={busy} onPress={() => variant(`${brand} ${name}`.trim(), (called) => {
+        // The typed name is the whole name, so the brand is not put in front of it again.
+        const { brand: _, ...rest } = typedProduct().next;
+        return saveProductVariant(data, { ...rest, name: called }, newId);
+      })} />
       <Button title={t('library.delete')} variant="danger" disabled={busy} onPress={onDelete} />
     </>
   );

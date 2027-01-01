@@ -10,7 +10,7 @@ export type Entry =
   /** Saved without logging and neither of the above, such as several foods together: it can only be deleted. */
   | { readonly kind: 'kept'; readonly id: string; readonly name: string; readonly meal: Meal };
 
-const nameKey = (name: string) => name.trim().toLowerCase();
+export const nameKey = (name: string) => name.trim().toLowerCase();
 const holdsOwnEntry = (m: Meal) => m.items.length === 1 && (m.items[0]!.ref?.kind === 'recipe' || !!(m.items[0]!.ref?.kind === 'food' && m.items[0]!.ref.foodId.startsWith('product:')));
 
 /** One row per product, and per recipe name (its last saved version), by name. */
@@ -40,7 +40,8 @@ export async function deleteEntry(data: AppData, entry: Entry): Promise<void> {
   await data.remove((await versionsOf(data, entry)).live);
 }
 
-async function replace(data: AppData, old: readonly string[], next: string): Promise<void> {
+/** From now on `next` is offered wherever one of `old` would have been, and `old` leave the lists. */
+export async function replace(data: AppData, old: readonly string[], next: string): Promise<void> {
   const before = (await data.getSetting('replaced')) ?? {};
   const moved = Object.fromEntries(Object.entries(before).map(([k, v]) => [k, old.includes(v) ? next : v]));
   await data.setSetting('replaced', { ...moved, ...Object.fromEntries(old.map((id) => [id, next])) });
@@ -79,4 +80,21 @@ export async function saveRecipeEdit(data: AppData, before: Recipe, edited: Reci
   const changed = JSON.stringify(before.ingredients) !== JSON.stringify(after.ingredients);
   const stored = await data.getRecipes(past === 'recount' ? [...live, ...older] : live);
   await data.saveRecipes([...stored.values()].map((r) => ({ ...r, name: after.name, updatedAt: after.updatedAt, ...(changed ? { ingredients: after.ingredients } : {}) })));
+}
+
+/** Whether a product or recipe in the library already has this name. */
+export const nameTaken = (entries: readonly Entry[], name: string): boolean => entries.some((e) => e.kind !== 'kept' && nameKey(e.name) === nameKey(name));
+
+/** A copy under its own name, beside the one it was made from. Based on itself, so its own name finds it again. */
+export async function saveRecipeVariant(data: AppData, recipe: Recipe, newId: () => string): Promise<void> {
+  const id = newId();
+  const now = Date.now();
+  await data.saveRecipes([{ ...recipe, id, basedOnRecipeId: id, createdAt: now, updatedAt: now }]);
+}
+
+/** Without the barcode and aliases, which go on finding the product it was made from. */
+export async function saveProductVariant(data: AppData, product: Product, newId: () => string): Promise<void> {
+  const { barcode: _, ...rest } = product;
+  const now = Date.now();
+  await data.saveProducts([{ ...rest, id: `product:${newId()}`, aliases: [], createdAt: now, updatedAt: now }]);
 }

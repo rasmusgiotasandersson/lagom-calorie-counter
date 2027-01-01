@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ingredientTotal, pickText, productFood, type Food, type Product, type Recipe } from '@scc/core';
 import { newId, useData } from '../data';
-import { saveRecipeEdit } from '../features/library';
+import { saveRecipeEdit, saveRecipeVariant } from '../features/library';
 import { parseDecimal } from '../features/number';
 import { useProducts } from '../features/use-products';
 import { currentLocale, formatNumber } from '../i18n';
@@ -17,7 +17,7 @@ const show = (n: number) => formatNumber(n, { maximumFractionDigits: 1, useGroup
 const nothing = () => undefined;
 
 /** A recipe's name and ingredients: amounts, the food behind each, adding and removing. */
-export function RecipeForm({ recipe, save, onDelete, busy, error }: FormProps & { recipe: Recipe }) {
+export function RecipeForm({ recipe, save, onDelete, variant, busy, error }: FormProps & { recipe: Recipe }) {
   const { t } = useTranslation();
   const c = useTheme();
   const data = useData();
@@ -52,12 +52,16 @@ export function RecipeForm({ recipe, save, onDelete, busy, error }: FormProps & 
   const total = ingredientTotal(ingredients);
   const kcal = ingredients.reduce((sum, i) => sum + ((foods.get(i.foodId)?.per100g.ENERC_KCAL ?? 0) * i.grams) / 100, 0);
 
+  const storePicked = async (list: Recipe['ingredients']) => {
+    const used = picked.filter((p) => list.some((i) => i.foodId === p.id));
+    if (used.length) await data.saveProducts(used);
+  };
+
   const submit = () => {
     const changed = rows.length !== recipe.ingredients.length || rows.some((r, k) => r.foodId !== recipe.ingredients[k]!.foodId || r.text !== show(recipe.ingredients[k]!.grams));
     const next: Recipe = { ...recipe, name: name.trim() || recipe.name, ingredients: changed ? ingredients : recipe.ingredients };
     void save(changed, async (past) => {
-      const used = picked.filter((p) => next.ingredients.some((i) => i.foodId === p.id));
-      if (used.length) await data.saveProducts(used);
+      await storePicked(next.ingredients);
       await saveRecipeEdit(data, recipe, next, newId, past);
     });
   };
@@ -89,6 +93,17 @@ export function RecipeForm({ recipe, save, onDelete, busy, error }: FormProps & 
       {total > 0 ? <Text style={{ color: c.muted }}>{t('library.total', { grams: formatNumber(total, { maximumFractionDigits: 0 }), kcal: formatNumber(kcal, { maximumFractionDigits: 0 }) })}</Text> : null}
       {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
       <Button title={t('common.save')} busy={busy} disabled={ingredients.length === 0} onPress={submit} />
+      <Button
+        title={t('variant.new')}
+        variant="secondary"
+        disabled={busy || ingredients.length === 0}
+        onPress={() =>
+          variant(name, async (called) => {
+            await storePicked(ingredients);
+            await saveRecipeVariant(data, { ...recipe, name: called, ingredients }, newId);
+          })
+        }
+      />
       <Button title={t('library.delete')} variant="danger" disabled={busy} onPress={onDelete} />
       <FoodPicker
         visible={picking !== null}

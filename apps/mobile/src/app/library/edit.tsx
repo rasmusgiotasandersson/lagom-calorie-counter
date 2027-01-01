@@ -3,10 +3,11 @@ import { ActivityIndicator, Alert, ScrollView, Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useData } from '../../data';
+import { NameDialog } from '../../components/NameDialog';
 import { ProductForm } from '../../components/ProductForm';
 import { RecipeForm } from '../../components/RecipeForm';
 import { spacing, useTheme } from '../../components/theme';
-import { deleteEntry, loadEntries, versionsOf, type Entry, type Past } from '../../features/library';
+import { deleteEntry, loadEntries, nameTaken, versionsOf, type Entry, type Past } from '../../features/library';
 
 /** One product or recipe of the library, to change or delete. */
 export default function EditEntry() {
@@ -17,11 +18,18 @@ export default function EditEntry() {
   const [entry, setEntry] = useState<Entry | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [all, setAll] = useState<readonly Entry[]>([]);
+  /** A variant being named, and how to store it. */
+  const [naming, setNaming] = useState<{ initial: string; write: (name: string) => Promise<void> } | null>(null);
 
   useEffect(() => {
     let stale = false;
     loadEntries(data)
-      .then((all) => !stale && setEntry(all.find((e) => e.kind === kind && e.id === id) ?? null))
+      .then((found) => {
+        if (stale) return;
+        setAll(found);
+        setEntry(found.find((e) => e.kind === kind && e.id === id) ?? null);
+      })
       .catch(() => !stale && setEntry(null));
     return () => {
       stale = true;
@@ -62,11 +70,22 @@ export default function EditEntry() {
       { text: t('library.delete'), style: 'destructive', onPress: () => void run(() => deleteEntry(data, entry)) },
     ]);
 
-  const common = { busy, error: failed ? t('meal.saveFailed') : undefined, onDelete: remove };
+  const variant = (initial: string, write: (name: string) => Promise<void>) => setNaming({ initial, write });
+  const common = { busy, error: failed ? t('meal.saveFailed') : undefined, onDelete: remove, variant };
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 }} keyboardShouldPersistTaps="handled">
       {entry.kind === 'product' ? <ProductForm product={entry.product} save={save} {...common} /> : null}
       {entry.kind === 'recipe' ? <RecipeForm recipe={entry.recipe} save={save} {...common} /> : null}
+      {naming ? (
+        <NameDialog
+          initial={naming.initial}
+          taken={(n) => nameTaken(all, n)}
+          onDone={(name) => {
+            setNaming(null);
+            if (name) void run(() => naming.write(name));
+          }}
+        />
+      ) : null}
     </ScrollView>
   );
 }
