@@ -780,14 +780,6 @@ export const source = {
     text: 'Your target is at the lowest level the app allows, so progress may be slower than your goal.',
     note: 'Note shown when the goal would need a daily target below the app\'s minimum, so the target is held at that minimum. Calm, factual, one or two sentences.',
   },
-  'plan.week.pace': {
-    text: 'The line marks where to be at the end of today to stay on pace: {{kcal}} kcal.',
-    note: 'Small muted line under the week\'s progress bar on the home screen, explaining the thin vertical line across the bar: the week\'s calories should stand at {{kcal}} (a whole number, formatted for the locale) at the end of today if each day up to and including today is eaten at its target. Calm, not a demand. One sentence; "kcal" stays.',
-  },
-  'plan.bar.labelPace': {
-    text: '{{eaten}} of {{target}} kcal; energy need {{need}} kcal; pace at the end of today {{pace}} kcal',
-    note: 'Accessibility label (read aloud, not shown) of the week\'s progress bar on the home screen. "target" is the week\'s budget, "energy need" what would keep the weight the same, and the pace is where the week\'s calories should stand at the end of today to stay on budget. All four numbers are whole numbers formatted for the locale. One short sentence; "kcal" stays.',
-  },
   'plan.bar.label': {
     text: '{{eaten}} of {{target}} kcal; energy need {{need}} kcal',
     note: 'Accessibility label (read aloud, not shown) of a progress bar that compares calories eaten with a target and with the energy need, what would keep the weight the same. All are whole numbers formatted for the locale.',
@@ -799,10 +791,6 @@ export const source = {
   'plan.bar.need': {
     text: 'need',
     note: 'Tiny label, one word in lower case, written at a thin line on a calorie progress bar: where the energy need lies, the calories that would keep the weight the same.',
-  },
-  'plan.week.paceAmongNamed': {
-    text: 'The unnamed line marks where to be at the end of today to stay on pace: {{kcal}} kcal.',
-    note: 'Small muted line under the week\'s progress bar on the home screen. The bar has lines labelled goal and need, and one without a label, which this explains: the week\'s calories should stand at {{kcal}} (a whole number, formatted for the locale) at the end of today. Calm, not a demand. One sentence; "kcal" stays.',
   },
   'plan.past.week': {
     text: 'The whole week, {{counted}} of {{days}} days complete',
@@ -828,9 +816,9 @@ export const source = {
     text: '{{kcal}} kcal under the energy need',
     note: 'One line under the weekly calorie bar of an earlier day: how far under the energy need (what would keep the weight the same) the finished week was. {{kcal}} is a whole number. Neutral, no judging.',
   },
-  'plan.week.paceEnd': {
+  'plan.week.pace': {
     text: 'To stay on pace, be at {{kcal}} kcal at the end of today.',
-    note: 'Small muted line under the week\'s progress bar on the home screen, when the pace coincides with the weekly goal. {{kcal}} is a whole number formatted for the locale. Calm, not a demand. One sentence; "kcal" stays.',
+    note: 'Small muted line under the week\'s progress bar on the home screen. {{kcal}} is a whole number formatted for the locale. Calm, not a demand. One sentence; "kcal" stays.',
   },
   'baseline.title': {
     text: 'Baseline period',

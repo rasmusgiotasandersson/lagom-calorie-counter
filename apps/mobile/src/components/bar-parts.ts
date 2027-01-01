@@ -7,7 +7,6 @@ export interface BarParts {
   /** Absent when the target is the only thing on the bar: its end says it, with no line or name. */
   readonly target?: number;
   readonly need?: number;
-  readonly pace?: number;
   /** The part to bring out, cut where the fill changes tone. */
   readonly chosen?: BarParts['segments'];
 }
@@ -22,9 +21,9 @@ const amount = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 /**
  * The bar's whole width is the target until that is passed, then the larger of what was eaten and the energy need.
- * The two limits can come in either order, and a need past the end of the bar has no line. A pace at the target is left out: it is the same line.
+ * The two limits can come in either order, and a need past the end of the bar has no line.
  */
-export function barParts(eaten: number, target: number, need?: number, pace?: number, part?: BarPart): BarParts {
+export function barParts(eaten: number, target: number, need?: number, part?: BarPart): BarParts {
   const e = amount(eaten);
   const t = amount(target);
   const n = need === undefined ? undefined : amount(need);
@@ -44,6 +43,5 @@ export function barParts(eaten: number, target: number, need?: number, pace?: nu
     ...(chosen.length ? { chosen } : {}),
     ...(e > t || (n !== undefined && n <= full) ? { target: t / full } : {}),
     ...(n !== undefined && n <= full ? { need: n / full } : {}),
-    ...(pace !== undefined && Math.round(pace) !== Math.round(t) ? { pace: amount(pace) / full } : {}),
   };
 }

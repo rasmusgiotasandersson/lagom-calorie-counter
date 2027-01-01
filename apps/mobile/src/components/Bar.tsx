@@ -11,8 +11,6 @@ interface Props {
   /** What keeps the weight as it is; may be above or below the target. */
   need?: number;
   needName: string;
-  /** Where to stand at the end of today to stay on pace, drawn without a name. */
-  pace?: number;
   /** The stretch of what was eaten to light up, the chosen day's share of a week, and the words that name it. */
   part?: BarPart & { readonly name: string };
   label: string;
@@ -21,9 +19,9 @@ interface Props {
 const LABEL_WIDTH = 80;
 
 /** Past the target the fill is marker yellow, past the need as well orange, never red: nothing about eating is an alarm. */
-export function Bar({ eaten, target, targetName, need, needName, pace, part, label }: Props) {
+export function Bar({ eaten, target, targetName, need, needName, part, label }: Props) {
   const c = useTheme();
-  const parts = barParts(eaten, target, need, pace, part);
+  const parts = barParts(eaten, target, need, part);
   const lit: Record<BarTone, string> = { within: c.primaryLit, over: c.markerLit, overBoth: c.overBothLit };
   const colours: Record<BarTone, string> = { within: c.primary, over: c.marker, overBoth: c.overBoth };
   // Names need room above and below; without them the bar takes only what its line does.
@@ -48,7 +46,6 @@ export function Bar({ eaten, target, targetName, need, needName, pace, part, lab
           <View key={s.tone} style={{ position: 'absolute', top: 0, bottom: 0, left: `${s.from * 100}%`, width: `${(s.to - s.from) * 100}%`, minWidth: 3, backgroundColor: lit[s.tone] }} />
         ))}
       </View>
-      {parts.pace === undefined ? null : line(parts.pace)}
       {parts.target === undefined ? null : line(parts.target)}
       {parts.target === undefined ? null : name(parts.target, targetName, 0)}
       {parts.need === undefined ? null : line(parts.need)}

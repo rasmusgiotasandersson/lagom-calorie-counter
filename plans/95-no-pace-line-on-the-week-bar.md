@@ -13,3 +13,7 @@ The week's bar marks the same two things as the day's, by the same rule, and not
 ## How it is checked
 
 Tests, typecheck and the component rendered.
+
+## Outcome
+
+Built as planned; the translation review cost under one US cent. Tests and typecheck pass, and the component was rendered through a stand-in for React Native. Not seen on a phone.

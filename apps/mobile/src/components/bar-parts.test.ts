@@ -42,10 +42,8 @@ describe('barParts otherwise', () => {
     expect(tones(2500, 2000)).toEqual([['within', 0, 0.8], ['over', 0.8, 1]]);
   });
 
-  it('places the pace, and leaves it out at the target', () => {
-    expect(barParts(0, 2000, undefined, 1000).pace).toBe(0.5);
+  it('shows a need under the target from the start', () => {
     expect(barParts(500, 2000, 1500).need).toBe(0.75);
-    expect(barParts(0, 2000, undefined, 2000).pace).toBeUndefined();
   });
 
   it('is empty without usable numbers', () => {
@@ -54,7 +52,7 @@ describe('barParts otherwise', () => {
 });
 
 describe('barParts with a part to bring out', () => {
-  const chosen = (eaten: number, start: number, amount: number) => barParts(eaten, 2000, undefined, undefined, { start, amount }).chosen?.map((s) => [s.tone, s.from, s.to]);
+  const chosen = (eaten: number, start: number, amount: number) => barParts(eaten, 2000, undefined, { start, amount }).chosen?.map((s) => [s.tone, s.from, s.to]);
 
   it('cuts it out of the fill, in the tones it crosses', () => {
     expect(chosen(1500, 500, 500)).toEqual([['within', 0.25, 0.5]]);
