@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #93 The chosen day stands out clearly in the week's bar (agent). → [plan](plans/93-the-chosen-day-stands-out-clearly.md)
-
 ## Next
 
 ## Waiting on
