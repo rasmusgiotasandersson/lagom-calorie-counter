@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { getLocales } from 'expo-localization';
@@ -13,10 +13,11 @@ import { Check } from '../components/Check';
 import { DayNav } from '../components/DayNav';
 import { LastWeekCard } from '../components/LastWeekCard';
 import { WeekSoFarCard } from '../components/WeekSoFarCard';
-import { BaselineCard, SetupCard, TargetCard } from '../components/PlanCards';
+import { BaselineCard, PastDayCard, SetupCard, TargetCard } from '../components/PlanCards';
 import { radius, spacing, useTheme } from '../components/theme';
 import { formatDate, formatDay, formatNumber } from '../i18n';
 import { stepDay } from '../features/days';
+import { loadTargets, pastDay, type PastDay } from '../features/history';
 import { loadHome, mealsOfDay, type HomeData } from '../features/plan';
 import { dayTotals, mealTotals } from '../features/totals';
 import { restoreMissingProducts } from '../features/restore-products';
@@ -70,6 +71,21 @@ export default function Today() {
   const day = viewed ?? today;
   const isToday = day !== undefined && day === today;
 
+  const [past, setPast] = useState<{ readonly of: LocalDay; readonly shown: PastDay } | undefined>(undefined);
+  useEffect(() => {
+    if (!home || !day || isToday) return;
+    let stale = false;
+    loadTargets(data, home, day)
+      .then((targets) => {
+        const shown = pastDay(day, home.today, targets, home.intake, home.firstDay, home.prefs.weekStart);
+        if (!stale) setPast(shown ? { of: day, shown } : undefined);
+      })
+      .catch((e) => console.warn('Loading the earlier day failed:', e));
+    return () => {
+      stale = true;
+    };
+  }, [data, home, day, isToday]);
+
   const scan = () => router.push({ pathname: '/review', params: { scan: '1', ...(isToday || !day ? {} : { day }) } });
 
   const write = () => router.push({ pathname: '/review', params: isToday || !day ? {} : { day } });
@@ -111,6 +127,8 @@ export default function Today() {
           <SetupCard missing={result.missing} />
         )
       ) : null}
+
+      {!isToday && past?.of === day ? <PastDayCard past={past.shown} {...(result.ready && !result.plan.baseline.active ? { now: result.plan.budget } : {})} /> : null}
 
       {isToday ? <LastWeekCard home={home} /> : null}
       {isToday ? <WeekSoFarCard home={home} /> : null}

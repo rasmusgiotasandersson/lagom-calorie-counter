@@ -804,6 +804,10 @@ export const source = {
     text: 'The unnamed line marks where to be at the end of today to stay on pace: {{kcal}} kcal.',
     note: 'Small muted line under the week\'s progress bar on the home screen. The bar has lines labelled goal and need, and one without a label, which this explains: the week\'s calories should stand at {{kcal}} (a whole number, formatted for the locale) at the end of today. Calm, not a demand. One sentence; "kcal" stays.',
   },
+  'plan.past.week': {
+    text: 'The whole week, {{counted}} of {{days}} days complete',
+    note: 'Heading above the weekly calorie bar when the user looks at a day of a week that has ended. Only days the user marked complete are counted: {{counted}} of the week\'s {{days}} days. Both whole numbers. Short.',
+  },
   'plan.week.paceEnd': {
     text: 'To stay on pace, be at {{kcal}} kcal at the end of today.',
     note: 'Small muted line under the week\'s progress bar on the home screen, when the pace coincides with the weekly goal. {{kcal}} is a whole number formatted for the locale. Calm, not a demand. One sentence; "kcal" stays.',

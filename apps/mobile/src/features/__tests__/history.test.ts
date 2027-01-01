@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayIntake } from '@scc/core';
-import { historyOf, steeredTarget, targetFor } from '../history';
+import { pastDay, historyOf, steeredTarget, targetFor } from '../history';
 
 const day = (kcal: number, complete: boolean): DayIntake => ({ kcal, complete });
 const intake = new Map([
@@ -40,5 +40,28 @@ describe('steeredTarget', () => {
   it("gives the day's target after the week's earlier days, as Today did", () => {
     expect(of('2026-12-21')).toBe(2000);
     expect(of('2026-12-22')).toBeCloseTo(2500 - 400 / 6);
+  });
+});
+
+describe('pastDay', () => {
+  // 2026-12-21 and 2026-12-28 are Mondays.
+  const targets = { perDay: new Map([['2026-12-21', 2000]]), needs: new Map<string, number>(), baseOf: (d: string) => (d >= '2026-12-21' ? 2000 : undefined), needOf: () => 2500, floor: 1500 };
+  const intake = new Map([['2026-12-21', day(2400, true)], ['2026-12-22', day(1000, true)], ['2026-12-23', day(900, false)]]);
+  const of = (d: string, today: string) => pastDay(d, today, targets, intake, '2026-12-14', 1);
+
+  it('closes a finished week over its complete days, also those after the day shown', () => {
+    expect(of('2026-12-21', '2026-12-30')!.closed).toEqual({ eaten: 3400, target: 4000, need: 5000, counted: 2, days: 7 });
+    expect(of('2026-12-21', '2026-12-30')!.running).toBe(false);
+  });
+
+  it('leaves a running week to today, and shows the day against the target it had', () => {
+    const p = of('2026-12-22', '2026-12-24')!;
+    expect(p.running).toBe(true);
+    expect(p.closed).toBeUndefined();
+    expect(p.day).toMatchObject({ eaten: 1000, need: 2500 });
+  });
+
+  it('gives nothing for a day that had no target', () => {
+    expect(of('2026-12-20', '2026-12-30')).toBeUndefined();
   });
 });

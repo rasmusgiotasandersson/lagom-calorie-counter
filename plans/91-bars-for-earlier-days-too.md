@@ -8,8 +8,12 @@ Rasmus, 2027-01-01: show the bars for earlier days as well.
 
 ## What will change
 
-Browsing Today to an earlier day shows a card with that day's intake against the target it had (the one the calorie history shows), as a bar with its need, and the week as it stood at the end of that day, as a second bar with its pace. No card for a day that had no target (the baseline, or before the first day).
+Browsing Today to an earlier day shows a card with that day's intake against the target it had, as a bar with its need, and its week by what is known now (Rasmus, 2027-01-01, on the first draft: modified in the light of later days and finished weeks): a finished week as it ended, over its complete days, and a running week as today's. No card for a day that had no target.
 
 ## How it is checked
 
-A test of the week as of a day with made-up figures, typecheck and the tests.
+Tests with made-up figures of a finished week, a running one and a day without a target; typecheck and the tests.
+
+## Outcome
+
+Built so; `pastDay` works out both. Tests and typecheck pass and the translation review cost under two US cents. Not seen on a phone.

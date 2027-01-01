@@ -1,6 +1,8 @@
 /** Calorie intake day by day, against the target each day was steered by and the energy need of the day. Pure, so it is tested in Node. */
 
-import { addDays, adjustedTarget, weekOf, type DayIntake, type LocalDay } from '@scc/core';
+import { addDays, adjustedTarget, calorieFloor, weekOf, weeklyBudget, type Budget, type DayIntake, type LocalDay } from '@scc/core';
+import type { AppData } from '../data';
+import type { HomeData } from './plan';
 
 export interface HistoryDay {
   readonly day: LocalDay;
@@ -98,3 +100,55 @@ export const steeredTarget =
     const target = targetOf(day);
     return target === undefined ? undefined : adjustedTarget({ week: weekOf(day, weekStart), today: day, firstDay, intake, target, dayTargets: saved, floor, dayNeeds: needs }, day);
   };
+
+/** The saved targets and needs from `from` on, as look-ups by day. */
+export async function loadTargets(data: AppData, home: HomeData, from: LocalDay) {
+  const { weekStart } = home.prefs;
+  const weeks: LocalDay[] = [];
+  for (let w = weekOf(from, weekStart)[0]!; w <= home.today; w = addDays(w, 7)) weeks.push(w);
+  const [perDay, needs, saved] = await Promise.all([data.dayTargets(weeks[0]!, home.today), data.dayNeeds(weeks[0]!, home.today), Promise.all(weeks.map((w) => data.getWeekTarget(w)))]);
+  const perWeek = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.dailyKcal] as const] : [])));
+  const weekNeeds = new Map(saved.flatMap((s) => (s ? [[s.weekStart, s.maintenance] as const] : [])));
+  const baselineEndsOn = home.result.ready ? home.result.plan.baseline.endsOn : undefined;
+  return {
+    perDay,
+    needs,
+    baseOf: targetFor(perDay, perWeek, weekStart, baselineEndsOn),
+    needOf: targetFor(needs, weekNeeds, weekStart, undefined),
+    floor: home.profile ? calorieFloor(home.profile.sex) : 0,
+  };
+}
+
+export interface PastDay {
+  /** The day against the target it had. */
+  readonly day: { readonly eaten: number; readonly target: number; readonly need?: number };
+  /**
+   * How a finished week ended, over its complete days, as its close counts them; undefined while the week runs (today's
+   * figures then say where it stands) or when no day of it counts.
+   */
+  readonly closed?: { readonly eaten: number; readonly target: number; readonly need?: number; readonly counted: number; readonly days: number };
+  /** The day's week has not ended. */
+  readonly running: boolean;
+}
+
+/** Undefined for a day that had no target: the baseline, or before the first day. */
+export function pastDay(day: LocalDay, today: LocalDay, targets: Awaited<ReturnType<typeof loadTargets>>, intake: ReadonlyMap<LocalDay, DayIntake>, firstDay: LocalDay, weekStart: Parameters<typeof weekOf>[1]): PastDay | undefined {
+  const { baseOf, needOf } = targets;
+  const own = baseOf(day);
+  if (own === undefined || day < firstDay) return undefined;
+  const week = weekOf(day, weekStart);
+  const need = needOf(day);
+  const stood = weeklyBudget({ week, today: day, firstDay, intake, target: own, dayTargets: targets.perDay, floor: targets.floor, dayNeeds: targets.needs, ...(need !== undefined ? { need } : {}) });
+  const running = week[week.length - 1]! >= today;
+  const days = week.filter((d) => d >= firstDay && baseOf(d) !== undefined);
+  const counted = days.filter((d) => intake.get(d)?.complete);
+  const sum = (of: (d: LocalDay) => number) => counted.reduce((a, d) => a + of(d), 0);
+  const needed = counted.every((d) => needOf(d) !== undefined);
+  return {
+    day: { eaten: stood.todayEaten, target: stood.todayTarget, ...(need !== undefined ? { need } : {}) },
+    running,
+    ...(!running && counted.length
+      ? { closed: { eaten: sum((d) => intake.get(d)!.kcal), target: sum((d) => baseOf(d)!), ...(needed ? { need: sum((d) => needOf(d)!) } : {}), counted: counted.length, days: days.length } }
+      : {}),
+  };
+}

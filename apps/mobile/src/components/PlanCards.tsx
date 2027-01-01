@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import type { Plan } from '@scc/core';
+import type { Budget, Plan } from '@scc/core';
+import type { PastDay } from '../features/history';
 import { formatDay, formatNumber } from '../i18n';
 import { Bar } from './Bar';
 import { barParts } from './bar-parts';
@@ -45,6 +46,44 @@ export function BaselineCard({ plan }: { plan: Plan }) {
       <Text style={{ color: c.text }}>{t('baseline.body', { day: plan.baseline.day, date: formatDay(plan.baseline.endsOn) })}</Text>
       {plan.budget.averageSoFar !== undefined ? <Text style={{ color: c.text }}>{t('baseline.average', { kcal: fmt0(plan.budget.averageSoFar) })}</Text> : null}
       <Text style={{ color: c.muted }}>{t('baseline.estimate', { kcal: fmt0(plan.estimate) })}</Text>
+    </Card>
+  );
+}
+
+/** An earlier day against the target it had, and its week by what is known now: how it ended, or where it stands. */
+export function PastDayCard({ past, now }: { past: PastDay; now?: Budget }) {
+  const { t } = useTranslation();
+  const c = useTheme();
+  const week = past.running ? (now ? { eaten: now.weekEaten, target: now.weekBudget, need: now.weekNeed, pace: now.paceKcal } : undefined) : past.closed;
+  const bar = (v: { eaten: number; target: number; need?: number | undefined; pace?: number }) => (
+    <Bar
+      eaten={v.eaten}
+      target={v.target}
+      targetName={t('plan.bar.target')}
+      {...(v.need !== undefined ? { need: v.need } : {})}
+      needName={t('plan.bar.need')}
+      {...(v.pace !== undefined ? { pace: v.pace } : {})}
+      label={t('plan.bar.label', { eaten: fmt0(v.eaten), target: fmt0(v.target), need: fmt0(v.need ?? 0) })}
+    />
+  );
+  return (
+    <Card style={{ gap: spacing.md }}>
+      <View style={{ gap: spacing.sm }}>
+        <Text style={[styles.big, { color: c.text }]}>{t('plan.today.of', { eaten: fmt0(past.day.eaten), target: fmt0(past.day.target) })}</Text>
+        {bar(past.day)}
+      </View>
+      {week ? (
+        <View style={{ gap: spacing.sm, borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.md }}>
+          <Text style={[styles.heading, { color: c.text }]}>
+            {past.closed ? t('plan.past.week', { counted: past.closed.counted, days: past.closed.days }) : t('plan.week.title')}
+          </Text>
+          <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>{t('plan.week.of', { eaten: fmt0(week.eaten), budget: fmt0(week.target) })}</Text>
+          {bar(week)}
+          {past.running && now && Math.round(now.paceKcal) !== Math.round(now.weekBudget) ? (
+            <Text style={{ color: c.muted }}>{t(barParts(now.weekEaten, now.weekBudget, now.weekNeed).target === undefined ? 'plan.week.pace' : 'plan.week.paceAmongNamed', { kcal: fmt0(now.paceKcal) })}</Text>
+          ) : null}
+        </View>
+      ) : null}
     </Card>
   );
 }
