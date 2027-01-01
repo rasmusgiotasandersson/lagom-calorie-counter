@@ -1,23 +1,32 @@
-/** Where a bar's parts end, as shares of its width. */
+/** How a stretch of the bar stands against the target and the need: within the target, over it, or over both. */
+export type BarTone = 'within' | 'over' | 'overBoth';
+
+/** Positions as shares of the bar's width. */
 export interface BarParts {
-  /** The part up to the limit. */
-  readonly fill: number;
-  /** The limit, when the value is past it: from here to the end is what went over. */
-  readonly limit?: number;
-  readonly mark?: number;
+  readonly segments: readonly { readonly from: number; readonly to: number; readonly tone: BarTone }[];
+  readonly target: number;
+  readonly need?: number;
+  readonly pace?: number;
 }
 
-const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+const amount = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 /**
- * `value` and `mark` are shares of the limit (target or budget). Past the limit the bar's whole width
- * stands for the value, so the limit and the mark move left.
+ * The bar's whole width is the largest of what was eaten, the target and the energy need, which can come in any
+ * order. A pace at the target is left out: it is the same line.
  */
-export function barParts(value: number, mark?: number): BarParts {
-  const total = Number.isFinite(value) && value > 1 ? value : 1;
+export function barParts(eaten: number, target: number, need?: number, pace?: number): BarParts {
+  const e = amount(eaten);
+  const t = amount(target);
+  const n = need === undefined ? undefined : amount(need);
+  const full = Math.max(e, t, n ?? 0) || 1;
+  const segment = (from: number, to: number, tone: BarTone) => (to > from ? [{ from: from / full, to: to / full, tone }] : []);
+  // Over the target the rest is "over" up to a need above it, and "over both" from the higher of the two.
+  const both = n === undefined ? e : Math.max(t, n);
   return {
-    fill: total > 1 ? 1 / total : clamp01(value),
-    ...(total > 1 ? { limit: 1 / total } : {}),
-    ...(mark !== undefined ? { mark: clamp01(mark) / total } : {}),
+    segments: [...segment(0, Math.min(e, t), 'within'), ...segment(t, Math.min(e, both), 'over'), ...segment(both, e, 'overBoth')],
+    target: t / full,
+    ...(n !== undefined ? { need: n / full } : {}),
+    ...(pace !== undefined && Math.round(pace) !== Math.round(t) ? { pace: amount(pace) / full } : {}),
   };
 }

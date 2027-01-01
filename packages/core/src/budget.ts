@@ -54,6 +54,8 @@ export interface Budget {
    * so a marker at this point does not chase the intake. It moves by whole days, never by time of day.
    */
   readonly paceKcal: number;
+  /** The week's energy need: each past day's own, and today's for today and the days after; undefined without one. */
+  readonly weekNeed?: number;
   readonly weekEaten: number;
   readonly todayTarget: number;
   readonly todayEaten: number;
@@ -147,6 +149,7 @@ export function weeklyBudget(input: BudgetInput): Budget {
   return {
     weekBudget,
     paceKcal: given + target,
+    ...(input.need !== undefined ? { weekNeed: past.reduce((a, d) => a + (input.dayNeeds?.get(d) ?? input.need!), 0) + input.need * (after + 1) } : {}),
     weekEaten: past.reduce((a, d) => a + of(d).kcal, 0) + todayEaten,
     todayTarget,
     todayEaten,

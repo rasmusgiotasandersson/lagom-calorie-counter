@@ -13,3 +13,7 @@ Both bars on Today always carry a named line at the target (goal) and one at the
 ## How it is checked
 
 Tests of the proportions in every order and of the week's need, typecheck, and the component rendered to a picture.
+
+## Outcome
+
+Built as agreed; `Budget.weekNeed` is the week's need. Tests and typecheck pass, the translation review cost under one US cent, and the bar component was rendered to a picture through a stand-in for React Native. Not seen on a phone.

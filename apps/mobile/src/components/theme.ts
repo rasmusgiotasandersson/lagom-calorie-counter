@@ -9,8 +9,10 @@ export interface Palette {
   readonly placeholder: string;
   readonly border: string;
   readonly primary: string;
-  /** The brand's marker highlight, also the part of a bar past its limit. */
+  /** The brand's marker highlight, also the part of a bar over the target. */
   readonly marker: string;
+  /** The part of a bar over both the target and the energy need. */
+  readonly overBoth: string;
   readonly onPrimary: string;
   readonly danger: string;
   readonly warn: string;
@@ -27,6 +29,7 @@ export const light: Palette = {
   border: '#DDD3C0',
   primary: '#1F5B5E',
   marker: '#F2D27A',
+  overBoth: '#D4702F',
   onPrimary: '#FFF8EC',
   danger: '#A3261B',
   warn: '#8A5A00',
@@ -42,6 +45,7 @@ export const dark: Palette = {
   border: '#3C342C',
   primary: '#7FC0C0',
   marker: '#F2D27A',
+  overBoth: '#E0834A',
   onPrimary: '#0A1E1F',
   danger: '#F08A7C',
   warn: '#E0B050',

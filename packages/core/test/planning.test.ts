@@ -148,6 +148,11 @@ describe('weekly budget', () => {
     expect(b.averageNeedSoFar).toBeCloseTo(2400);
     expect(weeklyBudget(input({}, intake)).averageNeedSoFar).toBeUndefined();
   });
+  it('sums the week energy need: each past day at the need it had, the rest at today\'s', () => {
+    const b = weeklyBudget(input({ need: 2500, dayNeeds: new Map([[week[0]!, 2300]]) }, [done(2600), done(2000)]));
+    expect(b.weekNeed).toBe(2300 + 2500 * 6);
+    expect(weeklyBudget(input({}, [])).weekNeed).toBeUndefined();
+  });
   it('judges past days by the target they had, and plans today and later days at the current one', () => {
     // 14 Dec 2026: Friday to Sunday ran against 2,402.5 a day; the best estimate has since risen to 2,512.5.
     const dayTargets = new Map(week.slice(0, 3).map((d) => [d, 2402.5] as const));

@@ -64,8 +64,15 @@ export function TargetCard({ plan }: { plan: Plan }) {
       <View style={{ gap: spacing.sm }}>
         <Text style={[styles.heading, { color: c.text }]}>{t('plan.today.title')}</Text>
         <Text style={[styles.big, { color: c.text }]}>{t('plan.today.of', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })}</Text>
-        <Bar markLimit value={b.todayTarget > 0 ? b.todayEaten / b.todayTarget : 0} label={t('plan.bar.label', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })} />
-        {/* How the day stands against the goal and against keeping the weight, in ink and words; the bar above shows the part over in marker yellow, never red (brand). */}
+        <Bar
+          eaten={b.todayEaten}
+          target={b.todayTarget}
+          targetName={t('plan.bar.target')}
+          need={plan.dayTarget.maintenance}
+          needName={t('plan.bar.need')}
+          label={t('plan.bar.label', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget), need: fmt0(need) })}
+        />
+        {/* How the day stands against the goal and against keeping the weight, in ink and words; the bar above shows it in marker yellow and orange, never red (brand). */}
         <Text style={[styles.figure, { color: c.text }]}>
           {left >= 0 ? t('plan.today.left', { kcal: fmt0(left) }) : t('plan.today.over', { kcal: fmt0(-left) })}
         </Text>
@@ -80,11 +87,15 @@ export function TargetCard({ plan }: { plan: Plan }) {
           {t('plan.week.of', { eaten: fmt0(b.weekEaten), budget: fmt0(b.weekBudget) })}
         </Text>
         <Bar
-          value={b.weekBudget > 0 ? b.weekEaten / b.weekBudget : 0}
-          mark={b.weekBudget > 0 ? b.paceKcal / b.weekBudget : undefined}
-          label={t('plan.bar.labelPace', { eaten: fmt0(b.weekEaten), target: fmt0(b.weekBudget), pace: fmt0(b.paceKcal) })}
+          eaten={b.weekEaten}
+          target={b.weekBudget}
+          targetName={t('plan.bar.target')}
+          {...(b.weekNeed !== undefined ? { need: b.weekNeed } : {})}
+          needName={t('plan.bar.need')}
+          pace={b.paceKcal}
+          label={t('plan.bar.labelPace', { eaten: fmt0(b.weekEaten), target: fmt0(b.weekBudget), need: fmt0(b.weekNeed ?? 0), pace: fmt0(b.paceKcal) })}
         />
-        <Text style={{ color: c.muted }}>{t('plan.week.pace', { kcal: fmt0(b.paceKcal) })}</Text>
+        <Text style={{ color: c.muted }}>{t(Math.round(b.paceKcal) === Math.round(b.weekBudget) ? 'plan.week.paceEnd' : 'plan.week.pace', { kcal: fmt0(b.paceKcal) })}</Text>
         {b.averageSoFar !== undefined && b.averageTargetSoFar !== undefined ? <Text style={{ color: c.text }}>{t('plan.week.average', { kcal: fmt0(b.averageSoFar), target: fmt0(b.averageTargetSoFar) })}</Text> : null}
         {weekOverNeed !== undefined ? (
           <Text style={{ color: c.text }}>
