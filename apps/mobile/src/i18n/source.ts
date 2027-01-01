@@ -781,8 +781,8 @@ export const source = {
     note: 'Note shown when the goal would need a daily target below the app\'s minimum, so the target is held at that minimum. Calm, factual, one or two sentences.',
   },
   'plan.week.pace': {
-    text: 'The unnamed line marks where to be at the end of today to stay on pace: {{kcal}} kcal.',
-    note: 'Small muted line under the week\'s progress bar on the home screen, explaining the one thin vertical line across the bar that has no name written at it (the others are labelled goal and need): the week\'s calories should stand at {{kcal}} (a whole number, formatted for the locale) at the end of today if each day up to and including today is eaten at its target. Calm, not a demand. One sentence; "kcal" stays.',
+    text: 'The line marks where to be at the end of today to stay on pace: {{kcal}} kcal.',
+    note: 'Small muted line under the week\'s progress bar on the home screen, explaining the thin vertical line across the bar: the week\'s calories should stand at {{kcal}} (a whole number, formatted for the locale) at the end of today if each day up to and including today is eaten at its target. Calm, not a demand. One sentence; "kcal" stays.',
   },
   'plan.bar.labelPace': {
     text: '{{eaten}} of {{target}} kcal; energy need {{need}} kcal; pace at the end of today {{pace}} kcal',
@@ -799,6 +799,10 @@ export const source = {
   'plan.bar.need': {
     text: 'need',
     note: 'Tiny label, one word in lower case, written at a thin line on a calorie progress bar: where the energy need lies, the calories that would keep the weight the same.',
+  },
+  'plan.week.paceAmongNamed': {
+    text: 'The unnamed line marks where to be at the end of today to stay on pace: {{kcal}} kcal.',
+    note: 'Small muted line under the week\'s progress bar on the home screen. The bar has lines labelled goal and need, and one without a label, which this explains: the week\'s calories should stand at {{kcal}} (a whole number, formatted for the locale) at the end of today. Calm, not a demand. One sentence; "kcal" stays.',
   },
   'plan.week.paceEnd': {
     text: 'To stay on pace, be at {{kcal}} kcal at the end of today.',

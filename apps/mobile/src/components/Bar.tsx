@@ -23,23 +23,26 @@ export function Bar({ eaten, target, targetName, need, needName, pace, label }: 
   const c = useTheme();
   const parts = barParts(eaten, target, need, pace);
   const colours: Record<BarTone, string> = { within: c.primary, over: c.marker, overBoth: c.overBoth };
+  // Names need room above and below; without them the bar takes only what its line does.
+  const named = parts.target !== undefined;
+  const top = named ? 18 : 4;
   // The lines reach a little above and below the bar so they show where they cross the fill.
-  const line = (at: number) => <View pointerEvents="none" style={{ position: 'absolute', top: 14, height: 18, left: `${at * 100}%`, marginLeft: -1, width: 2, borderRadius: 1, backgroundColor: c.text }} />;
+  const line = (at: number) => <View pointerEvents="none" style={{ position: 'absolute', top: top - 4, height: 18, left: `${at * 100}%`, marginLeft: -1, width: 2, borderRadius: 1, backgroundColor: c.text }} />;
   // A name near the end of the bar ends at its line instead of being centred on it, so it stays inside the card.
   const name = (at: number, text: string, top: number) => {
     const place = at > 0.9 ? ({ right: `${(1 - at) * 100}%`, textAlign: 'right' } as const) : at < 0.1 ? ({ left: `${at * 100}%`, textAlign: 'left' } as const) : ({ left: `${at * 100}%`, marginLeft: -LABEL_WIDTH / 2, textAlign: 'center' } as const);
     return <Text style={{ position: 'absolute', top, width: LABEL_WIDTH, fontSize: 12, lineHeight: 14, color: c.muted, ...place }}>{text}</Text>;
   };
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ height: need === undefined ? 32 : 46 }}>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 18, height: 10, borderRadius: 5, backgroundColor: c.border, overflow: 'hidden' }}>
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ height: !named ? 18 : parts.need === undefined ? 32 : 46 }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, top, height: 10, borderRadius: 5, backgroundColor: c.border, overflow: 'hidden' }}>
         {parts.segments.map((s) => (
           <View key={s.tone} style={{ position: 'absolute', top: 0, bottom: 0, left: `${s.from * 100}%`, width: `${(s.to - s.from) * 100}%`, backgroundColor: colours[s.tone] }} />
         ))}
       </View>
       {parts.pace === undefined ? null : line(parts.pace)}
-      {line(parts.target)}
-      {name(parts.target, targetName, 0)}
+      {parts.target === undefined ? null : line(parts.target)}
+      {parts.target === undefined ? null : name(parts.target, targetName, 0)}
       {parts.need === undefined ? null : line(parts.need)}
       {parts.need === undefined ? null : name(parts.need, needName, 32)}
     </View>

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Plan } from '@scc/core';
 import { formatDay, formatNumber } from '../i18n';
 import { Bar } from './Bar';
+import { barParts } from './bar-parts';
 import { Button } from './Button';
 import { Card } from './Card';
 import { spacing, useTheme } from './theme';
@@ -95,7 +96,7 @@ export function TargetCard({ plan }: { plan: Plan }) {
           pace={b.paceKcal}
           label={t('plan.bar.labelPace', { eaten: fmt0(b.weekEaten), target: fmt0(b.weekBudget), need: fmt0(b.weekNeed ?? 0), pace: fmt0(b.paceKcal) })}
         />
-        <Text style={{ color: c.muted }}>{t(Math.round(b.paceKcal) === Math.round(b.weekBudget) ? 'plan.week.paceEnd' : 'plan.week.pace', { kcal: fmt0(b.paceKcal) })}</Text>
+        <Text style={{ color: c.muted }}>{t(Math.round(b.paceKcal) === Math.round(b.weekBudget) ? 'plan.week.paceEnd' : barParts(b.weekEaten, b.weekBudget, b.weekNeed).target === undefined ? 'plan.week.pace' : 'plan.week.paceAmongNamed', { kcal: fmt0(b.paceKcal) })}</Text>
         {b.averageSoFar !== undefined && b.averageTargetSoFar !== undefined ? <Text style={{ color: c.text }}>{t('plan.week.average', { kcal: fmt0(b.averageSoFar), target: fmt0(b.averageTargetSoFar) })}</Text> : null}
         {weekOverNeed !== undefined ? (
           <Text style={{ color: c.text }}>

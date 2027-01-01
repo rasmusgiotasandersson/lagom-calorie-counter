@@ -4,7 +4,8 @@ export type BarTone = 'within' | 'over' | 'overBoth';
 /** Positions as shares of the bar's width. */
 export interface BarParts {
   readonly segments: readonly { readonly from: number; readonly to: number; readonly tone: BarTone }[];
-  readonly target: number;
+  /** Absent when the target is the only thing on the bar: its end says it, with no line or name. */
+  readonly target?: number;
   readonly need?: number;
   readonly pace?: number;
 }
@@ -25,7 +26,7 @@ export function barParts(eaten: number, target: number, need?: number, pace?: nu
   const both = n === undefined ? e : Math.max(t, n);
   return {
     segments: [...segment(0, Math.min(e, t), 'within'), ...segment(t, Math.min(e, both), 'over'), ...segment(both, e, 'overBoth')],
-    target: t / full,
+    ...(e > t || (n !== undefined && n <= full) ? { target: t / full } : {}),
     ...(n !== undefined && n <= full ? { need: n / full } : {}),
     ...(pace !== undefined && Math.round(pace) !== Math.round(t) ? { pace: amount(pace) / full } : {}),
   };

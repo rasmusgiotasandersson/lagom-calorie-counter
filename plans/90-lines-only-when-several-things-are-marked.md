@@ -13,3 +13,7 @@ The target and need lines and their names show together or not at all. The week'
 ## How it is checked
 
 Tests, typecheck and the component rendered to a picture.
+
+## Outcome
+
+Built as asked. Tests and typecheck pass, the translation review cost under one US cent, and the component was rendered to a picture. Not seen on a phone.
