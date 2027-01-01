@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #97 The same name is the same food every time (agent). → [plan](plans/97-the-same-name-is-the-same-food.md)
-
 ## Next
 
 ## Waiting on

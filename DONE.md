@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2027-01-01** · Done · #97 The same name is the same food every time (agent). → [plan](plans/97-the-same-name-is-the-same-food.md)
 - **2027-01-01** · Done · #96 Amounts that cannot be judged one by one are judged together (agent). → [plan](plans/96-amounts-judged-together.md)
 - **2027-01-01** · Done · #95 No pace line on the week's bar (agent). → [plan](plans/95-no-pace-line-on-the-week-bar.md)
 - **2027-01-01** · Done · #94 The chosen day lights up in the week's bar, and is named (agent). → [plan](plans/94-the-day-lights-up-in-the-week-bar.md)
