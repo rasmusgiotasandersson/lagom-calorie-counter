@@ -52,3 +52,15 @@ describe('barParts otherwise', () => {
     expect(barParts(Number.NaN, 0).segments).toEqual([]);
   });
 });
+
+describe('barParts with a part to bring out', () => {
+  it('fades what was eaten outside it', () => {
+    expect(barParts(1500, 2000, undefined, undefined, { start: 500, amount: 500 }).faded).toEqual([{ from: 0, to: 0.25 }, { from: 0.5, to: 0.75 }]);
+    expect(barParts(1500, 2000, undefined, undefined, { start: 1000, amount: 500 }).faded).toEqual([{ from: 0, to: 0.5 }]);
+  });
+
+  it('fades nothing for a part that is all there is, or adds nothing', () => {
+    expect(barParts(500, 2000, undefined, undefined, { start: 0, amount: 500 }).faded).toBeUndefined();
+    expect(barParts(1500, 2000, undefined, undefined, { start: 500, amount: 0 }).faded).toBeUndefined();
+  });
+});

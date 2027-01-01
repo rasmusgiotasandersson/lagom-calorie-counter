@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { barParts, type BarTone } from './bar-parts';
+import { barParts, type BarPart, type BarTone } from './bar-parts';
 import { useTheme } from './theme';
 
 interface Props {
@@ -13,15 +13,17 @@ interface Props {
   needName: string;
   /** Where to stand at the end of today to stay on pace, drawn without a name. */
   pace?: number;
+  /** The stretch of what was eaten to bring out, the rest faded: the chosen day's share of a week. */
+  part?: BarPart;
   label: string;
 }
 
 const LABEL_WIDTH = 80;
 
 /** Past the target the fill is marker yellow, past the need as well orange, never red: nothing about eating is an alarm. */
-export function Bar({ eaten, target, targetName, need, needName, pace, label }: Props) {
+export function Bar({ eaten, target, targetName, need, needName, pace, part, label }: Props) {
   const c = useTheme();
-  const parts = barParts(eaten, target, need, pace);
+  const parts = barParts(eaten, target, need, pace, part);
   const colours: Record<BarTone, string> = { within: c.primary, over: c.marker, overBoth: c.overBoth };
   // Names need room above and below; without them the bar takes only what its line does.
   const named = parts.target !== undefined;
@@ -38,6 +40,9 @@ export function Bar({ eaten, target, targetName, need, needName, pace, label }: 
       <View style={{ position: 'absolute', left: 0, right: 0, top, height: 10, borderRadius: 5, backgroundColor: c.border, overflow: 'hidden' }}>
         {parts.segments.map((s) => (
           <View key={s.tone} style={{ position: 'absolute', top: 0, bottom: 0, left: `${s.from * 100}%`, width: `${(s.to - s.from) * 100}%`, backgroundColor: colours[s.tone] }} />
+        ))}
+        {parts.faded?.map((f) => (
+          <View key={f.from} style={{ position: 'absolute', top: 0, bottom: 0, left: `${f.from * 100}%`, width: `${(f.to - f.from) * 100}%`, backgroundColor: c.card, opacity: 0.55 }} />
         ))}
       </View>
       {parts.pace === undefined ? null : line(parts.pace)}

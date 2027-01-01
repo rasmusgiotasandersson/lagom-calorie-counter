@@ -50,7 +50,8 @@ describe('pastDay', () => {
   const of = (d: string, today: string) => pastDay(d, today, targets, intake, '2026-12-14', 1);
 
   it('closes a finished week over its complete days, also those after the day shown', () => {
-    expect(of('2026-12-21', '2026-12-30')!.closed).toEqual({ eaten: 3400, target: 4000, need: 5000, counted: 2, days: 7 });
+    expect(of('2026-12-21', '2026-12-30')!.closed).toEqual({ eaten: 3400, target: 4000, need: 5000, counted: 2, days: 7, part: { start: 0, amount: 2400 } });
+    expect(of('2026-12-23', '2026-12-30')!.closed!.part).toEqual({ start: 3400, amount: 0 });
     expect(of('2026-12-21', '2026-12-30')!.running).toBe(false);
   });
 
@@ -59,6 +60,7 @@ describe('pastDay', () => {
     expect(p.running).toBe(true);
     expect(p.closed).toBeUndefined();
     expect(p.day).toMatchObject({ eaten: 1000, need: 2500 });
+    expect(p.part).toEqual({ start: 2400, amount: 1000 });
   });
 
   it('gives nothing for a day that had no target', () => {

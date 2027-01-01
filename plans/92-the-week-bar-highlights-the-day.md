@@ -13,3 +13,7 @@ In the week's bar, today's or an earlier day's, the chosen day's stretch of the 
 ## How it is checked
 
 Tests of the stretch's place, typecheck, the tests and the component rendered to a picture.
+
+## Outcome
+
+Built as planned: `barParts` gives the stretches to fade and `Bar` covers them half-way with the card colour. Tests and typecheck pass; rendered to a picture, not seen on a phone.

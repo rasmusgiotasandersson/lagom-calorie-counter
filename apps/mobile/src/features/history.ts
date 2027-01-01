@@ -126,7 +126,9 @@ export interface PastDay {
    * How a finished week ended, over its complete days, as its close counts them; undefined while the week runs (today's
    * figures then say where it stands) or when no day of it counts.
    */
-  readonly closed?: { readonly eaten: number; readonly target: number; readonly need?: number; readonly counted: number; readonly days: number };
+  readonly closed?: { readonly eaten: number; readonly target: number; readonly need?: number; readonly counted: number; readonly days: number; readonly part: { readonly start: number; readonly amount: number } };
+  /** Where the day's intake lies in the week's running total. */
+  readonly part: { readonly start: number; readonly amount: number };
   /** The day's week has not ended. */
   readonly running: boolean;
 }
@@ -143,12 +145,15 @@ export function pastDay(day: LocalDay, today: LocalDay, targets: Awaited<ReturnT
   const days = week.filter((d) => d >= firstDay && baseOf(d) !== undefined);
   const counted = days.filter((d) => intake.get(d)?.complete);
   const sum = (of: (d: LocalDay) => number) => counted.reduce((a, d) => a + of(d), 0);
+  const kcal = (d: LocalDay) => intake.get(d)?.kcal ?? 0;
+  const before = (ds: readonly LocalDay[]) => ds.reduce((a, d) => a + (d < day ? kcal(d) : 0), 0);
   const needed = counted.every((d) => needOf(d) !== undefined);
   return {
     day: { eaten: stood.todayEaten, target: stood.todayTarget, ...(need !== undefined ? { need } : {}) },
     running,
+    part: { start: before(week.filter((d) => d >= firstDay)), amount: kcal(day) },
     ...(!running && counted.length
-      ? { closed: { eaten: sum((d) => intake.get(d)!.kcal), target: sum((d) => baseOf(d)!), ...(needed ? { need: sum((d) => needOf(d)!) } : {}), counted: counted.length, days: days.length } }
+      ? { closed: { eaten: sum((d) => intake.get(d)!.kcal), target: sum((d) => baseOf(d)!), ...(needed ? { need: sum((d) => needOf(d)!) } : {}), counted: counted.length, days: days.length, part: { start: before(counted), amount: counted.includes(day) ? kcal(day) : 0 } } }
       : {}),
   };
 }
