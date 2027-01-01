@@ -24,8 +24,10 @@ export interface EditItem {
   readonly pieceSet?: boolean;
   /** No unit is known yet (added by hand, not sized): what is typed is what one weighs. */
   readonly open?: boolean;
-  /** Added by hand and still at its starting amount: the model is to be asked for it. */
+  /** The model is to be asked for its amount. */
   readonly unsized?: boolean;
+  /** The person set the amount, so the model leaves it. */
+  readonly amountSet?: boolean;
   /** Taken from what the person usually has: what it is read as without that, while the row is still that item. */
   readonly usual?: string;
   /** Why the photographed label of its package gave no values. */
@@ -59,14 +61,18 @@ export type EditorAction =
   | { type: 'scaleMeal'; portions: number }
   | { type: 'add'; item: MealItem; unsized?: boolean }
   /** The model's amount for an added item; ignored once the person has set one. Without `grams`, none is coming. */
-  | { type: 'sized'; id: string; grams?: number; suggested?: MealItem['suggested']; unit?: MealItem['unit'] }
+  | { type: 'sized'; id: string; grams?: number; suggested?: MealItem['suggested']; unit?: MealItem['unit']; replaces?: string }
+  /** The model's new amount for an item it judged before, now that the meal holds more. */
+  | { type: 'resized'; id: string; grams: number; suggested?: MealItem['suggested'] }
+  /** Ask the model again about these, with the rest of the meal in view. */
+  | { type: 'resize'; ids: readonly string[] }
   | { type: 'link'; id: string; ref: ItemRef; label?: string }
   /** A renamed item, resolved alone: its food or dish for the name, or none found. Its amount stays the user's. */
   | { type: 'relinked'; id: string; label: string; ref: ItemRef | undefined }
   | { type: 'reset'; state: EditorState };
 
 export function toEditItem(item: MealItem, kind: 'primitive' | 'composite' = 'primitive', touched = false): EditItem {
-  return { item, baseGrams: item.unit?.grams ?? servedGrams(item), unitKind: item.unit?.kind ?? 'portion', share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind, touched };
+  return { item, baseGrams: item.unit?.grams ?? servedGrams(item), unitKind: item.unit?.kind ?? 'portion', share: eatenShare(item), matchedLabel: item.label, kind: item.ref?.kind === 'recipe' ? 'composite' : kind, touched, ...(touched ? { amountSet: true } : {}) };
 }
 
 export const initialState = (items: readonly EditItem[] = [], meal: Pick<Meal, 'title' | 'portions'> = {}): EditorState => ({
@@ -110,7 +116,7 @@ const sized = ({ unsized: _, ...e }: EditItem): EditItem => e;
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   const next = reduce(state, action);
-  return 'id' in action && SETS_AMOUNT.has(action.type) ? update(next, action.id, sized) : next;
+  return 'id' in action && SETS_AMOUNT.has(action.type) ? update(next, action.id, (e) => ({ ...sized(e), amountSet: true })) : next;
 }
 
 function reduce(state: EditorState, action: EditorAction): EditorState {
@@ -151,18 +157,34 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       if (!(sanitizeGrams(action.portions) > 0)) return state;
       const factor = action.portions / (state.portions ?? 1);
       // Kept to a thousandth, so that stepping there and back gives the same amounts.
-      return { ...state, portions: action.portions, items: state.items.map((e) => ({ ...sized(e), touched: true, item: withAmount(e.item, Math.round(servedGrams(e.item) * factor * 1000) / 1000, e.share) })) };
+      return { ...state, portions: action.portions, items: state.items.map((e) => ({ ...sized(e), touched: true, amountSet: true, item: withAmount(e.item, Math.round(servedGrams(e.item) * factor * 1000) / 1000, e.share) })) };
     }
-    case 'sized':
-      return update(state, action.id, (e) => {
-        if (!e.unsized) return e;
-        const grams = sanitizeGrams(action.grams ?? 0);
+    case 'sized': {
+      const target = state.items.find((e) => e.item.id === action.id);
+      if (!target?.unsized) return state;
+      // The same food under a vaguer name, from the photo or the words, gives up its place; nothing the person added does.
+      const old = state.items.find((e) => e.item.id === action.replaces && e.item.via !== 'manual');
+      const kept = old && (old.amountSet || old.item.servedGrams !== undefined) ? old.item.grams : undefined;
+      const rest = old ? { ...state, items: state.items.filter((e) => e !== old) } : state;
+      return update(rest, action.id, (e) => {
+        const grams = sanitizeGrams(kept ?? action.grams ?? 0);
         if (!(grams > 0)) return sized(e);
         const item = withAmount(e.item, grams, e.share);
-        const { open: _, ...rest } = sized(e);
+        const { open: _, ...bare } = sized(e);
         const unit = action.unit ?? { kind: 'portion' as const, grams };
-        return { ...rest, baseGrams: unit.grams, unitKind: unit.kind, item: action.suggested ? { ...item, suggested: action.suggested } : item };
+        const own = kept !== undefined ? { amountSet: true, touched: true } : {};
+        return { ...bare, ...own, baseGrams: unit.grams, unitKind: unit.kind, item: action.suggested && kept === undefined ? { ...item, suggested: action.suggested } : item };
       });
+    }
+    case 'resized':
+      return update(state, action.id, (e) => {
+        const grams = sanitizeGrams(action.grams);
+        if (e.amountSet || !(grams > 0)) return e;
+        const item = withAmount(e.item, grams, e.share);
+        return { ...e, item: action.suggested ? { ...item, suggested: action.suggested } : item };
+      });
+    case 'resize':
+      return { ...state, items: state.items.map((e) => (action.ids.includes(e.item.id) ? { ...e, unsized: true } : e)) };
     case 'link':
       return update(state, action.id, (e) => {
         const label = action.label ?? e.item.label;

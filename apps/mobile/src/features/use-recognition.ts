@@ -1,13 +1,13 @@
 /** Recognizing a meal, the first time and again after the user corrects a text. Shared by the screens that edit one. */
 
-import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from 'react';
 import { Keyboard } from 'react-native';
 import { addDays, dayOf, pastAmounts, suggestFromRecall, suggestFromRecipe, suggestMeal, suggestNamed, type BreadKind, type Locale, type MealSuggestion } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { newId, useData, useSecrets, type UsageEntry } from '../data';
 import { currentLocale } from '../i18n';
 import { detailsOf } from './capture';
-import { answered, type EditorAction, type EditorState } from './editor';
+import { answered, type EditItem, type EditorAction, type EditorState } from './editor';
 import { loadEarlier } from './earlier';
 import type { PendingPhoto } from './pending-photo';
 import { useReadRecipe } from './use-recipe';
@@ -132,6 +132,8 @@ export interface MealInputs {
   setBarcode(barcode: string): void;
   /** What the items were estimated from holds something, so estimating again is an update and can be undone. */
   readonly estimated: boolean;
+  /** Items the inputs no longer account for. */
+  readonly fixed: readonly string[];
   /** The photos or words differ from what the items were estimated from. */
   readonly changed: boolean;
   readonly busy: boolean;
@@ -183,7 +185,7 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
     latest.current = state;
   }, [state]);
 
-  const fixed = rest.fixed ?? [];
+  const fixed = useMemo(() => rest.fixed ?? [], [rest.fixed]);
   const inputs: Used = { photos, note };
   const changed = !same(inputs, used);
   const corrections = () => addCorrections(rest.corrections, correctionsOf(state, known, fixed));
@@ -245,7 +247,11 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
       setRest(next);
       setPhotos(shown);
       setUsed({ photos: shown, note });
+      // What they added or scanned is judged again with everything else in view, unless they set its amount.
+      const again = (entries: readonly EditItem[]) => entries.filter((e) => e.item.via === 'manual' && !e.amountSet && !fixed.includes(e.item.id)).map((e) => e.item.id);
       if (suggestion.items.length === 0) {
+        const ids = again(latest.current.items);
+        if (ids.length) return dispatch({ type: 'resize', ids });
         // An empty answer would silently remove everything; the meal stays as it was.
         setFoundNothing(true);
         return;
@@ -253,6 +259,7 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
       await apply(suggestion);
       const items = mergeRecognized(latest.current, suggestion.items, fixed);
       dispatch({ type: 'reset', state: answered(latest.current, items, suggestion.title) });
+      dispatch({ type: 'resize', ids: again(items) });
       setKnown(items.filter((e) => !isOwn(e, fixed)).map((e) => e.item.label));
     } catch (e) {
       console.warn('Recognition failed:', e); // the message shown is generic; the dev log tells which
@@ -281,6 +288,7 @@ export function useMealInputs(state: EditorState, dispatch: Dispatch<EditorActio
     },
     setBarcode: useCallback((barcode: string) => setRest((r) => ({ ...r, barcode })), []),
     estimated: !same(used, NOTHING),
+    fixed,
     changed,
     busy,
     reading,

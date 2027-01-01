@@ -21,7 +21,7 @@ import type { BreadKind,
   LeftoversEstimator,
   AmountEstimator,
   AmountRequest,
-  AmountResult,
+  AmountResult, AmountEstimate,
   LeftoversRequest,
   LeftoversResult,
   NutrientEstimator,
@@ -319,7 +319,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
     return { label: parseLabel(json), modelId, usage };
   }
 
-  async estimateAmount(request: AmountRequest): Promise<AmountResult> {
+  async estimateAmounts(request: AmountRequest): Promise<AmountResult> {
     const { json, modelId, usage } = await this.chat(
       [
         { role: 'system', content: AMOUNT_SYSTEM_PROMPT },
@@ -327,7 +327,7 @@ export class OpenRouterModel implements VisionModel, RecipeDecomposer, RecipeRea
       ],
       AMOUNT_SCHEMA,
     );
-    return { ...parseAmount(json), modelId, usage };
+    return { ...parseAmounts(json, request.foods.length, request.others), modelId, usage };
   }
 
   async estimateLeftovers(request: LeftoversRequest): Promise<LeftoversResult> {
@@ -643,15 +643,34 @@ export function parseLinks(json: unknown, optionCounts: readonly number[]): { op
   return out;
 }
 
-/** Grams left by position; an item the model does not mention counts as eaten. */
-export function parseAmount(json: unknown): { grams?: number; stated: boolean; pieces?: number; portion?: number } {
-  if (!isObj(json)) throw new ProviderError('Amount output is not an object');
-  const grams = finite(json.grams) && json.grams > 0 && json.grams <= 5000 ? json.grams : undefined;
-  const pieces = finite(json.pieces) && json.pieces > 0 ? json.pieces : undefined;
-  const portion = finite(json.portionGrams) && json.portionGrams > 0 && json.portionGrams <= 3000 ? json.portionGrams : undefined;
-  return { ...(grams !== undefined ? { grams } : {}), stated: json.stated === true, ...(pieces ? { pieces } : {}), ...(portion ? { portion } : {}) };
+export function parseAmounts(json: unknown, count: number, others: AmountRequest['others']): Pick<AmountResult, 'foods' | 'others'> {
+  if (!isObj(json) || !Array.isArray(json.foods)) throw new ProviderError('Amount output has no foods array');
+  const index = (v: unknown, length: number) => (finite(v) && Number.isInteger(v) && v >= 1 && v <= length ? v - 1 : undefined);
+  const grams = (v: unknown) => (finite(v) && v > 0 && v <= 5000 ? v : undefined);
+  const foods: AmountEstimate[] = Array.from({ length: count }, () => ({ stated: false }));
+  const replaced = new Set<number>();
+  for (const f of json.foods) {
+    const i = isObj(f) ? index(f.food, count) : undefined;
+    if (!isObj(f) || i === undefined) continue;
+    const weight = grams(f.grams);
+    const pieces = finite(f.pieces) && f.pieces > 0 ? f.pieces : undefined;
+    const portion = finite(f.portionGrams) && f.portionGrams > 0 && f.portionGrams <= 3000 ? f.portionGrams : undefined;
+    const at = index(f.replaces, others.length);
+    // Two added foods cannot take one place.
+    const replaces = at !== undefined && !replaced.has(at) ? at : undefined;
+    if (replaces !== undefined) replaced.add(replaces);
+    foods[i] = { ...(weight !== undefined ? { grams: weight } : {}), stated: f.stated === true, ...(pieces ? { pieces } : {}), ...(portion ? { portion } : {}), ...(replaces !== undefined ? { replaces } : {}) };
+  }
+  const changed = (Array.isArray(json.others) ? json.others : []).flatMap((o: unknown) => {
+    if (!isObj(o)) return [];
+    const i = index(o.other, others.length);
+    const weight = grams(o.grams);
+    return i === undefined || weight === undefined || others[i]!.set || replaced.has(i) ? [] : [{ index: i, grams: weight }];
+  });
+  return { foods, others: changed };
 }
 
+/** Grams left by position; an item the model does not mention counts as eaten. */
 export function parseLeftovers(json: unknown, count: number): number[] {
   if (!isObj(json) || !Array.isArray(json.items)) throw new ProviderError('Leftovers output has no items array');
   const out = Array.from({ length: count }, () => 0);

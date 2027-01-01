@@ -17,7 +17,7 @@ import { withWords, type MealSource } from '../features/rerecognize';
 import { loadEntries, nameTaken, type Entry } from '../features/library';
 import { afterSaving, changedRecipes, chosenRecipe, type Changed, type Choice } from '../features/variants';
 import { useScannedItem } from '../features/scanned-item';
-import { useSizing } from '../features/use-sizing';
+import { readyToSize, useSizing } from '../features/use-sizing';
 import { EMPTY_LOOKUP } from '../features/totals';
 import { useDiscardGuard } from '../features/use-discard-guard';
 import { useProducts } from '../features/use-products';
@@ -275,7 +275,7 @@ export function MealScreen({ id, day: dayParam, scan, keepOnly }: Props) {
       },
     );
   // Save's prompt for unused words or photos: estimates from them and then saves.
-  const updateThenSave = useUpdateThenSave(inputs, store);
+  const updateThenSave = useUpdateThenSave({ ...inputs, busy: inputs.busy || sizing.busy || state.items.some(readyToSize) }, store);
   const save = (keep = !!keepOnly) => {
     if (inputs.busy || renaming.busy || sizing.busy) return;
     keeping.current = keep;

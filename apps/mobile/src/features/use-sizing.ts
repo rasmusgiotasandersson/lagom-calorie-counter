@@ -1,23 +1,18 @@
 /**
- * The model's amount for what the person adds to a meal by hand: every amount is its estimate, from the meal's photos
- * while they are kept, else from the words and a usual helping. Without a key, the starting amount stays.
+ * The model's amounts for what the person adds to a meal by hand or scans: every amount is its estimate, from the meal's
+ * photos while they are kept, else from the words and a usual helping. The whole meal is in view in one call, so the
+ * model can judge together what cannot be judged alone. Without a key, the starting amounts stay.
  */
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { useTranslation } from 'react-i18next';
-import { addDays, correctedAmount, dayOf, pastAmounts, type Lookup, type MealItem } from '@scc/core';
+import { addDays, correctedAmount, dayOf, pastAmounts, type AmountEstimate, type AmountRequest, type Lookup, type MealItem } from '@scc/core';
 import { DEFAULT_MODEL, OpenRouterModel } from '@scc/providers';
 import { useData, useSecrets } from '../data';
 import { useToast } from '../components/Toast';
 import { currentLocale } from '../i18n';
 import { needsRematch, type EditItem, type EditorAction, type EditorState } from './editor';
 import type { PendingPhoto } from './pending-photo';
-
-interface Sized {
-  readonly grams: number;
-  readonly suggested: NonNullable<MealItem['suggested']>;
-  readonly unit: NonNullable<MealItem['unit']>;
-}
 
 export interface Sizing {
   /** Items the model is being asked about. */
@@ -27,71 +22,102 @@ export interface Sizing {
   ingredient(itemId: string, name: string): Promise<number | undefined>;
 }
 
-/** An added item is ready to be sized once it has a name that has been looked up. */
-const ready = (e: EditItem) => !!e.unsized && e.item.label.trim() !== '' && !needsRematch(e);
+/** An item is ready to be sized once it has a name that has been looked up. */
+export const readyToSize = (e: EditItem): boolean => !!e.unsized && e.item.label.trim() !== '' && !needsRematch(e);
 
-export function useSizing(state: EditorState, dispatch: Dispatch<EditorAction>, lookup: Lookup, inputs: { readonly photos: readonly PendingPhoto[]; readonly note: string }, onModel: (modelId: string) => void): Sizing {
+const amount = (e: EditItem) => e.item.servedGrams ?? e.item.grams;
+
+/** `fixed` are the items the inputs no longer account for: the model leaves their amounts. */
+export function useSizing(state: EditorState, dispatch: Dispatch<EditorAction>, lookup: Lookup, inputs: { readonly photos: readonly PendingPhoto[]; readonly note: string; readonly fixed: readonly string[] }, onModel: (modelId: string) => void): Sizing {
   const { t } = useTranslation();
   const data = useData();
   const secrets = useSecrets();
   const toast = useToast();
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const asked = useRef(new Set<string>());
+  const running = useRef(false);
 
-  /** Undefined without a key; throws when the estimate fails. */
+  /** One call about `foods`, with the model's raw amounts also corrected by what the person has had. Undefined without a key. */
   const estimate = useCallback(
-    async (item: MealItem, name: string, dish?: EditItem): Promise<Sized | undefined> => {
+    async (foods: readonly MealItem[], others: AmountRequest['others'], dish?: AmountRequest['dish']) => {
       const apiKey = await secrets.getApiKey().catch(() => null);
       if (!apiKey) return undefined;
       const model = new OpenRouterModel({ apiKey, modelId: DEFAULT_MODEL.modelId });
       const images = inputs.photos.filter((p) => !p.recipeShot).map((p) => ({ base64: p.base64, mimeType: p.mimeType }));
-      const amount = (e: EditItem) => e.item.servedGrams ?? e.item.grams;
-      const others = state.items.filter((e) => e.item.id !== item.id && e.item.id !== dish?.item.id && !e.unsized && e.item.label.trim()).map((e) => ({ name: e.item.label, grams: amount(e) }));
-      const ref = item.ref;
-      const known = ref?.kind === 'food' && ref.foodId.startsWith('product:') && item.grams > 0 && item.grams !== 100 ? item.grams : undefined;
-      const r = await model.estimateAmount({ name, ...(known ? { known } : {}), images, note: inputs.note, others, ...(dish ? { dish: { name: dish.item.label, grams: amount(dish) } } : {}), locale: currentLocale() });
+      const asked = foods.map((item) => {
+        const known = item.ref?.kind === 'food' && item.ref.foodId.startsWith('product:') && item.grams > 0 && item.grams !== 100 ? item.grams : undefined;
+        return { name: item.label.trim(), ...(known ? { known } : {}) };
+      });
+      const r = await model.estimateAmounts({ foods: asked, images, note: inputs.note, others, ...(dish ? { dish } : {}), locale: currentLocale() });
       data.logUsage([{ purpose: 'amount', modelId: r.modelId, usage: r.usage, at: Date.now(), mode: 'byok' }]).catch(() => undefined);
-      if (r.grams === undefined) throw new Error('No amount in the answer');
-      const from = r.stated ? 'stated' : images.length ? 'photo' : 'words';
+      if (r.foods.every((f) => f.grams === undefined)) throw new Error('No amount in the answer');
       const today = dayOf(Date.now(), 0);
       const past = await data.mealsInDays(addDays(today, -90), addDays(today, 1)).then(pastAmounts).catch(() => []);
       onModel(r.modelId);
-      const grams = correctedAmount(r.grams, item, past, DEFAULT_MODEL, from);
-      // A product's own unit stands; else pieces where one is a clear thing, else the usual helping.
-      const unit = item.unit ?? (r.pieces ? { kind: 'piece' as const, grams: Math.round((grams / r.pieces) * 10) / 10 } : { kind: 'portion' as const, grams: r.portion ?? grams });
-      return { grams, unit, suggested: { label: name, grams: r.grams, confidence: 1, from } };
+      const judged = images.length ? ('photo' as const) : ('words' as const);
+      /** The amount to show and the raw one to remember; `item` is what past corrections are looked up by. */
+      const corrected = (item: MealItem, raw: number, stated = false) => {
+        const from = stated ? ('stated' as const) : judged;
+        return { grams: correctedAmount(raw, item, past, DEFAULT_MODEL, from), suggested: { label: item.label.trim(), grams: raw, confidence: 1, from } };
+      };
+      const sized = (item: MealItem, e: AmountEstimate | undefined) => {
+        if (e?.grams === undefined) return {};
+        const { grams, suggested } = corrected(item, e.grams, e.stated);
+        // A product's own unit stands; else pieces where one is a clear thing, else the usual helping.
+        const unit = item.unit ?? (e.pieces ? { kind: 'piece' as const, grams: Math.round((grams / e.pieces) * 10) / 10 } : { kind: 'portion' as const, grams: e.portion ?? grams });
+        return { grams, unit, suggested };
+      };
+      return { result: r, sized, corrected };
     },
-    [data, secrets, state, inputs.photos, inputs.note, onModel],
+    [data, secrets, inputs.photos, inputs.note, onModel],
   );
 
   const run = useCallback(
-    async (id: string, fn: () => Promise<Sized | undefined>): Promise<Sized | undefined> => {
-      setPending((p) => new Set(p).add(id));
+    async (ids: readonly string[], fn: () => Promise<void>): Promise<void> => {
+      setPending((p) => new Set([...p, ...ids]));
       try {
-        return await fn();
+        await fn();
       } catch (e) {
         console.warn('Estimating an amount failed:', e);
         toast({ message: t('item.sizeFailed') });
-        return undefined;
       } finally {
-        setPending((p) => {
-          const next = new Set(p);
-          next.delete(id);
-          return next;
-        });
+        setPending((p) => new Set([...p].filter((id) => !ids.includes(id))));
       }
     },
     [toast, t],
   );
 
+  // One call at a time: what is added meanwhile waits, and is then judged with the earlier answer in view.
   useEffect(() => {
-    for (const e of state.items) {
-      const id = e.item.id;
-      if (!ready(e) || asked.current.has(id)) continue;
-      asked.current.add(id);
-      void run(id, () => estimate(e.item, e.item.label.trim())).then((s) => dispatch({ type: 'sized', id, ...s }));
-    }
-  }, [state, estimate, run, dispatch]);
+    if (running.current || pending.size) return;
+    const targets = state.items.filter(readyToSize);
+    if (!targets.length) return;
+    const ids = targets.map((e) => e.item.id);
+    const rest = state.items.filter((e) => !e.unsized && e.item.label.trim());
+    const set = (e: EditItem) => !!e.amountSet || inputs.fixed.includes(e.item.id) || e.item.servedGrams !== undefined || (e.touched && e.item.via !== 'manual');
+    running.current = true;
+    void run(ids, async () => {
+      let answered: Awaited<ReturnType<typeof estimate>>;
+      try {
+        answered = await estimate(targets.map((e) => e.item), rest.map((e) => ({ name: e.item.label, grams: amount(e), ...(set(e) ? { set: true } : {}) })));
+      } finally {
+        // A failure leaves the starting amounts, and is not asked again.
+        running.current = false;
+        if (!answered) for (const id of ids) dispatch({ type: 'sized', id });
+      }
+      if (!answered) return;
+      const { result, sized, corrected } = answered;
+      targets.forEach((e, i) => {
+        const food = result.foods[i];
+        const replaces = food?.replaces === undefined ? undefined : rest[food.replaces]?.item.id;
+        dispatch({ type: 'sized', id: e.item.id, ...sized(e.item, food), ...(replaces ? { replaces } : {}) });
+      });
+      for (const o of result.others) {
+        const e = rest[o.index];
+        // The same weight said back is not a new estimate, and must not be corrected twice.
+        if (e && Math.round(o.grams) !== Math.round(amount(e))) dispatch({ type: 'resized', id: e.item.id, ...corrected(e.item, o.grams) });
+      }
+    });
+  }, [state, pending, inputs.fixed, estimate, run, dispatch]);
 
   const ingredient = useCallback(
     async (itemId: string, name: string) => {
@@ -101,7 +127,13 @@ export function useSizing(state: EditorState, dispatch: Dispatch<EditorAction>, 
       if (ref?.kind !== 'recipe' || !lookup.recipes.has(ref.recipeId)) return undefined;
       // Judged by its own name, not the dish's: the dish's corrections say nothing about one ingredient.
       const part: MealItem = { id: `${itemId}:ingredient`, label: name, grams: 0, via: 'manual', loggedAt: Date.now() };
-      return (await run(itemId, () => estimate(part, name, dish)))?.grams;
+      const others = state.items.filter((e) => e.item.id !== itemId && !e.unsized && e.item.label.trim()).map((e) => ({ name: e.item.label, grams: amount(e), set: true }));
+      let grams: number | undefined;
+      await run([itemId], async () => {
+        const answered = await estimate([part], others, { name: dish.item.label, grams: amount(dish) });
+        if (answered) grams = answered.sized(part, answered.result.foods[0]).grams;
+      });
+      return grams;
     },
     [state, lookup, estimate, run],
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { earlierItems, earlierLabels } from '@scc/core';
-import { OpenRouterModel, ProviderError, parseActivity, parseSearch, parseWeekAdvice, parseJsonContent, parseMealName, parseAmount, amountUserText, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
+import { OpenRouterModel, ProviderError, parseActivity, parseSearch, parseWeekAdvice, parseJsonContent, parseMealName, parseAmounts, amountUserText, parseLeftovers, parseLinks, parseRecipeReading, hasEarlier, parseRecognition, recallUserText, recognitionSystemPrompt, recognitionUserText } from '../src';
 
 function fakeFetch(status: number, body: unknown, seen?: { body?: any; headers?: any }): typeof fetch {
   return (async (_url: string, init: RequestInit) => {
@@ -312,19 +312,21 @@ describe('stated nutrition', () => {
   });
 });
 
-describe('the amount of an added food', () => {
-  it('asks with the other foods as context and says whether there is a photo', () => {
-    const text = amountUserText({ name: 'Ost', note: 'macka med ost', others: [{ name: 'Hönökaka', grams: 50.4 }], images: [] });
-    expect(text).toContain('Food added to the meal: Ost');
-    expect(text).toContain('Hönökaka 50 g');
+describe('the amounts of added foods', () => {
+  it('asks about all of them at once, with the other foods and which of those the person set', () => {
+    const text = amountUserText({ foods: [{ name: 'Flingor' }, { name: 'Yoghurt', known: 150 }], note: 'frukost', others: [{ name: 'Banan', grams: 50.4, set: true }], images: [] });
+    expect(text).toContain('1. Flingor\n2. Yoghurt (a product; its known serving is 150 g)');
+    expect(text).toContain('1. Banan 50 g (set by the person)');
     expect(text).toContain('There is no photo');
-    expect(amountUserText({ name: 'Snickers', known: 50, others: [], images: [] })).toContain('known serving is 50 g');
   });
 
-  it('keeps only a usable weight', () => {
-    expect(parseAmount({ grams: 25, stated: false })).toEqual({ grams: 25, stated: false });
-    expect(parseAmount({ grams: 0, stated: true })).toEqual({ stated: true });
-    expect(() => parseAmount('x')).toThrow(ProviderError);
+  it('keeps usable weights, and never changes what the person set or replaced twice', () => {
+    const others = [{ name: 'flingor', grams: 40 }, { name: 'banan', grams: 50, set: true }, { name: 'mjölk', grams: 100 }];
+    const food = (n: number, replaces: number) => ({ food: n, grams: 30, stated: false, pieces: 0, portionGrams: 0, replaces });
+    const parsed = parseAmounts({ foods: [food(1, 1), food(2, 1), { ...food(3, 0), grams: 0 }], others: [{ other: 1, grams: 10 }, { other: 2, grams: 10 }, { other: 3, grams: 80 }, { other: 9, grams: 1 }] }, 3, others);
+    expect(parsed.foods).toEqual([{ grams: 30, stated: false, replaces: 0 }, { grams: 30, stated: false }, { stated: false }]);
+    expect(parsed.others).toEqual([{ index: 2, grams: 80 }]);
+    expect(() => parseAmounts('x', 1, [])).toThrow(ProviderError);
   });
 });
 

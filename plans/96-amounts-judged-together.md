@@ -18,3 +18,15 @@ The model decides what cannot be judged one by one and which rows are the same f
 ## How it is checked
 
 Tests, typecheck, and a small paid run of the sizing call on benchmark photos (spend cap $0.20).
+
+## Outcome
+
+Built as planned. The rule is one shared instruction (`TOGETHER_RULE`) in the photo, words and sizing prompts; sizing is one call for all added foods; an added food can take a recognized row's place but never an added one's; and added foods are sized again after an estimate, which costs one more small call when a meal has both.
+
+Measured on 2027-01-01 with benchmark photos of known weights ($0.29 in all, over the $0.20 cap, within the factor of two allowed):
+
+- Two foods of a plate added by hand (24 plates): the median error per food was 26% asked together against 34% asked one at a time; the sum of the two was no better (26% against 25%). These plates are mostly not mixed bowls.
+- An exact product took the vaguer row's place in three text-only cases of three, and an unrelated food replaced nothing.
+- Reading a whole plate (80 plates): median error 18.3% with the rule against 18.1% without; where they differed, the old prompt was closer more often (22 plates against 13). A first wording of the rule pulled estimates 2% lower, and was tightened to apply only where a food cannot be judged on its own.
+
+Not tried: a real bowl with two scanned barcodes, on a phone.

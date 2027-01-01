@@ -208,6 +208,35 @@ describe('an item added by hand, waiting for the model', () => {
   });
 });
 
+describe('a meal judged together', () => {
+  const both = () => editorReducer(initialState([toEditItem(item('a', 40)), toEditItem(item('b', 200))]), { type: 'add', item: manualItem('n'), unsized: true });
+  const ids = (s: ReturnType<typeof both>) => s.items.map((e) => e.item.id);
+
+  it('gives a vaguer row\'s place to the exact food', () => {
+    const s = editorReducer(both(), { type: 'sized', id: 'n', grams: 35, replaces: 'a' });
+    expect(ids(s)).toEqual(['b', 'n']);
+    expect(s.items[1]!.item.grams).toBe(35);
+  });
+
+  it('keeps the amount the person set on the row that is replaced', () => {
+    const set = editorReducer(both(), { type: 'setGrams', id: 'a', grams: 60 });
+    const s = editorReducer(set, { type: 'sized', id: 'n', grams: 35, replaces: 'a' });
+    expect(s.items[1]).toMatchObject({ amountSet: true, item: { grams: 60 } });
+  });
+
+  it('judges other amounts again, never one the person set', () => {
+    let s = editorReducer(both(), { type: 'setGrams', id: 'a', grams: 60 });
+    s = editorReducer(s, { type: 'resized', id: 'a', grams: 10 });
+    s = editorReducer(s, { type: 'resized', id: 'b', grams: 150 });
+    expect(s.items.slice(0, 2).map((e) => e.item.grams)).toEqual([60, 150]);
+  });
+
+  it('asks again about what is marked for it', () => {
+    const s = editorReducer(editorReducer(both(), { type: 'sized', id: 'n', grams: 30 }), { type: 'resize', ids: ['n'] });
+    expect(s.items[2]!.unsized).toBe(true);
+  });
+});
+
 describe('the whole meal', () => {
   const amounts = (s: ReturnType<typeof start>) => s.items.map((e) => e.item.grams);
   it('scales every item by the change in count, and back again', () => {

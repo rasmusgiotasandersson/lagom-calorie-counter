@@ -387,23 +387,22 @@ export interface LabelReader {
   readLabel(request: { readonly images: readonly ImageInput[]; readonly locale: Locale }): Promise<LabelResult>;
 }
 
-/** One food added to a meal by hand, whose amount the model is asked for. */
+/** Foods added to a meal by hand or scanned, whose amounts the model is asked for, all in one judgement. */
 export interface AmountRequest {
-  readonly name: string;
-  /** For a product: one helping as already known. */
-  readonly known?: number;
+  /** `known`, for a product: one helping as already known. */
+  readonly foods: readonly { readonly name: string; readonly known?: number }[];
   /** The meal's photos, when they are still kept. */
   readonly images: readonly ImageInput[];
   /** What the person wrote about the meal. */
   readonly note?: string;
-  /** The meal's other foods, as context. */
-  readonly others: readonly { readonly name: string; readonly grams: number }[];
+  /** The meal's other foods. Unless `set` by the person, their weights may be judged again with the added ones. */
+  readonly others: readonly { readonly name: string; readonly grams: number; readonly set?: boolean }[];
   /** For an ingredient added to a dish: that dish. */
   readonly dish?: { readonly name: string; readonly grams: number };
   readonly locale: Locale;
 }
 
-export interface AmountResult {
+export interface AmountEstimate {
   /** The model's raw estimate; absent when it gave nothing usable. */
   readonly grams?: number;
   /** The words state the amount, or it is the fixed size of a standardized product: no correction applies to it. */
@@ -412,12 +411,21 @@ export interface AmountResult {
   readonly pieces?: number;
   /** Else what one ordinary helping of it weighs. */
   readonly portion?: number;
+  /** The position in `others` of the same food under a vaguer name, whose place it takes. */
+  readonly replaces?: number;
+}
+
+export interface AmountResult {
+  /** In the order of the foods asked about. */
+  readonly foods: readonly AmountEstimate[];
+  /** New raw estimates for others, by position. */
+  readonly others: readonly { readonly index: number; readonly grams: number }[];
   readonly modelId: string;
   readonly usage: TokenUsage;
 }
 
 export interface AmountEstimator {
-  estimateAmount(request: AmountRequest): Promise<AmountResult>;
+  estimateAmounts(request: AmountRequest): Promise<AmountResult>;
 }
 
 export interface LeftoversRequest {

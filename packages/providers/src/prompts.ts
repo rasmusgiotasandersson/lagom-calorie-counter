@@ -3,7 +3,7 @@
  * asked. The benchmark imports these too, so it measures exactly what the app sends.
  */
 
-import { earlierLabels, type UsualName, type DecompositionRequest, type Earlier, type FormulaSex, type Locale, type WeekSummary } from '@scc/core';
+import { earlierLabels, type AmountRequest, type UsualName, type DecompositionRequest, type Earlier, type FormulaSex, type Locale, type WeekSummary } from '@scc/core';
 
 /** English name of a language, for telling the model what language to answer in. */
 export function languageName(locale: Locale): string {
@@ -30,6 +30,13 @@ const PACKAGE_RULES = [
   'For everything else, including food served on a plate, packageProduct, packageBrand and packageSize are "", packageShowsLabel is false and packageCount is 0.',
   'Several photos show the same meal or the same package from different sides: never count anything twice. If the photos show only a label, list the product it belongs to.',
 ];
+
+/**
+ * The one rule for foods whose amounts depend on each other, said wherever amounts are judged. Which foods those are is
+ * the model's call.
+ */
+export const TOGETHER_RULE =
+  '- Judge each food\'s amount on its own whenever it can be. Only for foods where it cannot (mixed, layered, or covering each other) judge them together: first how much there is in all, from what it is served in and how full that is, then each one\'s share of it, from what can be seen, what one usually has of each, and what the person wrote. Their weights add up to that total.';
 
 /** Values the person gives are data to keep, not something to estimate over. */
 export const STATED_RULES = [
@@ -93,6 +100,7 @@ export function recognitionSystemPrompt(locale: Locale, withNote = false, withPa
     `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition (e.g. "boiled potatoes", "fried egg", "white rice, boiled").`,
     '  Name each food in the state it is eaten in. Pasta, rice, other grains and dried beans or lentils are eaten boiled: name them boiled (in Swedish "kokt").',
     '- grams: your best estimate of the edible weight of that item as served. Exclude plates, packaging and inedible parts such as bones or peel. Judge size from the plate, cutlery, hands and typical portions.',
+    TOGETHER_RULE,
     '- confidence: 0 to 1, how sure you are of both the identification and the weight.',
     '- kind: "primitive" for a single food that a food composition database lists directly (including simple prepared forms such as "boiled pasta"); "composite" for a mixed dish that should be broken into ingredients (e.g. lasagne, stew, a dressed salad, a sandwich).',
     '',
@@ -242,6 +250,7 @@ export function recallSystemPrompt(locale: Locale): string {
     `- name: a short everyday name in ${language}, as a food database would list it, including how it is prepared when that matters for nutrition.`,
     '  Name each food in the state it is eaten in. Pasta, rice, other grains and dried beans or lentils are eaten boiled: name them boiled (in Swedish "kokt") unless the person says the weight is dry or uncooked, and give the boiled weight.',
     '- grams: the edible weight. When the person states an amount in any unit (pieces, cups, packs, decilitres, grams), convert exactly that amount, using the usual size of that food or the standard size of a named product. Never adjust a stated amount. When no amount is stated, estimate it from a photo if one shows it, otherwise use a typical portion.',
+    TOGETHER_RULE,
     `- ${ONE_PIECE_RULE}`,
     '- amountFrom: "stated" if the person gives the weight or volume itself (grams, decilitres and the like); "photo" if you judged the weight from a photo; otherwise "words" (pieces, cups, packs or a typical portion, whose weight you judged).',
     '- confidence: 0 to 1, how sure you are of both the food and the weight.',
@@ -354,33 +363,43 @@ export const LABEL_SCHEMA = {
  * is left when most was eaten (tested 2026-11-24 on 25 benchmark photos with known weights).
  */
 export const AMOUNT_SYSTEM_PROMPT = [
-  'You estimate how much of one food is in a meal, for a nutrition-tracking app. The person added that food to the meal themselves. You get its name, the meal\'s other foods with their weights, what the person wrote, and photos of the meal when there are any.',
+  'You estimate how much of some foods is in one meal, for a nutrition-tracking app. The person added those foods to the meal themselves. You get their names, the meal\'s other foods with their weights, what the person wrote, and photos of the meal when there are any.',
+  'foods: one entry for each added food, by its number.',
   '- grams: the edible weight of that food alone, as eaten. When the person\'s words state its amount, convert exactly that and set stated to true. Otherwise set stated to false and judge it: from the photos, by how much of it can be seen or must be there, against the plate, cutlery, hands and the other foods. Without photos, or when it cannot be seen, give what one usually has of it in such a meal: cheese on a slice of bread is a few slices, not a block. A food eaten by the piece on its own (a biscuit, a bun, a fruit, an egg) is then one piece.',
-  '- A standardized product eaten whole (a chocolate bar, a can, a single-portion pot) weighs its size, whatever a photo suggests: give that and set stated to true. A known serving of anything else (sauce, crisps, a spread) is only a fallback for when the photos do not show how much was taken.',
+  TOGETHER_RULE,
+  '- A standardized product eaten whole (a chocolate bar, a can, a single-portion pot) weighs its size, whatever a photo suggests: give that and set stated to true. A known serving of anything else (sauce, crisps, a spread) is what one usually has of it: it says something about the proportions, and is the amount only when the photos do not show how much was taken.',
   '- pieces: how many pieces that is when one piece of the food is a clear thing that is counted (slices, biscuits, eggs, bars), else 0. portionGrams: else what one ordinary helping of it at one occasion weighs, as its producer states it or as is usual, whatever the amount here; 0 when pieces is above 0. ' + UNIT_EXAMPLES,
+  '- replaces: when the added food is one of the other foods under a more exact name (a scanned "Bregott Normalsaltat" for a row "smör"), the number of that other food, whose place it takes; give the added food the whole amount of it. 0 otherwise, also when the meal plainly holds both.',
   '- For an ingredient of a dish, give how much of it is in the whole portion of that dish that was eaten.',
+  'others: the other foods whose weight changes now that the added ones are known, by their numbers, with the new grams; for instance one that was judged to fill a bowl which it shares with an added food. Never one marked as set by the person, nor one that is replaced. Usually an empty list.',
   'Answer with JSON only, matching the schema.',
 ].join('\n');
 
-export function amountUserText(request: { readonly name: string; readonly known?: number; readonly note?: string; readonly others: readonly { readonly name: string; readonly grams: number }[]; readonly dish?: { readonly name: string; readonly grams: number }; readonly images: readonly unknown[] }): string {
+export function amountUserText(request: Omit<AmountRequest, 'images' | 'locale'> & { readonly images: readonly unknown[] }): string {
   const { dish } = request;
   return [
-    dish ? `Ingredient added to the dish ${quoted(dish.name)} (${Math.round(dish.grams)} g): ${request.name}` : `Food added to the meal: ${request.name}`,
-    ...(request.known ? [`It is a product; its known serving is ${Math.round(request.known)} g.`] : []),
+    dish ? `Ingredients added to the dish ${quoted(dish.name)} (${Math.round(dish.grams)} g):` : 'Foods added to the meal:',
+    ...request.foods.map((f, i) => `${i + 1}. ${f.name}${f.known ? ` (a product; its known serving is ${Math.round(f.known)} g)` : ''}`),
     ...(request.note?.trim() ? [`What the person wrote about the meal: ${request.note.trim()}`] : []),
-    ...(request.others.length ? [`Also in the meal: ${request.others.map((o) => `${o.name} ${Math.round(o.grams)} g`).join('; ')}.`] : []),
+    ...(request.others.length ? ['Also in the meal:', ...request.others.map((o, i) => `${i + 1}. ${o.name} ${Math.round(o.grams)} g${o.set ? ' (set by the person)' : ''}`)] : []),
     request.images.length ? 'The photos show the meal.' : 'There is no photo of the meal.',
   ].join('\n');
 }
 
+const NUMBER = { type: 'number' } as const;
+const objects = (properties: Record<string, unknown>) => ({ type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } });
+
 export const AMOUNT_SCHEMA = {
-  name: 'amount',
+  name: 'amounts',
   strict: true,
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['grams', 'stated', 'pieces', 'portionGrams'],
-    properties: { grams: { type: 'number' }, stated: { type: 'boolean' }, pieces: { type: 'number' }, portionGrams: { type: 'number' } },
+    required: ['foods', 'others'],
+    properties: {
+      foods: objects({ food: NUMBER, grams: NUMBER, stated: { type: 'boolean' }, pieces: NUMBER, portionGrams: NUMBER, replaces: NUMBER }),
+      others: objects({ other: NUMBER, grams: NUMBER }),
+    },
   },
 } as const;
 
