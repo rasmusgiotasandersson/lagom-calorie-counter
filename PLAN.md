@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #100 The total of a mixed bowl is judged before its shares (agent). → [plan](plans/100-the-total-is-judged-before-the-shares.md)
-
 ## Next
 
 ## Waiting on
