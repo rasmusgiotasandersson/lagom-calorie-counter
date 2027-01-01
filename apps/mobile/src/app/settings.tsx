@@ -14,6 +14,7 @@ import { clockLabel, stepSwitch } from '../features/days';
 import { loadCarbStyle, type CarbStyle } from '../features/carbs';
 import { getLocales } from 'expo-localization';
 import { shareExport } from '../features/share-export';
+import { savePhotosToPhone, sharePhotos, type PhotosResult } from '../features/share-photos';
 import { pickBackup, saveBackupToPhone, shareBackup } from '../features/share-backup';
 import { FEEDBACK_URL } from '../features/feedback';
 import { useToast } from '../components/Toast';
@@ -49,6 +50,7 @@ export default function Settings() {
   const [backingUp, setBackingUp] = useState(false);
   const [savingOnPhone, setSavingOnPhone] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [photosBusy, setPhotosBusy] = useState<'share' | 'save' | null>(null);
   const toast = useToast();
   const reopen = useReopen();
 
@@ -110,6 +112,20 @@ export default function Settings() {
       toast({ message: t('settings.export.failed') });
     } finally {
       setExporting(false);
+    }
+  };
+
+  const takePhotos = async (how: 'share' | 'save', run: () => Promise<PhotosResult>) => {
+    setPhotosBusy(how);
+    try {
+      const r = await run();
+      if (r === 'none') toast({ message: t('settings.photos.none') });
+      else if (r === 'done' && how === 'save') toast({ message: t('settings.photos.saved') });
+    } catch (e) {
+      console.warn('Taking out the photos failed:', e);
+      toast({ message: t('settings.photos.failed') });
+    } finally {
+      setPhotosBusy(null);
     }
   };
 
@@ -226,6 +242,13 @@ export default function Settings() {
         <Button title={t('settings.backup.save')} variant="secondary" busy={savingOnPhone} disabled={restoring} onPress={() => void saveOnPhone()} />
         <Button title={t('settings.restore.button')} variant="secondary" busy={restoring} disabled={backingUp} onPress={() => void restore()} />
         <Text style={{ color: c.muted }}>{t('settings.backup.explain')}</Text>
+      </View>
+
+      <View style={card}>
+        <Text style={[styles.heading, { color: c.text }]}>{t('settings.photos.title')}</Text>
+        <Button title={t('settings.photos.share')} variant="secondary" busy={photosBusy === 'share'} disabled={photosBusy !== null} onPress={() => void takePhotos('share', () => sharePhotos(t('settings.photos.share')))} />
+        <Button title={t('settings.photos.save')} variant="secondary" busy={photosBusy === 'save'} disabled={photosBusy !== null} onPress={() => void takePhotos('save', savePhotosToPhone)} />
+        <Text style={{ color: c.muted }}>{t('settings.photos.explain')}</Text>
       </View>
 
       <View style={card}>

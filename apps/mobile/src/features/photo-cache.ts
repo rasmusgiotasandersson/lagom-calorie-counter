@@ -4,6 +4,7 @@
  */
 
 import { Directory, File, Paths } from 'expo-file-system';
+import type { KeptPhotos } from './photo-zip';
 import type { MealSource } from './rerecognize';
 
 export const KEEP_HOURS = 48;
@@ -40,6 +41,18 @@ export async function loadSource(mealId: string, now = Date.now()): Promise<Meal
   if (s && s.until > now) return s.source;
   if (s) await dropSource(mealId);
   return null;
+}
+
+/** The photos of every saved meal still kept, with when it was saved. */
+export async function storedSources(now = Date.now()): Promise<KeptPhotos[]> {
+  const d = dir();
+  if (!d.exists) return [];
+  const out: KeptPhotos[] = [];
+  for (const f of d.list()) {
+    const s = f instanceof File ? await read(f.name.replace(/\.json$/, '')) : null;
+    if (s && s.until > now) out.push({ at: s.until - KEEP_HOURS * 3_600_000, photos: s.source.photos });
+  }
+  return out.sort((a, b) => b.at - a.at);
 }
 
 export async function dropSource(mealId: string): Promise<void> {

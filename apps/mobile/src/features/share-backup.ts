@@ -18,10 +18,10 @@ function localDate(now: Date): string {
 const backupName = (now: Date) => `calorie-counter-backup-${localDate(now)}.db`;
 
 /**
- * Write a backup into a folder the user picks on the phone; false when they cancel. Android does not offer the
+ * Write a file into a folder the user picks on the phone; false when they cancel. Android does not offer the
  * Downloads folder itself, only folders inside it and elsewhere.
  */
-export async function saveBackupToPhone(data: AppData, now = new Date()): Promise<boolean> {
+export async function saveToFolder(name: string, mimeType: string, content: () => Uint8Array | Promise<Uint8Array>): Promise<boolean> {
   let folder: Directory;
   try {
     folder = await Directory.pickDirectoryAsync();
@@ -29,10 +29,12 @@ export async function saveBackupToPhone(data: AppData, now = new Date()): Promis
     if (e instanceof Error && /cancel/i.test(e.message)) return false;
     throw e;
   }
-  const image = await data.backup();
-  await folder.createFile(backupName(now), 'application/octet-stream').write(image);
+  const bytes = await content();
+  await folder.createFile(name, mimeType).write(bytes);
   return true;
 }
+
+export const saveBackupToPhone = (data: AppData, now = new Date()): Promise<boolean> => saveToFolder(backupName(now), 'application/octet-stream', () => data.backup());
 
 export async function shareBackup(data: AppData, dialogTitle: string, now = new Date()): Promise<void> {
   const image = await data.backup();

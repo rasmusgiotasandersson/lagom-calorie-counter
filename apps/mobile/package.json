@@ -25,6 +25,7 @@
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
     "expo-updates": "~58.0.22",
+    "fflate": "^0.8.4",
     "i18next": "^27.2.6",
     "react": "19.3.0",
     "react-i18next": "^18.0.3",

@@ -1416,6 +1416,34 @@ export const source = {
     text: 'Could not save a backup.',
     note: 'Brief notice at the bottom of the screen when creating or sharing the backup file fails. Plain, no blame. Max about 40 characters.',
   },
+  'settings.photos.title': {
+    text: 'Your photos',
+    note: 'Heading of the settings card for taking the photos kept in the app out of it. Two or three words.',
+  },
+  'settings.photos.share': {
+    text: 'Share all photos',
+    note: 'Button in settings that puts all photos the app still keeps in one zip file and opens the phone\'s share menu. Also the title of that share menu on Android. Max 28 characters.',
+  },
+  'settings.photos.save': {
+    text: 'Save to this phone',
+    note: 'Button in settings, under "Share all photos": writes the zip file with the photos into a folder the user picks on this phone. Max 28 characters.',
+  },
+  'settings.photos.explain': {
+    text: 'One zip file with the photos the app still has: those taken in the app or used for a meal in the last 48 hours.',
+    note: 'Explanation under the buttons for sharing and saving photos in settings. Up to three lines.',
+  },
+  'settings.photos.saved': {
+    text: 'Photos saved.',
+    note: 'Brief notice at the bottom of the screen after the zip file with photos was written to the chosen folder. Max about 30 characters.',
+  },
+  'settings.photos.none': {
+    text: 'There are no photos left in the app.',
+    note: 'Brief notice when the user asks for the photos and the app keeps none: they are deleted after 48 hours. Max about 50 characters.',
+  },
+  'settings.photos.failed': {
+    text: 'Could not get the photos out.',
+    note: 'Brief notice at the bottom of the screen when creating, sharing or saving the zip file with photos fails. Plain, no blame. Max about 40 characters.',
+  },
   'settings.restore.button': {
     text: 'Restore a backup',
     note: 'Button in settings that lets the user pick a backup file saved earlier and load it into the app, replacing what is on the phone. Max 28 characters.',

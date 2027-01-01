@@ -15,3 +15,9 @@ How long photos are kept does not change.
 ## How it is checked
 
 Tests of what goes into the file, typecheck, and the zip opened by another program.
+
+## Outcome
+
+Built as above, as a card of its own in Settings with two buttons, share and save. `features/photo-zip.ts` makes the file, `features/share-photos.ts` reads the kept photos and hands it over. It needed one new library, `fflate`, in plain JavaScript, so no new build. The file made for sharing would have outlived the 48 hours the photos are kept, so it is deleted at the next start of the app.
+
+Checked with tests, the typecheck, and a zip of two pictures opened by `unzip`. Not yet tried on a phone. The translation review cost $0.012.

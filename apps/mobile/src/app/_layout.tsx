@@ -11,6 +11,7 @@ import { applyBrandFonts, fontFiles } from '../components/fonts';
 import { ToastProvider } from '../components/Toast';
 import { purgeSources } from '../features/photo-cache';
 import { purgeRecent } from '../features/recent-photos';
+import { purgeSharedPhotos } from '../features/share-photos';
 
 /** Applies the saved language (if any) before the first screen shows. */
 function LocaleGate({ children }: { children: ReactNode }) {
@@ -20,6 +21,7 @@ function LocaleGate({ children }: { children: ReactNode }) {
     let cancelled = false;
     void purgeSources();
     void purgeRecent();
+    purgeSharedPhotos();
     data
       .getSetting('locale')
       .then((saved) => (saved && supportedLocales.includes(saved) ? setLanguage(saved) : undefined))

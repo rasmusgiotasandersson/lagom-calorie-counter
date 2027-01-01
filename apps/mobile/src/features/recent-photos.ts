@@ -6,6 +6,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { KEEP_HOURS } from './photo-cache';
 import type { PendingPhoto } from './pending-photo';
+import type { KeptPhotos } from './photo-zip';
 
 const MAX_RECENT = 12;
 
@@ -40,16 +41,19 @@ export async function keepRecent(photos: readonly PendingPhoto[], now = Date.now
   await purgeRecent(now);
 }
 
-/** Newest first. */
-export async function loadRecent(): Promise<PendingPhoto[]> {
+/** Each with when it was taken, newest first. */
+export async function storedRecent(): Promise<KeptPhotos[]> {
   await purgeRecent();
-  const out: PendingPhoto[] = [];
+  const out: KeptPhotos[] = [];
   for (const f of files()) {
     try {
-      out.push(JSON.parse(await f.text()) as PendingPhoto);
+      out.push({ at: takenAt(f), photos: [JSON.parse(await f.text()) as PendingPhoto] });
     } catch {
       // Unreadable: not offered.
     }
   }
   return out;
 }
+
+/** Newest first. */
+export const loadRecent = async (): Promise<PendingPhoto[]> => (await storedRecent()).flatMap((r) => r.photos);

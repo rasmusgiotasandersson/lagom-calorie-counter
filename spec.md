@@ -324,7 +324,7 @@ Settings has "Send feedback": the user chooses a bug or a suggestion, writes a t
 
 ## Privacy
 
-- Photos go only to the chosen model. On the phone they are kept in the app's private cache for 48 hours after the meal is saved, outside backups, and deleted with the meal or at the first start of the app after that. The camera's recent photos (see Core user flow) are kept in the same cache for 48 hours.
+- Photos go only to the chosen model. On the phone they are kept in the app's private cache for 48 hours after the meal is saved, outside backups, and deleted with the meal or at the first start of the app after that. The camera's recent photos (see Core user flow) are kept in the same cache for 48 hours. They leave the app only when the user shares or saves them (see Export); the file made for sharing is deleted at the next start.
 - A backup can also be saved straight to a folder on the phone, not only shared (2026-12-22).
 - BYOK lets sensitive users keep photos off our infrastructure.
 - The name of a bought product that is searched for goes, through OpenRouter, to the search engine (Parallel); nothing else of the meal goes with it.
@@ -336,6 +336,8 @@ Settings has "Send feedback": the user chooses a bug or a suggestion, writes a t
 Settings has an export of the user's own data, for looking at it elsewhere (a spreadsheet, a script): a CSV file shared through the phone's share menu, with one row per day from the first logged meal or weigh-in to today, gaps included. Each row has the day's calories and nutrients as logged, whether the day is marked complete (on other days the calories are only a lower bound), the day's weigh-in (the first one before eating, else the first) and the weight trend the calibration computes. The file is data rather than interface text: fixed English column names, a decimal point and ISO dates in every language. Photos are not included.
 
 Settings also has a full backup and restore, so that a phone that is lost, reset or replaced does not take the user's history with it. Saving a backup writes everything the user has logged (meals, recipes, products, weigh-ins, week goals, day targets and reviews, settings) to one file and opens the share menu, so it can be kept in Drive, sent by email and so on. Restoring picks such a file, asks for confirmation, and replaces everything on the phone with it: the two are not merged. A backup from an older version of the app is brought up to date as it is restored; one from a newer version is refused, with a request to update the app first, and a file that is not a backup is refused as such. A failed restore changes nothing. The API key and photos are not in a backup: the key is entered again on a new phone, and photos are kept only for 48 hours anyway.
+
+Settings can also take the photos out (Rasmus, 2027-01-01): all the app still keeps, those taken in it and those of saved meals from the last 48 hours, in one zip file that is shared through the share menu or saved in a folder on the phone. Each photo is there once, in the largest size kept (1600 pixels on the long side), named by when it was taken or its meal saved.
 
 The last line of Settings says which code the app runs: the app version and either "as installed", the downloaded over-the-air update it runs (the start of its id, as the Expo dashboard shows it, and when it was published), or "development" when it runs from the developer's computer. It is how a tester confirms that an update has arrived.
 - GDPR applies from day one for any hosted data.
