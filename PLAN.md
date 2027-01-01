@@ -5,6 +5,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #84 Save a product or recipe without logging it (agent). → [plan](plans/84-save-a-product-or-recipe-without-logging-it.md)
+- #85 The bar shows the energy need too (agent). → [plan](plans/85-the-bar-shows-the-energy-need.md)
 
 ## Next
 
