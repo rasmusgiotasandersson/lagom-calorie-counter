@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2027-01-01** · Done · #94 The chosen day lights up in the week's bar, and is named (agent). → [plan](plans/94-the-day-lights-up-in-the-week-bar.md)
 - **2027-01-01** · Done · #93 The chosen day stands out clearly in the week's bar (agent). → [plan](plans/93-the-chosen-day-stands-out-clearly.md)
 - **2027-01-01** · Done · #92 The week's bar highlights the chosen day (agent). → [plan](plans/92-the-week-bar-highlights-the-day.md)
 - **2027-01-01** · Done · #91 Earlier days show the bars too (agent). → [plan](plans/91-bars-for-earlier-days-too.md)

@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #94 The chosen day lights up in the week's bar, and is named (agent). → [plan](plans/94-the-day-lights-up-in-the-week-bar.md)
-
 ## Next
 
 ## Waiting on
