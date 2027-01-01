@@ -9,6 +9,8 @@ export interface Palette {
   readonly placeholder: string;
   readonly border: string;
   readonly primary: string;
+  /** The brand's marker highlight, also the part of a bar past its limit. */
+  readonly marker: string;
   readonly onPrimary: string;
   readonly danger: string;
   readonly warn: string;
@@ -24,6 +26,7 @@ export const light: Palette = {
   placeholder: '#A59B88',
   border: '#DDD3C0',
   primary: '#1F5B5E',
+  marker: '#F2D27A',
   onPrimary: '#FFF8EC',
   danger: '#A3261B',
   warn: '#8A5A00',
@@ -38,6 +41,7 @@ export const dark: Palette = {
   placeholder: '#6E6455',
   border: '#3C342C',
   primary: '#7FC0C0',
+  marker: '#F2D27A',
   onPrimary: '#0A1E1F',
   danger: '#F08A7C',
   warn: '#E0B050',

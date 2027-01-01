@@ -64,8 +64,8 @@ export function TargetCard({ plan }: { plan: Plan }) {
       <View style={{ gap: spacing.sm }}>
         <Text style={[styles.heading, { color: c.text }]}>{t('plan.today.title')}</Text>
         <Text style={[styles.big, { color: c.text }]}>{t('plan.today.of', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })}</Text>
-        <Bar value={b.todayTarget > 0 ? b.todayEaten / b.todayTarget : 0} label={t('plan.bar.label', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })} />
-        {/* How the day stands against the goal and against keeping the weight, in ink and words (brand: never a colour for going over). */}
+        <Bar markLimit value={b.todayTarget > 0 ? b.todayEaten / b.todayTarget : 0} label={t('plan.bar.label', { eaten: fmt0(b.todayEaten), target: fmt0(b.todayTarget) })} />
+        {/* How the day stands against the goal and against keeping the weight, in ink and words; the bar above shows the part over in marker yellow, never red (brand). */}
         <Text style={[styles.figure, { color: c.text }]}>
           {left >= 0 ? t('plan.today.left', { kcal: fmt0(left) }) : t('plan.today.over', { kcal: fmt0(-left) })}
         </Text>
