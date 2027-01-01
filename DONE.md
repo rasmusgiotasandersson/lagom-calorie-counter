@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2027-01-01** · Done · #89 The bar's scale follows what is reached (agent). → [plan](plans/89-the-bar-scales-to-what-is-reached.md)
 - **2027-01-01** · Done · #87 A label that gave no values is said so (agent). → [plan](plans/87-a-label-without-values-is-said-so.md)
 - **2027-01-01** · Done · #86 A page for saved products and recipes (agent). → [plan](plans/86-a-page-for-saved-products-and-recipes.md)
 - **2027-01-01** · Done · #85 The bar shows the energy need too (agent). → [plan](plans/85-the-bar-shows-the-energy-need.md)
