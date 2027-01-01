@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2027-01-01** · Done · #86 A page for saved products and recipes (agent). → [plan](plans/86-a-page-for-saved-products-and-recipes.md)
 - **2027-01-01** · Done · #85 The bar shows the energy need too (agent). → [plan](plans/85-the-bar-shows-the-energy-need.md)
 - **2027-01-01** · Done · #83 The bar shows what went over (agent). → [plan](plans/83-the-bar-shows-what-went-over.md)
 - **2027-01-01** · Done · #84 Save a product or recipe without logging it (agent). → [plan](plans/84-save-a-product-or-recipe-without-logging-it.md)

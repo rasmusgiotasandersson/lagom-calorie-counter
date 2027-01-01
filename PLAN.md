@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #86 A page for saved products and recipes (agent). → [plan](plans/86-a-page-for-saved-products-and-recipes.md)
-
 ## Next
 
 ## Waiting on
