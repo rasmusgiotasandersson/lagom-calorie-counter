@@ -24,6 +24,8 @@ export interface Settings {
   breadKinds: Readonly<Record<string, BreadKind>>;
   /** Set once the salt in dishes broken down before 2026-12-30 has been corrected (core's withCorrectedSalt). */
   saltCorrected: boolean;
+  /** Saved without being logged (#84): each as the meal it would have been, offered by name and counted nowhere. */
+  kept: readonly Meal[];
 }
 
 /** The model's advice on a finished week, with what it was written from. */

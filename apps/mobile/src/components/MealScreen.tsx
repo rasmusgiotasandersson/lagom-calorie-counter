@@ -7,6 +7,7 @@ import { newId, useData, useSecrets } from '../data';
 import { withAllNutrients } from '../features/complete-products';
 import { isLocalDay, mealTimeForDay, stepDay } from '../features/days';
 import { buildMeal, isBlank, linkChoicesOf, editorReducer, initialState, referencedRecipes, toEditItem, type EditorAction } from '../features/editor';
+import { forgetKept, keepMeal } from '../features/kept';
 import { loadLookup, mergeLookup } from '../features/lookup';
 import { copyOf, matchingMeals } from '../features/past-meals';
 import { usePastMeals } from '../features/use-past-meals';
@@ -187,12 +188,17 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
     // A new meal logged for a day that had passed: what is logged now was eaten then, so it counts as filled in afterwards.
     return !id && today && day < today ? { ...meal_, items: meal_.items.map((i) => (i.via === 'live' ? { ...i, via: 'recall' as const } : i)) } : meal_;
   };
+  /** Whether Save is to log the meal or, for a new one, only to keep what is on it. */
+  const keeping = useRef(false);
   const persist = async (typed: boolean) => {
     const source = inputs.toKeep(typed);
     const next = built(source);
-    await data.saveMeal(next, referencedRecipes(state, lookup.recipes), await withAllNutrients(data, secrets, products.toSave(state, lookup.recipes)));
+    const recipes = referencedRecipes(state, lookup.recipes);
+    const packaged = await withAllNutrients(data, secrets, products.toSave(state, lookup.recipes));
+    if (keeping.current) await keepMeal(data, next, recipes, packaged);
+    else await data.saveMeal(next, recipes, packaged);
     data.rememberChoices(linkChoicesOf(state), currentLocale()).catch(() => undefined);
-    if (source) await keepSource(next.id, source).catch(() => undefined);
+    if (source && !keeping.current) await keepSource(next.id, source).catch(() => undefined);
   };
   const run = async (fn: () => Promise<void>, after: () => void) => {
     setSaving(true);
@@ -207,11 +213,20 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
       setSaving(false);
     }
   };
-  const store = (typed: boolean) => void run(() => persist(typed), () => (id ? router.back() : router.replace('/')));
+  const store = (typed: boolean) =>
+    void run(
+      () => persist(typed),
+      () => {
+        if (keeping.current) toast({ message: t('save.kept'), action: { label: t('common.undo'), onPress: () => void forgetKept(data, meal!.id).catch(() => undefined) } });
+        if (id) router.back();
+        else router.replace('/');
+      },
+    );
   // Save's prompt for unused words or photos: estimates from them and then saves.
   const updateThenSave = useUpdateThenSave(inputs, store);
-  const save = () => {
+  const save = (keep = false) => {
     if (inputs.busy || renaming.busy || sizing.busy) return;
+    keeping.current = keep;
     // Words or photos the meal was not estimated from are never dropped without a word.
     if (inputs.pending) {
       return Alert.alert(t('save.pending.title'), t('save.pending.body'), [
@@ -226,6 +241,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
   // were before the leftovers.
   const openLeftovers = () => {
     if (inputs.busy || sizing.busy) return;
+    keeping.current = false;
     void run(
       () => persist(true),
       () => router.replace({ pathname: '/leftovers', params: { id: id! } }),
@@ -283,7 +299,7 @@ export function MealScreen({ id, day: dayParam, scan }: Props) {
           </View>
         ) : null}
       </ScrollView>
-      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.every(isBlank) || inputs.busy || sizing.busy} onPress={save} error={saveError ? t('meal.saveFailed') : undefined} /> : null}
+      {logged ? <SaveBar kcal={mealKcal(state, lookup)} title={t('meal.save')} busy={saving} disabled={state.items.every(isBlank) || inputs.busy || sizing.busy} onPress={() => save()} error={saveError ? t('meal.saveFailed') : undefined} other={id ? undefined : { title: t('save.keep'), onPress: () => save(true) }} /> : null}
       <Modal visible={scanOpen} animationType="slide" onRequestClose={closeScan}>
         {scanOpen ? <ScanPanel onFound={(p) => void addScanned(p)} onPhoto={photographInstead} onClose={closeScan} /> : null}
       </Modal>

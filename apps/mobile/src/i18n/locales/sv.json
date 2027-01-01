@@ -329,6 +329,8 @@
   "item.sizing": "Uppskattar mängden…",
   "item.sizeFailed": "Kunde inte uppskatta mängden. Kontrollera den.",
   "item.change": "Byt",
+  "save.keep": "Spara utan att logga",
+  "save.kept": "Sparat, inte loggat",
   "save.pending.title": "Uppdatera från din text först?",
   "save.pending.body": "Du har ändrat texten, men måltiden har inte uppdaterats utifrån den.",
   "save.pending.without": "Spara utan",

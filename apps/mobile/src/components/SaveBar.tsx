@@ -14,13 +14,15 @@ interface Props {
   disabled?: boolean;
   /** Why the last save failed, shown above the button. */
   error?: string | undefined;
+  /** A lesser way out, below Save. */
+  other?: { readonly title: string; readonly onPress: () => void } | undefined;
 }
 
 /**
  * The total and Save, fixed to the bottom of a screen that logs something, so saving never needs a scroll to find. The
  * screen's content scrolls above it.
  */
-export function SaveBar({ kcal, title, onPress, busy, disabled, error }: Props) {
+export function SaveBar({ kcal, title, onPress, busy, disabled, error, other }: Props) {
   const { t } = useTranslation();
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -31,6 +33,7 @@ export function SaveBar({ kcal, title, onPress, busy, disabled, error }: Props) 
         {kcal !== undefined ? <Text style={[styles.total, { color: c.text }]}>{t('kcal.value', { kcal: formatNumber(kcal, { maximumFractionDigits: 0 }) })}</Text> : null}
         <Button title={title} busy={busy} disabled={disabled} onPress={onPress} style={styles.button} />
       </View>
+      {other ? <Button title={other.title} variant="ghost" disabled={busy || disabled} onPress={other.onPress} /> : null}
     </View>
   );
 }

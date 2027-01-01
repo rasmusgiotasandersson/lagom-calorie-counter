@@ -1456,6 +1456,14 @@ export const source = {
     text: 'Change',
     note: 'Short link text after the name of the food an item is matched to; tapping opens the food search to choose another. Also read aloud as a hint. Max 12 characters.',
   },
+  'save.keep': {
+    text: 'Save without logging',
+    note: 'Quiet button under the Save button on the screen of a new meal: stores the product or recipe on the screen so it can be found and logged later, without counting it as eaten now. Imperative, max 28 characters.',
+  },
+  'save.kept': {
+    text: 'Saved, not logged',
+    note: 'Brief notice at the bottom of the screen after "Save without logging", next to an Undo action. Max 30 characters.',
+  },
   'save.pending.title': {
     text: 'Update from your text first?',
     note: 'Title of a dialog when the user taps Save after changing the meal\'s text without updating the meal from it. A question, max 40 characters.',

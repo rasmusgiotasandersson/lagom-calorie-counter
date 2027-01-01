@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { addDays, dayOf, type Lookup, type Meal } from '@scc/core';
 import { useData } from '../data';
 import { USUAL_DAYS } from './earlier';
+import { loadKept } from './kept';
 import { loadLookup } from './lookup';
 import { EMPTY_LOOKUP } from './totals';
 
@@ -23,7 +24,8 @@ export function usePastMeals(wanted: boolean): PastMeals {
     let stale = false;
     void (async () => {
       const today = dayOf(Date.now(), 0);
-      const meals = await data.mealsInDays(addDays(today, -USUAL_DAYS), addDays(today, 1));
+      // What was saved without being logged is offered whatever its age.
+      const meals = (await Promise.all([data.mealsInDays(addDays(today, -USUAL_DAYS), addDays(today, 1)), loadKept(data)])).flat();
       const [lookup, products] = await Promise.all([loadLookup(data, meals), data.products()]);
       if (!stale) setPast({ meals, lookup, drinks: new Set(products.filter((p) => p.basis === 'ml').map((p) => p.id)) });
     })().catch(() => undefined);
