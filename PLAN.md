@@ -5,6 +5,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #99 A usual food is asked about before it is used (Rasmus). → [plan](plans/99-a-usual-food-is-asked-about-before-it-is-used.md)
+- #100 The total of a mixed bowl is judged before its shares (agent). → [plan](plans/100-the-total-is-judged-before-the-shares.md)
 
 ## Next
 
