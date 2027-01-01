@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #98 The photos kept in the app can be taken out of it as one zip file (agent). → [plan](plans/98-photos-can-be-taken-out-of-the-app.md)
-
 ## Next
 
 ## Waiting on
