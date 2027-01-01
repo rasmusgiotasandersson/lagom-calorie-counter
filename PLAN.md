@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #92 The week's bar highlights the chosen day (agent). → [plan](plans/92-the-week-bar-highlights-the-day.md)
+
 ## Next
 
 ## Waiting on
