@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #90 Lines on the bar only when several things are marked (agent). → [plan](plans/90-lines-only-when-several-things-are-marked.md)
-
 ## Next
 
 ## Waiting on
