@@ -13,7 +13,7 @@ interface Props {
   needName: string;
   /** Where to stand at the end of today to stay on pace, drawn without a name. */
   pace?: number;
-  /** The stretch of what was eaten to bring out, the rest faded: the chosen day's share of a week. */
+  /** The stretch of what was eaten to bring out: the chosen day's share of a week. */
   part?: BarPart;
   label: string;
 }
@@ -41,10 +41,15 @@ export function Bar({ eaten, target, targetName, need, needName, pace, part, lab
         {parts.segments.map((s) => (
           <View key={s.tone} style={{ position: 'absolute', top: 0, bottom: 0, left: `${s.from * 100}%`, width: `${(s.to - s.from) * 100}%`, backgroundColor: colours[s.tone] }} />
         ))}
-        {parts.faded?.map((f) => (
-          <View key={f.from} style={{ position: 'absolute', top: 0, bottom: 0, left: `${f.from * 100}%`, width: `${(f.to - f.from) * 100}%`, backgroundColor: c.card, opacity: 0.55 }} />
-        ))}
       </View>
+      {/* The chosen part stands higher than the bar, framed in ink; the lines cross over it. */}
+      {parts.chosen ? (
+        <View style={{ position: 'absolute', top: top - 4, height: 18, left: `${parts.chosen[0]!.from * 100}%`, width: `${(parts.chosen[parts.chosen.length - 1]!.to - parts.chosen[0]!.from) * 100}%`, minWidth: 6, flexDirection: 'row', borderWidth: 2, borderRadius: 3, borderColor: c.text, overflow: 'hidden' }}>
+          {parts.chosen.map((s) => (
+            <View key={s.tone} style={{ flexGrow: (s.to - s.from) / parts.chosen!.reduce((sum, x) => sum + x.to - x.from, 0), flexBasis: 0, backgroundColor: colours[s.tone] }} />
+          ))}
+        </View>
+      ) : null}
       {parts.pace === undefined ? null : line(parts.pace)}
       {parts.target === undefined ? null : line(parts.target)}
       {parts.target === undefined ? null : name(parts.target, targetName, 0)}

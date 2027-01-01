@@ -8,8 +8,8 @@ export interface BarParts {
   readonly target?: number;
   readonly need?: number;
   readonly pace?: number;
-  /** The stretches of the fill outside the part to bring out, to be faded. */
-  readonly faded?: readonly { readonly from: number; readonly to: number }[];
+  /** The part to bring out, cut where the fill changes tone. */
+  readonly chosen?: BarParts['segments'];
 }
 
 /** A stretch of what was eaten, kcal: where it starts and how much it is. */
@@ -34,11 +34,14 @@ export function barParts(eaten: number, target: number, need?: number, pace?: nu
   const both = n === undefined ? e : Math.max(t, n);
   const from = Math.min(e, amount(part?.start ?? 0));
   const to = Math.min(e, from + amount(part?.amount ?? 0));
-  // A part that adds nothing fades nothing.
-  const faded = to > from ? [{ from: 0, to: from / full }, { from: to / full, to: e / full }].filter((f) => f.to > f.from) : [];
+  const segments: BarParts['segments'] = [...segment(0, Math.min(e, t), 'within'), ...segment(t, Math.min(e, both), 'over'), ...segment(both, e, 'overBoth')];
+  const chosen = segments.flatMap((x) => {
+    const cut = { ...x, from: Math.max(x.from, from / full), to: Math.min(x.to, to / full) };
+    return cut.to > cut.from ? [cut] : [];
+  });
   return {
-    ...(faded.length ? { faded } : {}),
-    segments: [...segment(0, Math.min(e, t), 'within'), ...segment(t, Math.min(e, both), 'over'), ...segment(both, e, 'overBoth')],
+    segments,
+    ...(chosen.length ? { chosen } : {}),
     ...(e > t || (n !== undefined && n <= full) ? { target: t / full } : {}),
     ...(n !== undefined && n <= full ? { need: n / full } : {}),
     ...(pace !== undefined && Math.round(pace) !== Math.round(t) ? { pace: amount(pace) / full } : {}),

@@ -54,13 +54,14 @@ describe('barParts otherwise', () => {
 });
 
 describe('barParts with a part to bring out', () => {
-  it('fades what was eaten outside it', () => {
-    expect(barParts(1500, 2000, undefined, undefined, { start: 500, amount: 500 }).faded).toEqual([{ from: 0, to: 0.25 }, { from: 0.5, to: 0.75 }]);
-    expect(barParts(1500, 2000, undefined, undefined, { start: 1000, amount: 500 }).faded).toEqual([{ from: 0, to: 0.5 }]);
+  const chosen = (eaten: number, start: number, amount: number) => barParts(eaten, 2000, undefined, undefined, { start, amount }).chosen?.map((s) => [s.tone, s.from, s.to]);
+
+  it('cuts it out of the fill, in the tones it crosses', () => {
+    expect(chosen(1500, 500, 500)).toEqual([['within', 0.25, 0.5]]);
+    expect(chosen(2500, 1500, 1000)).toEqual([['within', 0.6, 0.8], ['over', 0.8, 1]]);
   });
 
-  it('fades nothing for a part that is all there is, or adds nothing', () => {
-    expect(barParts(500, 2000, undefined, undefined, { start: 0, amount: 500 }).faded).toBeUndefined();
-    expect(barParts(1500, 2000, undefined, undefined, { start: 500, amount: 0 }).faded).toBeUndefined();
+  it('has none for a part that adds nothing', () => {
+    expect(chosen(1500, 500, 0)).toBeUndefined();
   });
 });

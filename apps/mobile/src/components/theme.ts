@@ -28,7 +28,7 @@ export const light: Palette = {
   placeholder: '#A59B88',
   border: '#DDD3C0',
   primary: '#1F5B5E',
-  marker: '#F2D27A',
+  marker: '#E9B63D',
   overBoth: '#D4702F',
   onPrimary: '#FFF8EC',
   danger: '#A3261B',
